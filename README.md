@@ -2,18 +2,20 @@
 
 Lunara is a Material 3 shell for Hyprland, built with Quickshell. It includes an island bar, a dashboard, a launcher, a lock screen, and per-monitor widget layouts.
 
-## Run Lunara
+## Install Lunara
 
-With Hyprland and Quickshell installed, clone and launch Lunara:
+From a terminal in your Hyprland session, run:
 
 ```sh
-source_dir="${XDG_DATA_HOME:-$HOME/.local/share}/lunara"
-config_dir="${XDG_CONFIG_HOME:-$HOME/.config}/lunara"
-git clone https://github.com/solynxdev/lunara.git "$source_dir"
-mkdir -p "$config_dir/user-themes"
-test -e "$config_dir/config.json" || printf '{}\n' > "$config_dir/config.json"
-quickshell -p "$source_dir/shell.qml"
+git clone https://github.com/solynxdev/lunara.git
+cd lunara
+./install.sh
+~/.local/bin/lunara start
 ```
+
+The installer expects Hyprland, Quickshell, Python 3, and JetBrainsMono Nerd Font. The lock screen uses the system's `vlock` PAM service. On Arch Linux, run `./install.sh --deps` to install the supporting packages including Qt Multimedia, FFmpeg, Cava, and Matugen. Use `./install.sh --update` to fast-forward an existing install, then run `lunara restart` to load it.
+
+For Hyprland autostart, launch `~/.local/bin/lunara start` from your compositor config. Use `lunara launcher`, `lunara settings`, and `lunara lock` for keybinds. The installer preserves your Lunara settings and leaves your compositor config under your control.
 
 | Files | Default location |
 | --- | --- |
@@ -24,8 +26,6 @@ quickshell -p "$source_dir/shell.qml"
 | Generated palettes and wallpaper posters | `~/.cache/lunara/` |
 
 Lunara respects the corresponding XDG base directories. Custom themes use the same JSON format as bundled themes. A custom theme with the same ID takes precedence. Reload Lunara after adding or editing a theme.
-
-Use `quickshell -p "$source_dir/shell.qml" ipc call lunara launcher` to open the launcher from a keybind.
 
 Lunara looks for wallpapers in `~/Pictures/Wallpapers` by default. Qt Multimedia enables video wallpapers, and Cava supplies audio data for the visualizer.
 
