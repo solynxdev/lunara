@@ -169,6 +169,36 @@ FocusScope {
         ? visibleResults[Math.min(Ui.launcherIndex, visibleResults.length - 1)]
         : null
 
+    ListModel {
+        id: launchResults
+        dynamicRoles: true
+    }
+
+    onVisibleResultsChanged: Qt.callLater(syncResults)
+
+    function syncResults() {
+        const desired = visibleResults;
+        const keys = desired.map(entry => entry.kind + ":" + entry.id);
+        const remaining = new Set(keys);
+        for (let index = launchResults.count - 1; index >= 0; index--) {
+            if (!remaining.has(launchResults.get(index).resultKey))
+                launchResults.remove(index);
+        }
+        for (let index = 0; index < desired.length; index++) {
+            const key = keys[index];
+            let from = index;
+            while (from < launchResults.count && launchResults.get(from).resultKey !== key)
+                from++;
+            if (from === launchResults.count) {
+                launchResults.insert(index, { resultKey: key, result: desired[index] });
+            } else {
+                if (from !== index)
+                    launchResults.move(from, index, 1);
+                launchResults.setProperty(index, "result", desired[index]);
+            }
+        }
+    }
+
     function modeQuery(prefix) {
         return input.text.slice(prefix.length + 1).trim().toLowerCase();
     }
@@ -268,6 +298,7 @@ FocusScope {
     }
 
     Component.onCompleted: {
+        syncResults();
         if (Ui.launcherOpen) {
             Qt.callLater(() => input.forceActiveFocus());
             focusTimer.restart();
@@ -394,7 +425,7 @@ FocusScope {
                     right: root.showPreview ? preview.left : parent.right
                     rightMargin: root.showPreview ? Theme.gap : Theme.spaceSmall
                 }
-                model: root.visibleResults
+                model: launchResults
                 reuseItems: true
                 currentIndex: Ui.launcherIndex
                 clip: true
@@ -406,11 +437,13 @@ FocusScope {
                 highlightMoveDuration: Motion.normal
                 highlightResizeDuration: Motion.normal
 
+                add: ResultArrival {}
+                remove: ResultDeparture {}
                 displaced: Transition {
-                    NumberAnimation { property: "y"; duration: Motion.fast; easing.type: Motion.easeOut }
+                    NumberAnimation { properties: "y"; duration: Motion.normal; easing.type: Easing.OutCubic }
                 }
-                remove: Transition {
-                    NumberAnimation { property: "opacity"; to: 0; duration: Motion.contentOut }
+                move: Transition {
+                    NumberAnimation { properties: "y"; duration: Motion.normal; easing.type: Easing.OutCubic }
                 }
 
                 highlight: Squircle {
@@ -428,8 +461,16 @@ FocusScope {
 
                 delegate: Item {
                     id: row
-                    required property var modelData
+                    required property var result
                     required property int index
+                    readonly property var modelData: result
+                    property real motionOffset: 0
+                    transform: Translate { y: row.motionOffset }
+                    ListView.onReused: {
+                        opacity = 1;
+                        scale = 1;
+                        motionOffset = 0;
+                    }
 
                     width: ListView.view.width
                     height: 48
@@ -532,7 +573,7 @@ FocusScope {
                     bottom: parent.bottom; bottomMargin: Theme.gap
                 }
                 readonly property int columns: Math.max(2, Math.floor((width - 6) / 96))
-                model: root.visibleResults
+                model: launchResults
                 reuseItems: true
                 cellWidth: width / columns
                 cellHeight: root.gridCellHeight
@@ -551,19 +592,29 @@ FocusScope {
                 onCountChanged: if (currentIndex >= 0)
                     positionViewAtIndex(currentIndex, GridView.Contain)
 
+                add: ResultArrival {}
+                remove: ResultDeparture {}
                 displaced: Transition {
-                    NumberAnimation { properties: "x,y"; duration: Motion.fast; easing.type: Motion.easeOut }
+                    NumberAnimation { properties: "x,y"; duration: Motion.normal; easing.type: Easing.OutCubic }
                 }
-                remove: Transition {
-                    NumberAnimation { property: "opacity"; to: 0; duration: Motion.contentOut }
+                move: Transition {
+                    NumberAnimation { properties: "x,y"; duration: Motion.normal; easing.type: Easing.OutCubic }
                 }
 
                 highlight: Item {}
 
                 delegate: Item {
                     id: tile
-                    required property var modelData
+                    required property var result
                     required property int index
+                    readonly property var modelData: result
+                    property real motionOffset: 0
+                    transform: Translate { y: tile.motionOffset }
+                    GridView.onReused: {
+                        opacity = 1;
+                        scale = 1;
+                        motionOffset = 0;
+                    }
 
                     width: GridView.view.cellWidth
                     height: GridView.view.cellHeight
@@ -785,6 +836,21 @@ FocusScope {
                 font.family: Theme.font
                 font.pixelSize: Theme.captionSize
             }
+        }
+    }
+    component ResultArrival: Transition {
+        ParallelAnimation {
+            NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Motion.contentIn; easing.type: Motion.easeOut }
+            NumberAnimation { property: "scale"; from: 0.94; to: 1; duration: Motion.normal; easing.type: Easing.OutCubic }
+            NumberAnimation { property: "motionOffset"; from: 8; to: 0; duration: Motion.normal; easing.type: Easing.OutCubic }
+        }
+    }
+
+    component ResultDeparture: Transition {
+        ParallelAnimation {
+            NumberAnimation { property: "opacity"; to: 0; duration: Motion.contentOut; easing.type: Motion.easeOut }
+            NumberAnimation { property: "scale"; to: 0.96; duration: Motion.contentOut; easing.type: Motion.easeOut }
+            NumberAnimation { property: "motionOffset"; to: -6; duration: Motion.contentOut; easing.type: Motion.easeOut }
         }
     }
 }
