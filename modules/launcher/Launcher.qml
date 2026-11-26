@@ -437,8 +437,20 @@ FocusScope {
                 highlightMoveDuration: Motion.normal
                 highlightResizeDuration: Motion.normal
 
-                add: ResultArrival {}
-                remove: ResultDeparture {}
+                add: Transition {
+                    ParallelAnimation {
+                        NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Motion.contentIn; easing.type: Motion.easeOut }
+                        NumberAnimation { property: "scale"; from: 0.94; to: 1; duration: Motion.normal; easing.type: Easing.OutCubic }
+                        NumberAnimation { property: "motionOffset"; from: 8; to: 0; duration: Motion.normal; easing.type: Easing.OutCubic }
+                    }
+                }
+                remove: Transition {
+                    ParallelAnimation {
+                        NumberAnimation { property: "opacity"; to: 0; duration: Motion.contentOut; easing.type: Motion.easeOut }
+                        NumberAnimation { property: "scale"; to: 0.96; duration: Motion.contentOut; easing.type: Motion.easeOut }
+                        NumberAnimation { property: "motionOffset"; to: -6; duration: Motion.contentOut; easing.type: Motion.easeOut }
+                    }
+                }
                 displaced: Transition {
                     NumberAnimation { properties: "y"; duration: Motion.normal; easing.type: Easing.OutCubic }
                 }
@@ -592,8 +604,20 @@ FocusScope {
                 onCountChanged: if (currentIndex >= 0)
                     positionViewAtIndex(currentIndex, GridView.Contain)
 
-                add: ResultArrival {}
-                remove: ResultDeparture {}
+                add: Transition {
+                    ParallelAnimation {
+                        NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Motion.contentIn; easing.type: Motion.easeOut }
+                        NumberAnimation { property: "scale"; from: 0.94; to: 1; duration: Motion.normal; easing.type: Easing.OutCubic }
+                        NumberAnimation { property: "motionOffset"; from: 8; to: 0; duration: Motion.normal; easing.type: Easing.OutCubic }
+                    }
+                }
+                remove: Transition {
+                    ParallelAnimation {
+                        NumberAnimation { property: "opacity"; to: 0; duration: Motion.contentOut; easing.type: Motion.easeOut }
+                        NumberAnimation { property: "scale"; to: 0.96; duration: Motion.contentOut; easing.type: Motion.easeOut }
+                        NumberAnimation { property: "motionOffset"; to: -6; duration: Motion.contentOut; easing.type: Motion.easeOut }
+                    }
+                }
                 displaced: Transition {
                     NumberAnimation { properties: "x,y"; duration: Motion.normal; easing.type: Easing.OutCubic }
                 }
@@ -836,21 +860,6 @@ FocusScope {
                 font.family: Theme.font
                 font.pixelSize: Theme.captionSize
             }
-        }
-    }
-    component ResultArrival: Transition {
-        ParallelAnimation {
-            NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Motion.contentIn; easing.type: Motion.easeOut }
-            NumberAnimation { property: "scale"; from: 0.94; to: 1; duration: Motion.normal; easing.type: Easing.OutCubic }
-            NumberAnimation { property: "motionOffset"; from: 8; to: 0; duration: Motion.normal; easing.type: Easing.OutCubic }
-        }
-    }
-
-    component ResultDeparture: Transition {
-        ParallelAnimation {
-            NumberAnimation { property: "opacity"; to: 0; duration: Motion.contentOut; easing.type: Motion.easeOut }
-            NumberAnimation { property: "scale"; to: 0.96; duration: Motion.contentOut; easing.type: Motion.easeOut }
-            NumberAnimation { property: "motionOffset"; to: -6; duration: Motion.contentOut; easing.type: Motion.easeOut }
         }
     }
 }
