@@ -1,0 +1,696 @@
+import Quickshell
+import "../.."
+import Quickshell.Wayland
+import QtQuick
+import QtQuick.Layouts
+
+OverlayWindow {
+    id: root
+
+    open: Ui.wallpaperOpen
+    screenHint: Ui.requestScreen
+    fullBleed: true
+    fullBleedColor: liveDesktop || shellEditor ? "transparent" : Theme.base
+    mask: Region {
+        item: root.open && !root.fullscreen && !root.liveDesktop ? root.inputSurface : null
+        Region { item: root.open && root.liveDesktop ? header : null }
+        Region { item: root.open && root.liveDesktop ? inspector : null }
+    }
+    dismiss: () => Ui.closeWallpaper()
+    cardWidth: width
+    cardHeight: height
+    cardRadius: 0
+    scrimColor: "transparent"
+    shellLayer: WlrLayer.Overlay
+
+    property string section: "background"
+    property string selection: ""
+    property bool toolsOnLeft: false
+    readonly property string windowOutput: lockedScreen?.name || ""
+    readonly property var previewOutput: Quickshell.screens.find(output => output.name === editSession.screenName)
+    readonly property real previewWidth: Math.max(1, previewOutput?.width || canvas.width)
+    readonly property real previewHeight: Math.max(1, previewOutput?.height || canvas.height)
+    readonly property bool shellEditor: SurfaceLayout.isSurface(editSession.scene)
+    readonly property bool liveDesktop: !lockEditor && section === "objects" && editSession.scene === "desktop"
+    readonly property bool lockEditor: editSession.scene === "lock"
+    readonly property bool inspectorOpen: lockEditor || shellEditor || section === "objects"
+    property real inspectorProgress: inspectorOpen ? 1 : 0
+    Behavior on inspectorProgress {
+        NumberAnimation {
+            duration: Motion.overlay
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: Motion.quickOut
+        }
+    }
+    readonly property bool showReel: !shellEditor && ((!lockEditor && !liveDesktop) || (lockEditor && (section === "background"
+        && editSession.value("lockBackground") === "custom")))
+    readonly property string initialImage: lockEditor
+        ? (editSession.value("lockWallpaper") || Wallpaper.current)
+        : (editSession.value("wallpaper") || Wallpaper.current)
+
+    CanvasEditSession {
+        id: editSession
+        onScreenNameChanged: {
+            root.selection = scene === "lock" ? "clock" : "";
+            if (root.liveDesktop || root.shellEditor) {
+                const output = Quickshell.screens.find(screen => screen.name === screenName);
+                if (output) {
+                    root.lockedScreen = output;
+                    Ui.requestScreen = screenName;
+                }
+            }
+        }
+    }
+
+    Binding {
+        target: Ui
+        property: "desktopEditor"
+        value: root.open && root.liveDesktop ? editSession : null
+    }
+
+    Binding {
+        target: Ui
+        property: "wallpaperStageScreen"
+        value: root.open && root.shellEditor ? editSession.screenName : ""
+    }
+
+    function syncDesktopSelection() {
+        if (root.liveDesktop) {
+            Ui.desktopSelection = root.selection;
+            const widget = CanvasLayout.definition(root.selection);
+            if (widget) {
+                const state = CanvasLayout.state("desktop", root.selection, editSession.draft);
+                const x = widget.x + state.x;
+                if (x > 0.68 || x < 0.22)
+                    root.toolsOnLeft = x > 0.68;
+            }
+        }
+    }
+
+    onSelectionChanged: syncDesktopSelection()
+    onLiveDesktopChanged: syncDesktopSelection()
+    Connections {
+        target: Ui
+        function onDesktopWidgetChosen(id) { if (root.open && root.liveDesktop) root.selection = id; }
+    }
+
+    readonly property int selectedIndex: results.indexOf(selectedPath)
+    property string selectedPath: ""
+    property bool previewPaused: false
+    property string search: ""
+    property string mediaFilter: "static"
+    property bool optionsOpen: false
+    readonly property bool browsing: showReel && section === "background"
+    readonly property bool reelKeys: open && browsing && !searchBox.activeFocus && !optionsOpen
+    readonly property var results: {
+        const query = search.trim().toLowerCase().split(/\s+/).filter(term => term);
+        return Wallpaper.files.filter(path => (Wallpaper.isVideo(path) === (!lockEditor && mediaFilter === "live"))
+            && query.every(term => path.split("/").pop().toLowerCase().includes(term)));
+    }
+    readonly property bool videoSelected: Wallpaper.isVideo(selectedPath)
+    readonly property bool showMotionControls: open && !lockEditor && section === "background" && videoSelected
+    readonly property bool reducedMotion: editSession.value("wallpaperReducedMotion")
+    property real dragRemainder: 0
+    property real dragVelocity: 0
+    property double dragSampleAt: 0
+    property real dragOrigin: 0
+    property bool dragTracking: false
+    property bool dragCanceled: false
+    readonly property real dragStep: Math.max(1, reelArc.step)
+    readonly property int releaseIndex: root.results.length > 0
+        ? Util.clamp(Math.round(Math.max(0, selectedIndex) + dragRemainder), 0, root.results.length - 1) : -1
+    readonly property string displayedPath: dragTracking && releaseIndex >= 0 ? root.results[releaseIndex] : selectedPath
+    readonly property bool canApply: editSession.dirty
+
+    function select(index) {
+        if (root.results.length === 0)
+            return;
+        const path = root.results[Util.clamp(index, 0, root.results.length - 1)];
+        if (path !== selectedPath)
+            editSession.change(lockEditor ? "lockWallpaper" : "wallpaper", path);
+    }
+
+    function syncSelection() {
+        selectedPath = initialImage;
+        if (open) {
+            Wallpaper.requestPoster(selectedPath, true);
+            for (let index = Math.max(0, selectedIndex - 4);
+                    index < Math.min(root.results.length, selectedIndex + 5); index++)
+                Wallpaper.requestPoster(root.results[index], false);
+        }
+    }
+
+    onInitialImageChanged: if (open) syncSelection()
+    onResultsChanged: {
+        dragCanceled = dragTracking;
+        dragRemainder = 0;
+        if (open)
+            syncSelection();
+    }
+    onSelectedPathChanged: previewPaused = false
+    onSectionChanged: optionsOpen = false
+    onDisplayedPathChanged: if (open && dragTracking) Wallpaper.requestPoster(displayedPath, true)
+
+    function apply() {
+        canvas.forceActiveFocus();
+        if (canApply)
+            editSession.apply();
+        Ui.closeWallpaper();
+    }
+
+    onDidOpen: {
+        editSession.begin(Ui.editorScene, root.windowOutput);
+        section = Ui.editorStart;
+        search = "";
+        toolsOnLeft = false;
+        mediaFilter = !lockEditor && Wallpaper.isVideo(initialImage) ? "live" : "static";
+        optionsOpen = false;
+        selection = Ui.editorSelection || (lockEditor ? "clock" : "");
+        dragRemainder = 0;
+        previewPaused = false;
+        syncSelection();
+    }
+
+    Connections {
+        target: Wallpaper
+        function onFilesChanged() {
+            if (root.open)
+                root.syncSelection();
+        }
+    }
+
+    Shortcut { sequence: "Left"; enabled: root.reelKeys; onActivated: root.select(Math.max(0, root.selectedIndex - 1)) }
+    Shortcut { sequence: "Right"; enabled: root.reelKeys; onActivated: root.select(root.selectedIndex < 0 ? 0 : root.selectedIndex + 1) }
+    Shortcut { sequence: "Home"; enabled: root.reelKeys; onActivated: root.select(0) }
+    Shortcut { sequence: "End"; enabled: root.reelKeys; onActivated: root.select(root.results.length - 1) }
+    Shortcut { sequence: "Return"; enabled: root.open && !root.inspectorOpen && root.canApply; onActivated: root.apply() }
+    Shortcut { sequence: "Ctrl+Return"; enabled: root.open; onActivated: root.apply() }
+    Shortcut { sequence: "Ctrl+Z"; enabled: root.open; onActivated: editSession.undo() }
+    Shortcut { sequence: "Ctrl+Shift+Z"; enabled: root.open; onActivated: editSession.redo() }
+
+    Item {
+        id: canvas
+        anchors.fill: parent
+
+        WallpaperStill {
+            id: pickerStill
+            anchors.fill: parent
+            visible: !root.lockEditor
+            imageUrl: root.phase !== "closed" && !root.lockEditor && !root.liveDesktop && !root.shellEditor ? Wallpaper.stillUrl(root.displayedPath) : ""
+            keepOnEmpty: root.open && root.videoSelected
+            duration: root.dragTracking ? Motion.fast : Motion.slower
+            transition: root.dragTracking ? "fade" : editSession.value("wallpaperTransition")
+            reducedMotion: root.reducedMotion
+        }
+
+        WallpaperMotion {
+            id: previewVideo
+            anchors.fill: parent
+            z: 1
+            path: root.displayedPath
+            enabledForVideo: root.showMotionControls && !root.reducedMotion && !drag.active
+            mayPlay: !root.previewPaused && (pickerStill.settled || pickerStill.failed
+                || Wallpaper.posters[root.displayedPath] === "")
+            loop: editSession.value("wallpaperMotion") === "loop"
+        }
+
+        Text {
+            anchors.centerIn: parent
+            z: 2
+            visible: root.browsing && root.results.length === 0
+            text: Wallpaper.scanning ? "Loading wallpapers…" : "No wallpapers found"
+            color: Theme.m3OnSurface
+            font.family: Theme.font
+            font.pixelSize: Theme.titleSize
+        }
+
+        Loader {
+            anchors.fill: parent
+            z: 2
+            active: !root.inspectorOpen
+            sourceComponent: WidgetCanvas {
+                scene: "desktop"
+                screenName: root.windowOutput
+                layoutDraft: editSession.scene === scene ? editSession.draftFor(screenName) : null
+            }
+        }
+
+        Rectangle {
+            anchors.fill: parent
+            z: 2
+            visible: root.lockEditor
+            color: Theme.overlay
+        }
+
+        Item {
+            id: previewSpace
+            z: 3
+            visible: root.inspectorOpen && !root.liveDesktop
+            anchors {
+                left: parent.left
+                right: inspector.left
+                top: header.bottom
+                bottom: parent.bottom
+                margins: Theme.spaceLarge
+                bottomMargin: root.showReel && root.results.length > 0
+                    ? reel.height + 2 * Theme.spaceLarge : Theme.spaceLarge
+            }
+
+            readonly property real fit: Math.max(0.01, Math.min(width / root.previewWidth, height / root.previewHeight))
+
+            readonly property bool dashboard: editSession.scene === "dashboard"
+            readonly property size preferredFrame: dashboard
+                ? SurfaceLayout.dashboardSize(editSession.screenName, editSession.draft)
+                : SurfaceLayout.stripSize(editSession.scene, editSession.screenName, editSession.draft)
+            readonly property size shellFrame: Qt.size(
+                Math.max(1, Math.min(preferredFrame.width, root.previewWidth - 48) - (dashboard ? 2 : 0)),
+                Math.max(1, Math.min(preferredFrame.height, root.previewHeight - 24) - (dashboard ? 2 : 0)))
+            readonly property real zoom: Math.max(0.01, Math.min(width / shellFrame.width,
+                height / shellFrame.height, dashboard ? 1 : 2))
+
+            Loader {
+                anchors.centerIn: parent
+                width: root.shellEditor ? previewSpace.shellFrame.width * previewSpace.zoom : root.previewWidth * previewSpace.fit
+                height: root.shellEditor ? previewSpace.shellFrame.height * previewSpace.zoom : root.previewHeight * previewSpace.fit
+                active: root.open && (root.lockEditor || root.shellEditor)
+                sourceComponent: root.shellEditor ? shellPreview : lockPreview
+            }
+        }
+
+        Component {
+            id: shellPreview
+            GlassCard {
+                elevated: true
+                radius: previewSpace.dashboard ? Theme.radiusPanel * previewSpace.zoom : height / 2
+                color: Theme.glassShell
+
+                Loader {
+                    anchors.centerIn: parent
+                    width: previewSpace.shellFrame.width
+                    height: previewSpace.shellFrame.height
+                    scale: previewSpace.zoom
+                    sourceComponent: previewSpace.dashboard ? dashboardEditor : stripEditor
+                }
+            }
+        }
+
+        Component {
+            id: dashboardEditor
+            IslandDashboard {
+                screenName: editSession.screenName
+                editor: editSession
+                selection: root.selection
+                onChosen: id => root.selection = id
+            }
+        }
+
+        Component {
+            id: stripEditor
+            IslandStrip {
+                scene: editSession.scene
+                screenName: editSession.screenName
+                editor: editSession
+                selection: root.selection
+                onChosen: id => root.selection = id
+            }
+        }
+
+        Component {
+            id: lockPreview
+            Squircle {
+                radius: Theme.radiusCard
+                clipContent: true
+
+                LockView {
+                    width: root.previewWidth
+                    height: root.previewHeight
+                    scale: previewSpace.fit
+                    transformOrigin: Item.TopLeft
+                    widgetRenderScale: previewSpace.fit
+                    screenName: editSession.screenName
+                    interactive: false
+                    editing: root.section === "objects"
+                    editor: editSession
+                    selection: root.selection
+                    onChosen: (id) => root.selection = id
+                }
+            }
+        }
+
+        Item {
+            anchors.fill: parent
+            z: 3
+
+            DragHandler {
+                id: drag
+                target: null
+                enabled: root.browsing && !root.optionsOpen && root.results.length > 0
+                yAxis.enabled: false
+                onActiveChanged: {
+                    if (active) {
+                        root.dragVelocity = 0;
+                        root.dragSampleAt = 0;
+                        root.dragCanceled = false;
+                        root.dragOrigin = reelArc.center;
+                        root.dragRemainder = root.dragOrigin - reelArc.restingCenter;
+                        root.dragTracking = true;
+                    } else {
+                        const destination = root.releaseIndex;
+                        Qt.callLater(() => {
+                            if (active)
+                                return;
+                            const velocity = !root.dragCanceled && Date.now() - root.dragSampleAt < Motion.velocityTimeout
+                                ? root.dragVelocity / root.dragStep : 0;
+                            if (root.open && !root.dragCanceled && destination >= 0)
+                                root.select(destination);
+                            root.dragTracking = false;
+                            root.dragRemainder = 0;
+                            reelArc.carryVelocity(Util.clamp(velocity, -8, 8));
+                        });
+                    }
+                }
+                onCanceled: root.dragCanceled = true
+                onActiveTranslationChanged: {
+                    if (!active)
+                        return;
+                    root.dragVelocity = -centroid.velocity.x;
+                    root.dragSampleAt = Date.now();
+                    const slot = root.dragOrigin - activeTranslation.x / root.dragStep;
+                    const bounded = Util.clamp(slot, 0, root.results.length - 1);
+                    root.dragRemainder = bounded - Math.max(0, root.selectedIndex) + Motion.rubberBand(slot - bounded, 0.55);
+                }
+            }
+
+            WheelHandler {
+                enabled: drag.enabled
+                onWheel: (event) => {
+                    const delta = event.angleDelta.x || event.angleDelta.y;
+                    if (delta)
+                        root.select(root.selectedIndex + (delta > 0 ? -1 : 1));
+                }
+            }
+
+            GlassCard {
+                elevated: true
+                id: reel
+                x: root.inspectorOpen ? previewSpace.x + (previewSpace.width - width) / 2 : (parent.width - width) / 2
+                anchors.bottom: parent.bottom
+                anchors.bottomMargin: Theme.spaceLarge
+                width: Math.max(1, Math.min(root.inspectorOpen ? previewSpace.width : parent.width - 2 * Theme.spaceLarge, 856))
+                height: Theme.spaceXLarge * 3 + Theme.spaceLarge
+                radius: Theme.radiusXl
+                visible: root.showReel && root.results.length > 0
+                Behavior on x {
+                    NumberAnimation {
+                        duration: Motion.overlay
+                        easing.type: Easing.BezierSpline
+                        easing.bezierCurve: Motion.quickOut
+                    }
+                }
+                transform: TrackedStretch {
+                    subject: reel
+                    offset: Qt.point(0, Theme.spaceMedium * (1 - root.progress))
+                    amount: Motion.panelStretch
+                    fullSpeed: Motion.controlStretchSpeed / 3
+                }
+
+                ArcSelector {
+                    id: reelArc
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    anchors.top: parent.top
+                    anchors.topMargin: Theme.spaceMedium
+                    width: parent.width - 2 * Theme.spaceLarge
+                    height: parent.height - Theme.spaceMedium - Theme.labelSize - Theme.gap
+                    count: root.results.length
+                    currentIndex: Math.max(0, root.selectedIndex)
+                    releaseIndex: root.dragTracking ? root.releaseIndex : -1
+                    previewOffset: root.dragRemainder
+                    tracking: root.dragTracking
+                    visibleEachSide: 4
+                    thumbnail: (index) => Wallpaper.stillUrl(root.results[index])
+                    itemLabel: (index) => {
+                        const path = root.results[index] || "";
+                        const name = path.split("/").pop().replace(/\.[^.]+$/, "");
+                        return Wallpaper.isVideo(path) ? name + " · Video" : name;
+                    }
+                    onSelected: (index) => root.select(index)
+                }
+
+                Text {
+                    anchors.bottom: parent.bottom
+                    anchors.bottomMargin: Theme.gap
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    width: reelArc.width
+                    text: root.dragTracking ? "Release · " + reelArc.itemLabel(root.releaseIndex)
+                        : root.selectedIndex >= 0 ? reelArc.itemLabel(root.selectedIndex) : "Choose a wallpaper"
+                    font.family: Theme.font
+                    font.pixelSize: Theme.labelSize
+                    font.weight: Theme.weightSemibold
+                    horizontalAlignment: Text.AlignHCenter
+                    elide: Text.ElideMiddle
+                    color: root.dragTracking ? Theme.m3Primary : Theme.m3OnSurfaceVariant
+                    Behavior on color { ColorAnimation { duration: Motion.fast } }
+                }
+            }
+        }
+        GlassCard {
+            id: header
+            z: 6
+            elevated: true
+            anchors.horizontalCenter: parent.horizontalCenter
+            readonly property real expansion: Motion.reveal(root.progress, 0, 1)
+            width: 164 + (canvas.width - 2 * Theme.spaceLarge - 164) * expansion
+            height: Theme.barHeight + (headerContent.implicitHeight + 2 * Theme.gap - Theme.barHeight) * expansion
+            y: Config.barPosition === "bottom"
+                ? canvas.height - Theme.barHeight - Config.barMargin
+                    + (Theme.spaceLarge - canvas.height + Theme.barHeight + Config.barMargin) * expansion
+                : Config.barMargin + (Theme.spaceLarge - Config.barMargin) * expansion
+            radius: Theme.radiusPanel * expansion + Theme.barHeight / 2 * (1 - expansion)
+            clip: true
+            transform: TrackedStretch {
+                subject: header
+                offset: Qt.point(0, header.y - Theme.spaceLarge)
+                amount: Motion.panelStretch
+                fullSpeed: Motion.controlStretchSpeed
+            }
+
+            ColumnLayout {
+                id: headerContent
+                anchors.fill: parent
+                anchors.margins: Theme.gap
+                spacing: Theme.gap
+                opacity: Motion.reveal(header.expansion, 0.48, 0.92)
+                enabled: root.open && header.expansion > 0.8
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: Theme.gap
+
+                    Text {
+                        Layout.leftMargin: Theme.gap
+                        Layout.fillWidth: true
+                        visible: header.width >= 710
+                        text: root.shellEditor ? SurfaceLayout.names[editSession.scene] + " layout"
+                            : root.lockEditor ? "Lock Screen Editor" : "Wallpaper Editor"
+                        color: Theme.m3OnSurface
+                        font.family: Theme.font
+                        font.pixelSize: Theme.titleSize
+                        font.weight: Theme.weightMedium
+                        elide: Text.ElideRight
+                    }
+
+                    Segmented {
+                        visible: !root.shellEditor
+                        Layout.preferredWidth: Math.min(192, header.width * 0.32)
+                        options: [
+                            { value: "background", label: root.lockEditor ? "Background" : "Wallpapers" },
+                            { value: "objects", label: root.lockEditor ? "Layout" : "Widgets" }
+                        ]
+                        current: root.section
+                        onSelected: (value) => root.section = value
+                    }
+
+                    Item { Layout.fillWidth: header.width < 710 }
+                    CanvasButton {
+                        visible: root.shellEditor
+                        text: "Reset layout"
+                        onClicked: editSession.replace({}, editSession.options)
+                    }
+                    CanvasButton {
+                        visible: root.liveDesktop
+                        text: root.toolsOnLeft ? "Tools right" : "Tools left"
+                        onClicked: root.toolsOnLeft = !root.toolsOnLeft
+                    }
+                    CanvasButton { text: "Undo"; quiet: true; enabled: editSession.past.length > 0; onClicked: editSession.undo() }
+                    CanvasButton { text: "Redo"; quiet: true; enabled: editSession.future.length > 0; onClicked: editSession.redo() }
+                    CanvasButton { text: "Cancel"; onClicked: Ui.closeWallpaper() }
+                    CanvasButton { text: "Apply"; primary: true; enabled: root.canApply; onClicked: root.apply() }
+                }
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    visible: root.browsing
+                    spacing: Theme.gap
+
+                    SurfaceInput {
+                        id: searchBox
+                        Layout.fillWidth: true
+                        glyph: "\uf002"
+                        placeholderText: "Search wallpapers"
+                        text: root.search
+                        onTextEdited: root.search = text
+                    }
+
+                    CanvasButton {
+                        visible: root.search !== ""
+                        glyph: "\uf00d"
+                        Accessible.name: "Clear wallpaper search"
+                        onClicked: root.search = ""
+                    }
+
+                    Segmented {
+                        visible: !root.lockEditor
+                        Layout.preferredWidth: Math.min(174, header.width * 0.30)
+                        options: [{ value: "static", label: "Static" }, { value: "live", label: "Live" }]
+                        current: root.mediaFilter
+                        onSelected: (value) => root.mediaFilter = value
+                    }
+
+                    CanvasButton {
+                        visible: !root.lockEditor
+                        text: "Options"
+                        checked: root.optionsOpen
+                        onClicked: root.optionsOpen = !root.optionsOpen
+                    }
+                }
+            }
+        }
+
+        MouseArea {
+            anchors.fill: parent
+            z: 5
+            visible: root.optionsOpen
+            onClicked: root.optionsOpen = false
+        }
+
+        GlassCard {
+            id: options
+            z: 7
+            elevated: true
+            anchors.top: header.bottom
+            anchors.right: header.right
+            anchors.topMargin: Theme.gap
+            width: Math.min(328, header.width)
+            height: optionColumn.implicitHeight + 2 * Theme.spaceSmall
+            radius: Theme.radiusCard
+            property real presence: root.optionsOpen && root.browsing ? 1 : 0
+            visible: presence > 0
+            enabled: root.optionsOpen
+            opacity: presence
+            scale: 0.96 + 0.04 * presence
+            transformOrigin: Item.TopRight
+            Behavior on presence { NumberAnimation { duration: Motion.contentIn; easing.type: Motion.easeOut } }
+
+            Column {
+                id: optionColumn
+                width: parent.width - 2 * Theme.spaceSmall
+                anchors.centerIn: parent
+                spacing: Theme.gap
+
+                SettingRow {
+                    width: parent.width
+                    title: "Loop live wallpaper"
+                    description: "Play on reveal when off."
+                    contentWidth: 46
+                    ToggleSwitch {
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+                        checked: editSession.value("wallpaperMotion") === "loop"
+                        onToggled: editSession.change("wallpaperMotion", checked ? "reveal" : "loop")
+                    }
+                }
+                SettingRow {
+                    width: parent.width
+                    title: "Play in fullscreen"
+                    contentWidth: 46
+                    ToggleSwitch {
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+                        checked: editSession.value("wallpaperPlayFullscreen")
+                        onToggled: editSession.change("wallpaperPlayFullscreen", !checked)
+                    }
+                }
+
+                CanvasButton {
+                    visible: root.showMotionControls && !Wallpaper.videoBackendMissing && !previewVideo.failed && !root.reducedMotion
+                    text: root.previewPaused ? "Play preview" : "Pause preview"
+                    onClicked: root.previewPaused = !root.previewPaused
+                }
+                Text {
+                    visible: root.showMotionControls && (Wallpaper.videoBackendMissing || previewVideo.failed || root.reducedMotion)
+                    text: Wallpaper.videoBackendMissing ? "Video requires Qt Multimedia"
+                        : previewVideo.failed ? "Video could not play" : "Reduced motion is on"
+                    font.family: Theme.font
+                    font.pixelSize: Theme.labelSize
+                    color: Theme.m3OnSurfaceVariant
+                }
+                Text {
+                    text: "Wallpaper transition"
+                    font.family: Theme.font
+                    font.pixelSize: Theme.labelSize
+                    color: Theme.m3OnSurfaceVariant
+                }
+                Flow {
+                    width: parent.width
+                    spacing: Theme.spaceXSmall
+                    Repeater {
+                        model: Wallpaper.transitions.concat([["random", "Random"]])
+                        delegate: CanvasButton {
+                            required property var modelData
+                            text: modelData[1]
+                            checked: editSession.value("wallpaperTransition") === modelData[0]
+                            onClicked: editSession.change("wallpaperTransition", modelData[0])
+                        }
+                    }
+                }
+            }
+        }
+
+        GlassCard {
+            elevated: true
+            id: inspector
+            z: 5
+            width: Math.min(358, canvas.width * 0.36)
+            x: root.liveDesktop && root.toolsOnLeft ? Theme.spaceLarge : parent.width - width - Theme.spaceLarge
+            visible: root.inspectorOpen || root.inspectorProgress > 0
+            opacity: root.inspectorProgress
+            enabled: root.inspectorOpen
+            anchors {
+                top: header.bottom
+                bottom: parent.bottom
+                margins: Theme.spaceLarge
+            }
+            Behavior on x { NumberAnimation { duration: Motion.normal; easing.type: Motion.easeOut } }
+            radius: Theme.radiusLg
+            transform: TrackedStretch {
+                subject: inspector
+                offset: Qt.point(Theme.spaceLarge * (1 - root.inspectorProgress), 0)
+                amount: Motion.panelStretch
+                fullSpeed: Motion.controlStretchSpeed / 3
+            }
+
+            CanvasEditor {
+                anchors.fill: parent
+                anchors.margins: Theme.spaceMedium
+                editor: editSession
+                outputs: Quickshell.screens
+                viewportSize: Qt.size(root.previewWidth, root.previewHeight)
+                section: root.section
+                selection: root.selection
+                onChosen: (id) => root.selection = id
+            }
+        }
+
+    }
+
+}

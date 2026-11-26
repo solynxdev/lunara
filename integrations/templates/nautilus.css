@@ -1,0 +1,14 @@
+
+window.nautilus-window {
+  --window-bg-color: {{surface_rgba_gui}};
+  --window-fg-color: {{text}};
+  --view-bg-color: transparent;
+  --view-fg-color: {{text}};
+  --sidebar-bg-color: {{mantle_rgba_gui}};
+  --sidebar-backdrop-color: {{mantle_rgba_gui}};
+  --headerbar-bg-color: transparent;
+  --headerbar-backdrop-color: transparent;
+  --accent-bg-color: {{accent}};
+  --accent-fg-color: {{accentText}};
+  --accent-color: {{accent}};
+}

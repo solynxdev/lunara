@@ -1,0 +1,13 @@
+/test/
+/config.json
+/user-themes/
+/calendar-events.json
+/integrations/app-theme.json
+/integrations/hyprland.lua
+/integrations/backups/
+/.agents/
+/.aws/
+/.codex/
+*.log
+*.bak
+__pycache__/

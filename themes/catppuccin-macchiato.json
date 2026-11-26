@@ -1,0 +1,14 @@
+{
+  "name": "Catppuccin Macchiato",
+  "dark": true,
+  "colors": {
+    "base": "#24273A", "mantle": "#1E2030", "crust": "#181926",
+    "text": "#CAD3F5", "subtext0": "#A5ADCB", "subtext1": "#B8C0E0",
+    "surface0": "#363A4F", "surface1": "#494D64", "surface2": "#5B6078",
+    "overlay0": "#6E738D", "overlay1": "#8087A2", "overlay2": "#939AB7",
+    "green": "#A6DA95", "red": "#ED8796", "yellow": "#EED49F",
+    "blue": "#8AADF4", "mauve": "#C6A0F6", "teal": "#8BD5CA",
+    "peach": "#F5A97F", "pink": "#F5BDE6", "sky": "#91D7E3",
+    "sapphire": "#7DC4E4", "lavender": "#B7BDF8", "maroon": "#EE99A0"
+  }
+}

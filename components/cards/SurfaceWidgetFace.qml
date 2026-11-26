@@ -1,0 +1,264 @@
+pragma ComponentBehavior: Bound
+import "../.."
+import Quickshell
+import Quickshell.Bluetooth
+import Quickshell.Hyprland
+import Quickshell.Networking
+import Quickshell.Services.Mpris
+import Quickshell.Services.Pipewire
+import Quickshell.Services.UPower
+import QtQuick
+import QtQuick.Layouts
+
+Item {
+    id: root
+
+    required property string kind
+    required property string scene
+    property string screenName: ""
+    property bool interactive: true
+    property var selectedPlayer: null
+    readonly property bool compact: scene !== "dashboard"
+    readonly property var players: Mpris.players.values
+    readonly property var player: players.includes(selectedPlayer) ? selectedPlayer
+        : players.find(item => item.isPlaying) || players[0] || null
+    readonly property var audio: Pipewire.defaultAudioSink?.audio ?? null
+    readonly property var bluetooth: Bluetooth.defaultAdapter
+    readonly property var battery: UPower.displayDevice
+    readonly property var monitor: Hyprland.monitors.values.find(item => item.name === screenName) || Hyprland.focusedMonitor
+    readonly property int workspace: Math.max(1, monitor?.activeWorkspace?.id || 1)
+    readonly property int workspaceBase: Math.floor((workspace - 1) / 100) * 100 + 1
+
+    Loader {
+        anchors.fill: parent
+        enabled: root.interactive
+        sourceComponent: ({
+            panelCalendar: calendarPanel, panelControls: controlsPanel, panelMedia: mediaPanel,
+            panelNotifications: root.compact ? compactButton : notificationsPanel,
+            panelWorkspaces: workspacePanel, panelSession: root.compact ? compactButton : sessionPanel
+        })[root.kind] || compactButton
+    }
+
+    SystemClock {
+        id: clock
+        enabled: root.visible && ["panelClock", "panelCalendar"].includes(root.kind)
+        precision: Config.clockShowSeconds ? SystemClock.Seconds : SystemClock.Minutes
+    }
+
+    function cyclePlayer() {
+        selectedPlayer = players[(players.indexOf(player) + 1) % players.length];
+    }
+
+    function openCompact() {
+        switch (kind) {
+        case "panelClock": Ui.openCalendar("", screenName); break;
+        case "panelNetwork": Ui.openSettings("wifi", screenName); break;
+        case "panelBluetooth": Ui.openSettings("bluetooth", screenName); break;
+        case "panelVolume": Ui.openSettings("system", screenName); break;
+        case "panelNotifications": Ui.openNotifications(screenName); break;
+        case "panelSession": Ui.openPower(screenName); break;
+        case "panelBattery": Ui.openSettings("system", screenName); break;
+        default: Ui.openDashboard(screenName);
+        }
+    }
+
+    Component {
+        id: compactButton
+        CanvasButton {
+            quiet: true
+            leftPadding: Theme.spaceXSmall
+            rightPadding: Theme.spaceXSmall
+            text: ({
+                panelClock: Qt.formatTime(clock.date, Config.clockFormat),
+                panelTrack: root.player?.trackTitle || "Media",
+                panelBattery: root.battery?.isPresent && Config.showBatteryPercent
+                    ? Math.round(root.battery.percentage * 100) + "%" : ""
+            })[root.kind] || ""
+            glyph: ({
+                panelVolume: root.audio?.muted ? "\uf6a9" : "\uf028", panelNetwork: "\uf1eb",
+                panelBluetooth: "\uf294", panelBattery: root.battery?.isPresent && !Config.showBatteryPercent ? "\uf240" : "",
+                panelDashboard: "\uf009", panelNotifications: "\uf0f3", panelSession: "\uf011"
+            })[root.kind] || ""
+            visible: text !== "" || glyph !== ""
+            Accessible.name: CanvasLayout.definition(root.kind, root.scene)?.label || ""
+            onClicked: root.openCompact()
+        }
+    }
+
+    Component {
+        id: calendarPanel
+        DashboardPanel {
+            Text {
+                Layout.fillWidth: true
+                visible: Config.showClock
+                text: Qt.formatTime(clock.date, Config.clockFormat)
+                color: Theme.m3OnSurface
+                font.family: Theme.displayFont
+                font.pixelSize: Theme.headlineSize + Theme.gap
+                font.weight: Theme.displayWeight
+                font.variableAxes: Theme.displayAxes
+                elide: Text.ElideRight
+            }
+            Text {
+                Layout.fillWidth: true
+                visible: Config.showClock
+                text: Qt.formatDate(clock.date, "dddd, d MMMM")
+                color: Theme.m3OnSurfaceVariant
+                font.family: Theme.font
+                font.pixelSize: Theme.bodySize
+                elide: Text.ElideRight
+            }
+            Calendar {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                stretchRows: true
+                opensPlanner: true
+                onDateChosen: (date) => Ui.openCalendar(date, root.screenName)
+            }
+        }
+    }
+
+    Component {
+        id: controlsPanel
+        DashboardPanel {
+            RowLayout {
+                Layout.fillWidth: true
+                visible: !!root.audio
+                spacing: Theme.gap
+                CanvasButton {
+                    text: root.audio?.muted ? "Unmute" : "Mute"
+                    onClicked: if (root.audio) root.audio.muted = !root.audio.muted
+                }
+                ValueSlider {
+                    Layout.fillWidth: true
+                    Accessible.name: "Output volume"
+                    suffix: "%"
+                    value: (root.audio?.volume || 0) * 100
+                    onMoved: (amount) => {
+                        if (root.audio) {
+                            root.audio.muted = false;
+                            root.audio.volume = amount / 100;
+                        }
+                    }
+                }
+                CanvasButton {
+                    text: "Sound"
+                    onClicked: Ui.openSettings("system", root.screenName)
+                }
+            }
+            DashboardSwitch {
+                Layout.fillWidth: true
+                visible: Networking.wifiHardwareEnabled
+                label: "Wi-Fi"
+                detail: "Wi-Fi settings"
+                checked: Networking.wifiEnabled
+                onToggled: Networking.wifiEnabled = !Networking.wifiEnabled
+                onOpenDetails: Ui.openSettings("wifi", root.screenName)
+            }
+            DashboardSwitch {
+                Layout.fillWidth: true
+                visible: !!root.bluetooth
+                label: "Bluetooth"
+                detail: "Bluetooth settings"
+                checked: root.bluetooth?.enabled ?? false
+                onToggled: if (root.bluetooth) root.bluetooth.enabled = !root.bluetooth.enabled
+                onOpenDetails: Ui.openSettings("bluetooth", root.screenName)
+            }
+        }
+    }
+
+    Component {
+        id: mediaPanel
+        DashboardPanel {
+            MediaPopup {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                visible: !!root.player
+                expanded: true
+                embedded: true
+                player: root.player
+                multiplePlayers: root.players.length > 1
+                onSwitchPlayer: root.cyclePlayer()
+            }
+            Text {
+                Layout.fillWidth: true
+                visible: !root.player
+                text: "Nothing playing"
+                font.family: Theme.font
+                font.pixelSize: Theme.bodySize
+                color: Theme.m3OnSurfaceVariant
+            }
+        }
+    }
+
+    Component {
+        id: notificationsPanel
+        DashboardPanel {
+            RowLayout {
+                Layout.fillWidth: true
+                Text {
+                    Layout.fillWidth: true
+                    text: Notif.unread ? "Notifications · " + Notif.unread + " unread" : "Notifications"
+                    color: Theme.m3OnSurface
+                    font.family: Theme.font
+                    font.pixelSize: Theme.bodySize
+                    elide: Text.ElideRight
+                }
+                CanvasButton {
+                    text: "View all"
+                    onClicked: Ui.openNotifications(root.screenName)
+                }
+            }
+            Repeater {
+                model: Notif.history.slice(0, 2)
+                delegate: Text {
+                    required property var modelData
+                    Layout.fillWidth: true
+                    text: (modelData.appName || "Notification") + " · " + modelData.summary
+                    textFormat: Text.PlainText
+                    elide: Text.ElideRight
+                    color: Theme.m3OnSurfaceVariant
+                    font.family: Theme.font
+                    font.pixelSize: Theme.labelSize
+                }
+            }
+        }
+    }
+
+    Component {
+        id: workspacePanel
+        GlassCard {
+            radius: height / 2
+            RowLayout {
+                anchors.fill: parent
+                anchors.leftMargin: Theme.spaceMedium
+                anchors.rightMargin: Theme.gap
+                Text {
+                    text: "#" + (selector.visibleGroup / 10 + 1)
+                    color: Theme.m3OnSurfaceVariant
+                    font.family: Theme.font
+                    font.pixelSize: Theme.labelSize
+                }
+                WorkspaceCarousel {
+                    id: selector
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: implicitHeight
+                    activeIndex: root.workspace - root.workspaceBase
+                    totalSlots: 100
+                    draggable: true
+                    occupied: index => Hyprland.workspaces.values.some(workspace => workspace.id === root.workspaceBase + index)
+                    onSelected: index => Hyprland.dispatch("hl.dsp.focus({ workspace = " + (root.workspaceBase + index) + " })")
+                }
+            }
+        }
+    }
+
+    Component {
+        id: sessionPanel
+        RowLayout {
+            Item { Layout.fillWidth: true }
+            CanvasButton { text: "Settings"; onClicked: Ui.openSettings("appearance", root.screenName) }
+            CanvasButton { text: "Session"; visible: Config.showPower; onClicked: Ui.openPower(root.screenName) }
+        }
+    }
+}

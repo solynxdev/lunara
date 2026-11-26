@@ -1,0 +1,157 @@
+{
+    "$schema": "https://github.com/fastfetch-cli/fastfetch/raw/dev/doc/json_schema.json",
+
+    "logo": {
+        "source": "arch",
+        "color": {
+            "1": "{{muted}}",
+            "2": "{{accent}}"
+        },
+        "padding": {
+            "right": 3
+        }
+    },
+
+    "display": {
+        "separator": " ",
+        "constants": ["│"],
+        "color": {
+            "keys": "{{muted}}",
+            "output": "{{text}}",
+            "separator": "{{faint}}"
+        },
+        "key": {
+            "width": 15
+        },
+        "size": {
+            "binaryPrefix": "si"
+        }
+    },
+
+    "modules": [
+        "title",
+
+        // SOFTWARE
+        {
+            "type": "custom",
+            "format": "╭─ software ──────────────────────────────────────────────╮",
+            "outputColor": "{{muted}}"
+        },
+        {
+            "type": "os",
+            "key": "{$1} os          {$1}",
+            "format": "{pretty-name}",
+            "keyColor": "{{muted}}"
+        },
+        {
+            "type": "kernel",
+            "key": "{$1} kernel      {$1}",
+            "format": "{release}",
+            "keyColor": "{{muted}}"
+        },
+        {
+            "type": "packages",
+            "key": "{$1} packages    {$1}",
+            "format": "{all}",
+            "keyColor": "{{muted}}"
+        },
+        {
+            "type": "shell",
+            "key": "{$1} shell       {$1}",
+            "format": "{pretty-name} {version}",
+            "keyColor": "{{muted}}"
+        },
+        {
+            "type": "de",
+            "key": "{$1} de          {$1}",
+            "format": "{pretty-name}",
+            "keyColor": "{{muted}}"
+        },
+        {
+            "type": "wm",
+            "key": "{$1} wm          {$1}",
+            "format": "{pretty-name} {version}",
+            "keyColor": "{{muted}}"
+        },
+        {
+            "type": "terminal",
+            "key": "{$1} terminal    {$1}",
+            "format": "{pretty-name} {version}",
+            "keyColor": "{{muted}}"
+        },
+        {
+            "type": "custom",
+            "format": "╰─────────────────────────────────────────────────────────╯",
+            "outputColor": "{{muted}}"
+        },
+
+        "break",
+
+        // HARDWARE
+        {
+            "type": "custom",
+            "format": "╭─ hardware ──────────────────────────────────────────────╮",
+            "outputColor": "{{accent}}"
+        },
+        {
+            "type": "host",
+            "key": "{$1} pc          {$1}",
+            "format": "{name}",
+            "keyColor": "{{accent}}"
+        },
+        {
+            "type": "cpu",
+            "key": "{$1} cpu         {$1}",
+            "format": "{name}",
+            "keyColor": "{{accent}}"
+        },
+        {
+            "type": "gpu",
+            "key": "{$1} gpu         {$1}",
+            "format": "{name}",
+            "keyColor": "{{accent}}"
+        },
+        {
+            "type": "memory",
+            "key": "{$1} memory      {$1}",
+            "format": "{used} / {total}",
+            "keyColor": "{{accent}}"
+        },
+        {
+            "type": "disk",
+            "key": "{$1} disk        {$1}",
+            "folders": ["/"],
+            "format": "{size-used} / {size-total} ({size-percentage})",
+            "keyColor": "{{accent}}"
+        },
+        {
+            "type": "display",
+            "key": "{$1} display     {$1}",
+            "keyColor": "{{accent}}"
+        },
+        {
+            "type": "custom",
+            "format": "╰─────────────────────────────────────────────────────────╯",
+            "outputColor": "{{accent}}"
+        },
+
+        "break",
+
+        // NETWORK
+        {
+            "type": "custom",
+            "format": "╭─ network ───────────────────────────────────────────────╮",
+            "outputColor": "{{muted}}"
+        },
+        {
+            "type": "localip",
+            "key": "{$1} local ip    {$1}",
+            "keyColor": "{{muted}}"
+        },
+        {
+            "type": "custom",
+            "format": "╰─────────────────────────────────────────────────────────╯",
+            "outputColor": "{{muted}}"
+        }
+    ]
+}

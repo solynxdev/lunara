@@ -1,0 +1,14 @@
+{
+  "name": "Catppuccin Latte",
+  "dark": false,
+  "colors": {
+    "base": "#EFF1F5", "mantle": "#E6E9EF", "crust": "#DCE0E8",
+    "text": "#4C4F69", "subtext0": "#6C6F85", "subtext1": "#5C5F77",
+    "surface0": "#CCD0DA", "surface1": "#BCC0CC", "surface2": "#ACB0BE",
+    "overlay0": "#9CA0B0", "overlay1": "#8C8FA1", "overlay2": "#7C7F93",
+    "green": "#40A02B", "red": "#D20F39", "yellow": "#DF8E1D",
+    "blue": "#1E66F5", "mauve": "#8839EF", "teal": "#179299",
+    "peach": "#FE640B", "pink": "#EA76CB", "sky": "#04A5E5",
+    "sapphire": "#209FB5", "lavender": "#7287FD", "maroon": "#E64553"
+  }
+}

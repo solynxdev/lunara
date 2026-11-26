@@ -1,0 +1,240 @@
+pragma ComponentBehavior: Bound
+import Quickshell
+import Quickshell.Services.Mpris
+import "../.."
+import QtQuick
+
+Item {
+    id: root
+
+    property string scene: "desktop"
+    property bool editing: false
+    property var editor: null
+    property bool interactive: false
+    property string screenName: ""
+    property string selection: ""
+    signal chosen(string id)
+    readonly property bool wantsKeyboardFocus: {
+        for (let index = 0; index < items.count; index++) {
+            if (items.itemAt(index)?.item?.wantsKeyboardFocus)
+                return true;
+        }
+        return false;
+    }
+
+    function widgetAt(x, y) {
+        let hit = null;
+        for (let index = 0; index < items.count; index++) {
+            const widget = items.itemAt(index);
+            if (!widget?.item || !widget.layout.visible || (hit && widget.z < hit.z))
+                continue;
+            const point = widget.mapFromItem(root, x, y);
+            if (widget.contains(point))
+                hit = widget;
+        }
+        return hit ? hit.modelData : "";
+    }
+
+    readonly property size reference: SurfaceLayout.isSurface(scene) ? SurfaceLayout.size(scene) : Qt.size(1280, 720)
+    readonly property real fit: Math.min(width / reference.width, height / reference.height)
+    property var layoutDraft: editor ? editor.draft : null
+    readonly property string instances: CanvasLayout.instanceKey(scene, layoutDraft, screenName)
+    readonly property var player: {
+        const players = Mpris.players.values || [];
+        return players.find(player => player.isPlaying) || players[0] || null;
+    }
+
+    SystemClock {
+        id: clock
+        enabled: root.visible && root.instances.split("|").some(id => {
+            const state = CanvasLayout.state(root.scene, id, root.layoutDraft, root.screenName);
+            const kind = CanvasLayout.definition(id, root.scene).kind;
+            return state.visible && kind === "dateWidget";
+        })
+        precision: Config.clockShowSeconds ? SystemClock.Seconds : SystemClock.Minutes
+    }
+
+    function activateWidget(key) {
+        if (key === "notifications")
+            Ui.openNotifications(screenName);
+        else if (key === "weather")
+            Ui.openSettings("wallpaper/canvas", screenName);
+        else
+            Ui.openDashboard(screenName);
+    }
+
+    Repeater {
+        id: items
+        model: root.instances.split("|")
+        delegate: Loader {
+            id: object
+
+            required property string modelData
+            readonly property var definition: CanvasLayout.definition(modelData, root.scene)
+            readonly property size dimensions: CanvasLayout.dimensions(definition, layout.style)
+            readonly property var layout: CanvasLayout.state(root.scene, modelData, root.layoutDraft, root.screenName)
+            readonly property bool stretchable: CanvasLayout.flexible(definition, layout.style)
+            readonly property real nominalWidth: dimensions.width * root.fit
+            readonly property real nominalHeight: dimensions.height * root.fit
+            readonly property real maxScaleX: root.width / Math.max(1, nominalWidth)
+            readonly property real maxScaleY: root.height / Math.max(1, nominalHeight)
+            readonly property real horizontalScale: (layout.fillWidth ? maxScaleX
+                : stretchable ? Math.min(layout.scaleX, maxScaleX) : layout.scaleX) + (item ? item.dragWidth : 0)
+            readonly property real verticalScale: (layout.fillHeight ? maxScaleY
+                : stretchable ? Math.min(layout.scaleY, maxScaleY) : layout.scaleY) + (item ? item.dragHeight : 0)
+            readonly property real baseX: root.width * definition.x
+            readonly property real baseY: root.height * definition.y
+            readonly property real dx: item ? item.dragX : 0
+            readonly property real dy: item ? item.dragY : 0
+
+            property bool demandRegistered: false
+            readonly property bool needsData: visible && layout.visible
+                && ((definition.kind === "resources" && GraphicsInfo.api === GraphicsInfo.Software)
+                    || definition.kind === "weather")
+
+            function updateDemand() {
+                if (needsData === demandRegistered)
+                    return;
+                demandRegistered = needsData;
+                CanvasData.changeDemand(definition.kind, demandRegistered ? 1 : -1);
+            }
+
+            Component.onCompleted: updateDemand()
+            onNeedsDataChanged: updateDemand()
+            Component.onDestruction: {
+                if (demandRegistered)
+                    CanvasData.changeDemand(definition.kind, -1);
+            }
+
+            active: layout.visible || (root.editing && root.selection === modelData)
+            width: nominalWidth * horizontalScale
+            height: nominalHeight * verticalScale
+            x: Util.clamp(baseX + layout.x * root.width + dx, 0, Math.max(0, root.width - width))
+            y: Util.clamp(baseY + layout.y * root.height + dy, 0, Math.max(0, root.height - height))
+            rotation: layout.angle + (item ? item.dragAngle : 0)
+            z: layout.layer + (root.editing && root.selection === modelData ? 100 : 0)
+
+            sourceComponent: Item {
+                id: tile
+                readonly property real dragX: handle.offsetX + handle.resizeX
+                readonly property real dragY: handle.offsetY + handle.resizeY
+                readonly property real dragAngle: handle.angleOffset
+                readonly property real dragWidth: handle.widthOffset
+                readonly property real dragHeight: handle.heightOffset
+                readonly property bool wantsKeyboardFocus: !!face.item?.wantsKeyboardFocus
+                property real arrival: 0
+
+                opacity: (object.layout.visible ? 1 : 0.62) * arrival
+                NumberAnimation on arrival {
+                    from: 0
+                    to: 1
+                    duration: Motion.contentIn
+                    easing.type: Motion.easeOut
+                }
+                transform: TrackedStretch {
+                    subject: tile
+                    samplePosition: Motion.cornerPosition(object.x, object.y,
+                        tile.width, tile.height, 1, object.rotation)
+                    axisRotation: object.rotation
+                    amount: Motion.cardStretch
+                }
+
+                TouchArea {
+                    id: action
+
+                    anchors.fill: parent
+                    enabled: root.interactive && (object.definition.kind === "notifications"
+                        || (object.definition.kind === "mediaWidget" && ["round", "wave"].includes(object.layout.style))
+                        || (object.definition.kind === "weather" && !CanvasData.coordinates))
+                    feedback: false
+                    hoverEnabled: true
+                    actionName: ({ notifications: "Open notification history", mediaWidget: "Open media controls",
+                        weather: "Set weather location" })[object.definition.kind] || ""
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: root.activateWidget(object.definition.kind)
+                    onKeyboardActivated: root.activateWidget(object.definition.kind)
+                }
+
+                Loader {
+                    id: face
+                    anchors.fill: parent
+                    sourceComponent: object.definition.surface ? panelFace : ordinaryFace
+                }
+
+                Component {
+                    id: panelFace
+                    Item {
+                        SurfaceWidgetFace {
+                            anchors.centerIn: parent
+                            width: parent.width / Math.max(0.01, root.fit)
+                            height: parent.height / Math.max(0.01, root.fit)
+                            scale: root.fit
+                            kind: object.definition.kind
+                            scene: root.scene
+                            screenName: root.screenName
+                            interactive: root.interactive
+                        }
+                    }
+                }
+
+                Component {
+                    id: ordinaryFace
+
+                    Item {
+                        readonly property alias faceLimits: loadedFace.faceLimits
+                        readonly property alias wantsKeyboardFocus: loadedFace.wantsKeyboardFocus
+
+                        WidgetFace {
+                            id: loadedFace
+                            anchors.centerIn: parent
+                            width: nativeGeometry ? parent.width : object.dimensions.width * object.horizontalScale
+                            height: nativeGeometry ? parent.height : object.dimensions.height * object.verticalScale
+                            scale: nativeGeometry ? 1 : root.fit
+                            kind: object.definition.kind
+                            style: object.layout.style
+                            options: object.layout.options
+                            dayText: kind === "dateWidget" ? Qt.formatDate(clock.date, "d") : ""
+                            dateText: kind === "dateWidget" ? Qt.formatDate(clock.date, "ddd, MMMM") : ""
+                            player: kind === "mediaWidget" ? root.player : null
+                            showMediaDetails: root.scene !== "lock"
+                            interactive: root.interactive
+                            animating: root.interactive || (root.editing && root.scene === "desktop")
+                            hovered: action.containsMouse
+                            pressed: action.pressed && action.containsMouse
+                            focused: action.activeFocus
+                            onSettingsRequested: if (root.interactive)
+                                Ui.openEditor(root.scene, root.screenName, "objects", "", object.modelData)
+                            onOptionSaved: (key, value) => {
+                                if (!root.interactive)
+                                    return;
+                                const options = Object.assign({}, object.layout.options, { [key]: value });
+                                CanvasLayout.set(root.scene, object.modelData, { options }, root.screenName);
+                            }
+                        }
+                    }
+                }
+
+                CanvasHandle {
+                    id: handle
+                    anchors.fill: parent
+                    visible: root.editing
+                    enabled: visible
+                    canvas: root
+                    screenName: root.screenName
+                    editor: root.editor
+                    scene: root.scene
+                    objectId: object.modelData
+                    independentSize: true
+                    stretchable: object.stretchable
+                    widgetPosition: Qt.point(object.x, object.y)
+                    layoutOrigin: Qt.point(object.baseX, object.baseY)
+                    nominalSize: object.dimensions
+                    canvasFit: root.fit
+                    faceLimits: face.item?.faceLimits || null
+                    selected: root.selection === objectId
+                    onChosen: (id) => root.chosen(id)
+                }
+            }
+        }
+    }
+}

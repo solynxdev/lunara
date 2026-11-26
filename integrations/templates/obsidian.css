@@ -1,0 +1,161 @@
+/*
+ * Lunara — generated from the live Lunara palette.
+ * Deepest chrome uses base, app content uses surface, raised controls use
+ * surface2, and the single accent is reserved for focus, links and markers.
+ */
+
+body {
+  --background-primary: {{surface}};
+  --background-primary-alt: {{surface}};
+  --background-secondary: {{mantle}};
+  --background-secondary-alt: {{mantle}};
+  --background-modifier-border: {{line}};
+  --background-modifier-border-hover: {{faint}};
+  --background-modifier-border-focus: {{accent}};
+  --background-modifier-hover: {{surface2}};
+  --background-modifier-active-hover: {{line}};
+  --background-modifier-form-field: {{surface}};
+  --background-modifier-form-field-highlighted: {{surface2}};
+  --background-modifier-box-shadow: {{base}};
+  --background-modifier-success: {{green}};
+  --background-modifier-error: {{red}};
+  --background-modifier-error-rgb: {{red_rgb}};
+  --background-modifier-error-hover: {{pink}};
+
+  --text-normal: {{text}};
+  --text-muted: {{muted}};
+  --text-faint: {{faint}};
+  --text-on-accent: {{accentText}};
+  --text-accent: {{accent}};
+  --text-accent-hover: {{accent_hover}};
+  --text-selection: {{accent_a33}};
+  --text-highlight-bg: {{accent_a33}};
+  --text-highlight-bg-active: {{accent_a66}};
+
+  --interactive-normal: {{surface2}};
+  --interactive-hover: {{line}};
+  --interactive-accent: {{accent}};
+  --interactive-accent-hover: {{accent_hover}};
+  --interactive-accent-rgb: {{accent_rgb}};
+
+  --scrollbar-bg: {{surface}};
+  --scrollbar-thumb-bg: {{faint_a33}};
+  --scrollbar-active-thumb-bg: {{faint_a66}};
+  --scrollbar-width: 10px;
+
+  --divider-color: {{line}};
+  --divider-color-hover: {{accent}};
+  --divider-width: 1px;
+
+  --tab-text-color: {{muted}};
+  --tab-text-color-active: {{text}};
+  --tab-text-color-focused: {{muted}};
+  --tab-text-color-focused-active: {{accent}};
+  --tab-background-active: {{surface2}};
+  --tab-container-background: {{base}};
+
+  --titlebar-background: {{base}};
+  --titlebar-background-focused: {{base}};
+  --titlebar-text-color: {{text}};
+  --titlebar-text-color-focused: {{accent}};
+
+  --ribbon-background: {{base}};
+  --ribbon-background-collapsed: {{mantle}};
+  --ribbon-width: 44px;
+
+  --status-bar-background: {{mantle}};
+  --status-bar-text-color: {{muted}};
+  --status-bar-border-color: {{line}};
+  --status-bar-border-width: 1px;
+
+  --workspace-background-translucent: {{surface_rgba_gui}};
+
+  --nav-item-color: {{muted}};
+  --nav-item-color-hover: {{text}};
+  --nav-item-color-active: {{accent}};
+  --nav-item-color-selected: {{accent}};
+  --nav-item-background-hover: {{surface2}};
+  --nav-item-background-active: {{surface2}};
+  --nav-item-background-selected: {{surface2}};
+
+  --icon-color: {{text}};
+  --icon-color-hover: {{text}};
+  --icon-color-focused: {{accent}};
+  --icon-color-active: {{accent}};
+
+  --link-color: {{accent}};
+  --link-color-hover: {{accent_hover}};
+  --link-external-color: {{teal}};
+  --link-external-color-hover: {{teal_hover}};
+  --link-unresolved-color: {{red}};
+  --link-unresolved-opacity: 0.8;
+
+  --code-background: {{mantle}};
+  --code-normal: {{text}};
+  --code-comment: {{faint}};
+  --code-function: {{accent}};
+  --code-important: {{red}};
+  --code-keyword: {{accent}};
+  --code-operator: {{blue}};
+  --code-property: {{pink}};
+  --code-punctuation: {{text}};
+  --code-string: {{red}};
+  --code-tag: {{red}};
+  --code-value: {{yellow}};
+
+  --blockquote-border-color: {{accent}};
+  --blockquote-color: {{muted}};
+  --hr-color: {{line}};
+
+  --table-border-color: {{line}};
+  --table-header-background: {{surface2}};
+  --table-row-background-hover: {{surface2}};
+
+  --graph-line: {{line}};
+  --graph-node: {{accent}};
+  --graph-node-focused: {{accent_hover}};
+  --graph-node-tag: {{yellow}};
+  --graph-node-attachment: {{blue}};
+  --graph-node-unresolved: {{red}};
+  --graph-node-other: {{pink}};
+  --graph-arrow: {{accent}};
+
+  --canvas-background: {{surface}};
+  --canvas-card-label-color: {{accent}};
+  --canvas-dot-pattern: {{line}};
+
+  --embed-block-shadow-hover: 0 0 0 1px {{accent}};
+
+  --h1-color: {{accent}};
+  --h2-color: {{accent}};
+  --h3-color: {{green}};
+  --h4-color: {{text}};
+  --h5-color: {{muted}};
+  --h6-color: {{faint}};
+  --bold-color: {{accent_hover}};
+  --italic-color: {{text}};
+  --list-marker-color: {{accent}};
+  --list-bullet-color: {{accent}};
+
+  --tag-background: {{surface2}};
+  --tag-background-hover: {{line}};
+  --tag-color: {{accent}};
+  --tag-color-hover: {{accent_hover}};
+  --tag-border-color: {{line}};
+  --tag-border-width: 1px;
+
+  --checkbox-color: {{accent}};
+  --checkbox-color-hover: {{accent_hover}};
+  --checkbox-border-color: {{line}};
+  --checkbox-border-color-hover: {{accent}};
+
+  --input-border-width: 1px;
+  --input-radius: {{radius}}px;
+  --radius-s: 4px;
+  --radius-m: 6px;
+  --radius-l: {{radius}}px;
+  --radius-xl: {{radius_large}}px;
+  --tab-radius: 6px;
+  --tab-radius-active: 6px;
+  --checkbox-radius: 4px;
+}

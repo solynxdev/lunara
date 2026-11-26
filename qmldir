@@ -1,0 +1,71 @@
+module lunara
+singleton Theme 1.0 services/Theme.qml
+singleton Config 1.0 services/Config.qml
+singleton Ui 1.0 services/Ui.qml
+singleton Wallpaper 1.0 services/Wallpaper.qml
+singleton Util 1.0 services/Util.qml
+singleton Motion 1.0 services/Motion.qml
+MotionSpring 1.0 components/controls/MotionSpring.qml
+MotionStretch 1.0 components/controls/MotionStretch.qml
+TrackedStretch 1.0 components/controls/TrackedStretch.qml
+singleton Notif 1.0 services/Notif.qml
+singleton IslandState 1.0 services/IslandState.qml
+singleton Integrations 1.0 services/Integrations.qml
+singleton Keybinds 1.0 services/Keybinds.qml
+singleton Lock 1.0 services/Lock.qml
+Island 1.0 modules/island/Island.qml
+InvertedCorner 1.0 components/shapes/InvertedCorner.qml
+Squircle 1.0 components/shapes/Squircle.qml
+IslandDashboard 1.0 modules/island/IslandDashboard.qml
+DashboardPanel 1.0 modules/island/DashboardPanel.qml
+DashboardSwitch 1.0 modules/island/DashboardSwitch.qml
+MediaPopup 1.0 modules/island/MediaPopup.qml
+NotificationCenter 1.0 modules/notifications/NotificationCenter.qml
+NotificationBanner 1.0 modules/notifications/NotificationBanner.qml
+Settings 1.0 modules/settings/Settings.qml
+Bar 1.0 modules/bar/Bar.qml
+WallpaperLayer 1.0 modules/wallpaper/WallpaperLayer.qml
+WallpaperStill 1.0 modules/wallpaper/WallpaperStill.qml
+WallpaperMotion 1.0 modules/wallpaper/WallpaperMotion.qml
+DesktopContextMenu 1.0 modules/wallpaper/DesktopContextMenu.qml
+Launcher 1.0 modules/launcher/Launcher.qml
+WallpaperPicker 1.0 modules/wallpaper/WallpaperPicker.qml
+OverlayWindow 1.0 components/overlays/OverlayWindow.qml
+Calendar 1.0 modules/overlays/Calendar.qml
+CalendarPlanner 1.0 modules/overlays/CalendarPlanner.qml
+CalendarDayGrid 1.0 modules/overlays/CalendarDayGrid.qml
+singleton CalendarEvents 1.0 services/CalendarEvents.qml
+Clipboard 1.0 modules/overlays/Clipboard.qml
+PowerMenu 1.0 modules/overlays/PowerMenu.qml
+LockSurface 1.0 modules/lock/LockSurface.qml
+LockView 1.0 modules/lock/LockView.qml
+LockStretch 1.0 modules/lock/LockStretch.qml
+Fader 1.0 components/controls/Fader.qml
+ToggleSwitch 1.0 components/controls/ToggleSwitch.qml
+Segmented 1.0 components/controls/Segmented.qml
+SettingRow 1.0 components/controls/SettingRow.qml
+ValueSlider 1.0 components/controls/ValueSlider.qml
+ThemeCard 1.0 components/cards/ThemeCard.qml
+SurfaceBackdrop 1.0 components/overlays/SurfaceBackdrop.qml
+ArcSelector 1.0 components/controls/ArcSelector.qml
+WorkspaceCarousel 1.0 components/controls/WorkspaceCarousel.qml
+EdgeScrollbar 1.0 components/controls/EdgeScrollbar.qml
+singleton CanvasLayout 1.0 services/CanvasLayout.qml
+singleton CanvasData 1.0 services/CanvasData.qml
+CanvasHandle 1.0 components/controls/CanvasHandle.qml
+WidgetCanvas 1.0 components/cards/WidgetCanvas.qml
+WidgetFace 1.0 components/cards/WidgetFace.qml
+WidgetSilhouette 1.0 components/shapes/WidgetSilhouette.qml
+WidgetWave 1.0 components/shapes/WidgetWave.qml
+CanvasEditor 1.0 modules/settings/CanvasEditor.qml
+CanvasButton 1.0 components/controls/CanvasButton.qml
+GlassCard 1.0 components/cards/GlassCard.qml
+SurfaceInput 1.0 components/controls/SurfaceInput.qml
+WallpaperPreviewImage 1.0 modules/wallpaper/WallpaperPreviewImage.qml
+ScreenCorners 1.0 modules/wallpaper/ScreenCorners.qml
+TouchArea 1.0 components/controls/TouchArea.qml
+CanvasEditSession 1.0 components/controls/CanvasEditSession.qml
+CanvasInspectorSlider 1.0 components/controls/CanvasInspectorSlider.qml
+singleton SurfaceLayout 1.0 services/SurfaceLayout.qml
+SurfaceWidgetFace 1.0 components/cards/SurfaceWidgetFace.qml
+IslandStrip 1.0 components/cards/IslandStrip.qml
