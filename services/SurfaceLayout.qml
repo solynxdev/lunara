@@ -47,12 +47,17 @@ Singleton {
         return CanvasLayout.definition(id, scene).width * CanvasLayout.state(scene, id, draft, screen).scaleX;
     }
 
-    function stripSize(scene, screen, draft) {
+    function stripBaseSize(scene, screen, draft) {
         const ids = order(scene, screen, draft);
         const content = ids.reduce((total, id) => total + stripWidth(scene, id, screen, draft), 0);
         const width = Math.max(size(scene).width, content + 2 * Theme.gap + Math.max(0, ids.length - 1) * Theme.spaceXSmall);
+        return Qt.size(width, size(scene).height);
+    }
+
+    function stripSize(scene, screen, draft) {
+        const base = stripBaseSize(scene, screen, draft);
         const state = CanvasLayout.state(scene, "@surface", draft, screen);
-        return Qt.size(width * state.scaleX, size(scene).height * state.scaleY);
+        return Qt.size(base.width * state.scaleX, base.height * state.scaleY);
     }
 
     function custom(scene, screen) {

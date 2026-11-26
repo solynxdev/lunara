@@ -24,6 +24,29 @@ Item {
 
     property point snapGuide: Qt.point(-1, -1)
 
+    Binding {
+        target: root.editor
+        property: "geometrySource"
+        when: root.editing && root.editor !== null && root.scene !== "lock"
+        value: root
+    }
+
+    function geometryFor(id, scale = 1) {
+        for (let index = 0; index < items.count; index++) {
+            const widget = items.itemAt(index);
+            if (widget?.item && widget.modelData === id) {
+                return {
+                    x: widget.x * scale, y: widget.y * scale,
+                    width: widget.width * scale, height: widget.height * scale,
+                    originX: widget.baseX * scale, originY: widget.baseY * scale,
+                    nominalWidth: widget.nominalWidth * scale, nominalHeight: widget.nominalHeight * scale,
+                    viewportWidth: root.width * scale, viewportHeight: root.height * scale
+                };
+            }
+        }
+        return null;
+    }
+
     function alignmentTargets(except) {
         const targets = { x: [], y: [] };
         for (let index = 0; index < items.count; index++) {

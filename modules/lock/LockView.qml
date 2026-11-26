@@ -31,6 +31,28 @@ Item {
 
     property point snapGuide: Qt.point(-1, -1)
 
+    Binding {
+        target: root.editor
+        property: "geometrySource"
+        when: root.editing && root.editor !== null
+        value: root
+    }
+
+    function geometryFor(id) {
+        const handle = [avatarHandle, clockHandle, dateHandle, mediaHandle, powerHandle].find(item => item.objectId === id);
+        if (handle) {
+            const widget = handle.parent;
+            return {
+                x: widget.x, y: widget.y,
+                width: widget.width * widget.scale, height: widget.height * widget.scale,
+                originX: handle.layoutOrigin.x, originY: handle.layoutOrigin.y,
+                nominalWidth: widget.width, nominalHeight: widget.height,
+                viewportWidth: width, viewportHeight: height
+            };
+        }
+        return widgetLayer.item?.geometryFor(id, 1 / root.widgetRenderScale) || null;
+    }
+
     function alignmentTargets(except) {
         const targets = { x: [], y: [] };
         for (const handle of [avatarHandle, clockHandle, dateHandle, mediaHandle, powerHandle]) {
@@ -242,6 +264,7 @@ Item {
     }
 
     Loader {
+        id: widgetLayer
         width: parent.width * root.widgetRenderScale
         height: parent.height * root.widgetRenderScale
         scale: 1 / root.widgetRenderScale

@@ -11,7 +11,6 @@ Flickable {
     property string section: "objects"
     property string selection: ""
     property bool catalogOpen: false
-    property size viewportSize: Qt.size(1280, 720)
     signal chosen(string id)
 
     readonly property bool surface: SurfaceLayout.isSurface(editor.scene)
@@ -25,6 +24,12 @@ Flickable {
     readonly property int selectedPosition: placedWidgets.findIndex(widget => widget.id === selection)
     readonly property var selectedObject: selectedWidget || CanvasLayout.lockObjects.find(item => item.id === root.selection)
     readonly property bool optional: selectedWidget !== null
+    readonly property var geometry: editor.geometrySource?.geometryFor(selection) || null
+    readonly property size surfaceBase: strip
+        ? SurfaceLayout.stripBaseSize(editor.scene, editor.screenName, editor.draft)
+        : SurfaceLayout.size(editor.scene)
+    readonly property size surfacePadding: strip ? Qt.size(0, 0)
+        : Qt.size(2 * Theme.spaceMedium, Theme.controlHeight + 3 * Theme.gap)
     readonly property var widgetOptions: selectedWidget ? ({
         image: [{ key: "imagePath", label: "Image path", placeholder: "/path/to/image" }],
         text: [{ key: "textContent", label: "Text", placeholder: "Your text" },
@@ -74,15 +79,32 @@ Flickable {
         }
     }
 
-    function limitFor(axis) {
-        if (!stretchable)
-            return 165;
-        const size = CanvasLayout.dimensions(selectedWidget, objectState.style);
-        const reference = surface ? SurfaceLayout.size(editor.scene) : Qt.size(1280, 720);
-        const viewport = surface ? reference : viewportSize;
-        const fit = Math.min(viewport.width / reference.width, viewport.height / reference.height);
-        const ratio = axis === "scaleX" ? viewport.width / size.width : viewport.height / size.height;
-        return Math.round(Util.clamp(100 * ratio / Math.max(0.01, fit), 55, 6400));
+    function surfacePixels(axis, scale) {
+        return Math.round(surfaceBase[axis] * scale + surfacePadding[axis]);
+    }
+
+    function dimensionLimit(axis) {
+        const width = axis === "width";
+        const nominal = width ? geometry.nominalWidth : geometry.nominalHeight;
+        const viewport = width ? geometry.viewportWidth : geometry.viewportHeight;
+        return Math.max(Math.round(nominal * 0.55),
+            Math.round(Math.min(viewport, nominal * (stretchable ? 64 : 1.65))));
+    }
+
+    function setPixels(axis, value) {
+        if (!geometry)
+            return;
+        if (axis === "x" || axis === "y") {
+            const horizontal = axis === "x";
+            const origin = horizontal ? geometry.originX : geometry.originY;
+            const extent = horizontal ? geometry.viewportWidth : geometry.viewportHeight;
+            editor.update(selection, { [axis]: (value - origin) / Math.max(1, extent) });
+        } else {
+            const horizontal = axis === "width";
+            const nominal = horizontal ? geometry.nominalWidth : geometry.nominalHeight;
+            const key = optional ? (horizontal ? "scaleX" : "scaleY") : "scale";
+            editor.update(selection, { [key]: value / Math.max(1, nominal) });
+        }
     }
 
     FileDialog {
@@ -122,16 +144,18 @@ Flickable {
             }
 
             Repeater {
-                model: root.strip ? [["scaleX", "Surface width"], ["scaleY", "Surface height"]]
-                    : root.surface ? [["scale", "Surface scale"]] : []
+                model: root.surface ? ["width", "height"] : []
                 delegate: CanvasInspectorSlider {
-                    required property var modelData
-                    title: modelData[1]
-                    low: 65
-                    high: 150
-                    suffix: "%"
-                    amount: Math.round(100 * root.surfaceState[modelData[0]])
-                    onChanged: (value) => root.editor.update("@surface", { [modelData[0]]: value / 100 })
+                    required property string modelData
+                    readonly property string key: root.strip ? (modelData === "width" ? "scaleX" : "scaleY") : "scale"
+                    title: modelData === "width" ? "Surface width" : "Surface height"
+                    low: root.surfacePixels(modelData, 0.65)
+                    high: root.surfacePixels(modelData, 1.5)
+                    suffix: " px"
+                    amount: root.surfacePixels(modelData, root.surfaceState[key])
+                    onChanged: (value) => root.editor.update("@surface", {
+                        [key]: (value - root.surfacePadding[modelData]) / root.surfaceBase[modelData]
+                    })
                 }
             }
 
@@ -395,28 +419,37 @@ Flickable {
             }
 
             Repeater {
+                model: root.selection === "" || root.strip ? [] : ["x", "y", "width", "height"]
+                delegate: CanvasInspectorSlider {
+                    required property string modelData
+                    readonly property bool position: modelData === "x" || modelData === "y"
+                    readonly property bool horizontal: modelData === "x" || modelData === "width"
+                    readonly property var box: root.geometry
+                    visible: box !== null
+                    title: ({ x: "X position", y: "Y position", width: "Width", height: "Height" })[modelData]
+                    low: !position && box ? Math.round(0.55 * (horizontal ? box.nominalWidth : box.nominalHeight)) : 0
+                    high: !box ? 1 : position ? Math.max(1, Math.round(horizontal
+                        ? box.viewportWidth - box.width : box.viewportHeight - box.height)) : root.dimensionLimit(modelData)
+                    enabled: position || !(horizontal ? root.objectState.fillWidth : root.objectState.fillHeight)
+                    suffix: " px"
+                    amount: box ? Math.round(box[modelData]) : 0
+                    onChanged: (value) => root.setPixels(modelData, value)
+                }
+            }
+
+            Repeater {
                 model: root.selection === "" || root.strip ? [] : [
-                    { key: "x", label: "Horizontal", from: -100, to: 100, factor: 100, suffix: "%" },
-                    { key: "y", label: "Vertical", from: -100, to: 100, factor: 100, suffix: "%" },
-                    { key: "angle", label: "Rotation", from: -180, to: 180, factor: 1, suffix: "°" },
-                    { key: "layer", label: "Layer", from: -20, to: 20, factor: 1, suffix: "" }
-                ].concat(root.optional ? [
-                    { key: "scaleX", label: "Width", from: 55, to: root.limitFor("scaleX"), factor: 100, suffix: "%", fill: "fillWidth" },
-                    { key: "scaleY", label: "Height", from: 55, to: root.limitFor("scaleY"), factor: 100, suffix: "%", fill: "fillHeight" }
-                ] : [{ key: "scale", label: "Scale", from: 55, to: 165, factor: 100, suffix: "%" }])
+                    { key: "angle", label: "Rotation", from: -180, to: 180, suffix: "°" },
+                    { key: "layer", label: "Layer", from: -20, to: 20, suffix: "" }
+                ]
                 delegate: CanvasInspectorSlider {
                     required property var modelData
                     title: modelData.label
                     low: modelData.from
                     high: modelData.to
-                    enabled: !root.objectState[modelData.fill]
                     suffix: modelData.suffix
-                    amount: Math.round(root.objectState[modelData.key] * modelData.factor)
-                    onChanged: (value) => {
-                        const changes = {};
-                        changes[modelData.key] = value / modelData.factor;
-                        root.editor.update(root.selection, changes);
-                    }
+                    amount: root.objectState[modelData.key]
+                    onChanged: (value) => root.editor.update(root.selection, { [modelData.key]: value })
                 }
             }
 

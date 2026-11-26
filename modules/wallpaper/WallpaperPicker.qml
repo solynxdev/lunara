@@ -716,7 +716,6 @@ OverlayWindow {
                 anchors.margins: Theme.spaceMedium
                 editor: editSession
                 outputs: Quickshell.screens
-                viewportSize: Qt.size(root.previewWidth, root.previewHeight)
                 section: root.section
                 selection: root.selection
                 onChosen: (id) => root.selection = id
