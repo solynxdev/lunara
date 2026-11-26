@@ -51,13 +51,9 @@ Item {
     // sin(phase * mult) with mult 1.0, 2.2 and their halves repeats every 20 pi,
     // so the phase loops over 10 cycles without a jump.
     property real phase: 0
-    NumberAnimation on phase {
-        running: bar.active
-        paused: !bar.playing || bar.shownFraction <= 0
-        from: 0
-        to: Math.PI * 20
-        duration: bar.cycleMs * 10
-        loops: Animation.Infinite
+    FrameAnimation {
+        running: bar.active && bar.playing && bar.shownFraction > 0
+        onTriggered: bar.phase = (bar.phase + frameTime * Math.PI * 2000 / bar.cycleMs) % (Math.PI * 20)
     }
 
     property real startTaperMax: height < 30 ? 32 : bar.s(64)

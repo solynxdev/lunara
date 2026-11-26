@@ -110,6 +110,7 @@ Item {
         anchors.fill: parent
         active: root.useWave && root.visible
         sourceComponent: ShaderEffect {
+            id: wave
             property color waveColor: root.fillColor
             property vector2d itemSize: Qt.vector2d(width, height)
             property real pad: root.trackInset
@@ -126,13 +127,9 @@ Item {
             property vector4d motion1: Qt.vector4d(2, 1, Math.PI, 0)
             fragmentShader: Qt.resolvedUrl("../../assets/shaders/audio/seekbar_wave.frag.qsb")
 
-            NumberAnimation on phase {
-                running: true
-                paused: !root.wavePlaying || root.shownRatio <= 0
-                from: 0
-                to: 4 * Math.PI
-                duration: 3400
-                loops: Animation.Infinite
+            FrameAnimation {
+                running: root.wavePlaying && root.shownRatio > 0
+                onTriggered: wave.phase = (wave.phase + frameTime * 4 * Math.PI / 3.4) % (4 * Math.PI)
             }
         }
     }
