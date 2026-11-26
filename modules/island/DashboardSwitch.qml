@@ -8,6 +8,7 @@ RowLayout {
     required property string label
     required property bool checked
     property string detail: ""
+    spacing: Theme.gap
     signal toggled()
     signal openDetails()
 
@@ -26,7 +27,8 @@ RowLayout {
     }
     CanvasButton {
         visible: setting.detail !== ""
-        text: "Details"
+        glyph: "\uf105"
+        quiet: true
         Accessible.name: setting.detail
         onClicked: setting.openDetails()
     }

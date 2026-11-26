@@ -26,9 +26,11 @@ Item {
         return hasPosition ? Util.clamp(player.position / duration, 0, 1) : 0;
     }
     property real expandProgress: expanded ? 1 : 0
-    readonly property real inset: Theme.spaceXSmall + (Theme.spaceMedium - Theme.spaceXSmall) * expandProgress
+    readonly property real inset: embedded ? 0 : Theme.spaceXSmall + (Theme.spaceMedium - Theme.spaceXSmall) * expandProgress
     readonly property real compactArtSize: Math.max(22, Theme.barHeight - 2 * Theme.spaceXSmall)
-    readonly property real artSize: compactArtSize + (72 - compactArtSize) * expandProgress
+    readonly property real artSize: embedded
+        ? Math.max(32, Math.min(72, height - Theme.controlHeight - Theme.gap, width * 0.23))
+        : compactArtSize + (72 - compactArtSize) * expandProgress
     readonly property real actionSize: expanded ? Theme.controlHeight : Math.max(22, Theme.barHeight - Theme.gap)
     readonly property string identity: activePlayer ? (player.identity || "Media player") : ""
     property int positionTick: 0
@@ -54,11 +56,12 @@ Item {
         anchors {
             left: parent.left
             right: parent.right
-            leftMargin: root.inset + Theme.spaceXSmall
+            leftMargin: root.embedded ? 0 : root.inset + Theme.spaceXSmall
             rightMargin: root.inset
         }
-        y: Math.max(0, (parent.height - height) / 2) * (1 - root.expandProgress)
-            + root.inset * root.expandProgress
+        y: root.embedded ? Math.max(0, (parent.height - height - footer.height - Theme.gap) / 2)
+            : Math.max(0, (parent.height - height) / 2) * (1 - root.expandProgress)
+                + root.inset * root.expandProgress
         spacing: Theme.gap
 
         Squircle {
@@ -161,9 +164,10 @@ Item {
         anchors {
             left: parent.left
             right: parent.right
-            bottom: parent.bottom
-            margins: Theme.spaceMedium
+            bottom: root.embedded ? undefined : parent.bottom
+            margins: root.embedded ? 0 : Theme.spaceMedium
         }
+        y: root.embedded ? trackRow.y + trackRow.height + Theme.gap : 0
         height: Theme.controlHeight
         spacing: Theme.gap
 

@@ -146,23 +146,35 @@ Item {
                     onClicked: Ui.openSettings("system", root.screenName)
                 }
             }
-            DashboardSwitch {
+            RowLayout {
                 Layout.fillWidth: true
-                visible: Networking.wifiHardwareEnabled
-                label: "Wi-Fi"
-                detail: "Wi-Fi settings"
-                checked: Networking.wifiEnabled
-                onToggled: Networking.wifiEnabled = !Networking.wifiEnabled
-                onOpenDetails: Ui.openSettings("wifi", root.screenName)
-            }
-            DashboardSwitch {
-                Layout.fillWidth: true
-                visible: !!root.bluetooth
-                label: "Bluetooth"
-                detail: "Bluetooth settings"
-                checked: root.bluetooth?.enabled ?? false
-                onToggled: if (root.bluetooth) root.bluetooth.enabled = !root.bluetooth.enabled
-                onOpenDetails: Ui.openSettings("bluetooth", root.screenName)
+                visible: wifi.visible || bluetooth.visible
+                spacing: Theme.spaceMedium
+
+                DashboardSwitch {
+                    id: wifi
+                    Layout.fillWidth: true
+                    Layout.preferredWidth: 1
+                    Layout.minimumWidth: 0
+                    visible: Networking.wifiHardwareEnabled
+                    label: "Wi-Fi"
+                    detail: "Wi-Fi settings"
+                    checked: Networking.wifiEnabled
+                    onToggled: Networking.wifiEnabled = !Networking.wifiEnabled
+                    onOpenDetails: Ui.openSettings("wifi", root.screenName)
+                }
+                DashboardSwitch {
+                    id: bluetooth
+                    Layout.fillWidth: true
+                    Layout.preferredWidth: 1
+                    Layout.minimumWidth: 0
+                    visible: !!root.bluetooth
+                    label: "Bluetooth"
+                    detail: "Bluetooth settings"
+                    checked: root.bluetooth?.enabled ?? false
+                    onToggled: if (root.bluetooth) root.bluetooth.enabled = !root.bluetooth.enabled
+                    onOpenDetails: Ui.openSettings("bluetooth", root.screenName)
+                }
             }
         }
     }
