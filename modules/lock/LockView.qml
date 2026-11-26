@@ -117,13 +117,30 @@ Item {
         return String(name.slice(0, 2)).toUpperCase();
     }
 
-    readonly property bool leaving: Lock.unlocking
+    readonly property bool leaving: root.interactive && Lock.unlocking
     readonly property bool actionable: root.interactive && !Lock.unlocking
     // Recede only while something is actually typed, not merely focused: the
     // field takes focus automatically when the lock appears.
     readonly property bool typing: root.actionable && input.activeFocus
         && Lock.password.length > 0
     readonly property bool capsHint: root.interactive && Lock.capsLock
+
+    property real entry: 1
+
+    Component.onCompleted: {
+        if (interactive)
+            backdropArrival.start();
+    }
+
+    NumberAnimation {
+        id: backdropArrival
+        target: root
+        property: "entry"
+        from: 0
+        to: 1
+        duration: Motion.lockClockIn
+        easing.type: Easing.OutCubic
+    }
 
     property date now: new Date()
     property string pendingPower: ""
@@ -143,15 +160,19 @@ Item {
     }
 
     function messageText() {
+        if (!root.interactive)
+            return "Password";
+        if (root.leaving)
+            return "Unlocked";
         if (Lock.cooling)
-            return "Too many attempts · try again in " + root.cooldownLeft + "s";
+            return "Try again in " + root.cooldownLeft + "s";
         if (Lock.busy)
             return "Checking…";
         if (Lock.failed)
             return Lock.message !== "" ? Lock.message : "Incorrect password. Try again.";
         if (root.capsHint)
             return "Caps Lock is on";
-        return "";
+        return "Password";
     }
 
     // A revealed element: opacity and a small vertical offset that never
@@ -170,12 +191,15 @@ Item {
         asynchronous: true
         cache: true
         visible: !root.themeBackdrop
+        opacity: root.entry
+        scale: 1 + (1 - root.entry) * 0.025
     }
 
     MultiEffect {
         anchors.fill: parent
         source: backdrop
         visible: backdrop.visible && root.option("lockBlur") > 0
+        opacity: root.entry
         blurEnabled: true
         blur: Math.max(0.02, root.option("lockBlur") / 100)
         blurMax: 64
@@ -187,6 +211,7 @@ Item {
     Rectangle {
         anchors.fill: parent
         visible: root.themeBackdrop
+        opacity: root.entry
         gradient: Gradient {
             GradientStop { position: 0.0; color: Qt.rgba(Theme.mantle.r, Theme.mantle.g, Theme.mantle.b, 0.55) }
             GradientStop { position: 0.55; color: "transparent" }
@@ -202,7 +227,7 @@ Item {
         opacity: root.leaving ? (root.option("lockDim") / 100) * 0.5 : root.option("lockDim") / 100
 
         Behavior on opacity {
-            NumberAnimation { duration: Motion.lockUnlock; easing.type: Motion.easeIn }
+            NumberAnimation { duration: Motion.lockExit; easing.type: Motion.easeInOut }
         }
     }
 
@@ -247,17 +272,17 @@ Item {
         transformOrigin: Item.Center
 
         Behavior on opacity {
-            NumberAnimation { duration: Motion.lockUnlock; easing.type: Motion.easeIn }
+            NumberAnimation { duration: Motion.lockExit; easing.type: Motion.easeInOut }
         }
         Behavior on scale {
-            NumberAnimation { duration: Motion.lockUnlock; easing.type: Motion.easeIn }
+            NumberAnimation { duration: Motion.lockExit; easing.type: Motion.easeInOut }
         }
 
         transform: Translate {
             y: root.leaving ? -Motion.lockRise : 0
 
             Behavior on y {
-                NumberAnimation { duration: Motion.lockUnlock; easing.type: Motion.easeIn }
+                NumberAnimation { duration: Motion.lockExit; easing.type: Motion.easeInOut }
             }
         }
 
@@ -470,253 +495,6 @@ Item {
                 editor: root.editor
                 selected: root.selection === objectId
                 onChosen: (id) => root.chosen(id)
-            }
-        }
-
-        // The password field is wrapped so the error shake can move it
-        // independently of the layout anchors.
-        Item {
-            id: fieldEl
-
-            width: Math.min(root.width - 2 * Theme.spaceLarge, 320)
-            height: root.fieldHeight
-            x: (root.width - width) / 2
-            y: root.bottomEdge ? root.height - height - root.lockIslandInset : root.lockIslandInset
-            z: 100
-            property real shakeOffset: 0
-            property real failGlow: 0
-
-            Item {
-                id: fieldShaker
-
-                width: parent.width
-                height: parent.height
-                x: fieldEl.shakeOffset
-                transform: LockStretch { subject: fieldShaker }
-
-                RectangularShadow {
-                    anchors.fill: fieldPlate
-                    topLeftRadius: fieldPlate.topLeftRadius
-                    topRightRadius: fieldPlate.topRightRadius
-                    bottomLeftRadius: fieldPlate.bottomLeftRadius
-                    bottomRightRadius: fieldPlate.bottomRightRadius
-                    color: Theme.shadowStrong
-                    blur: Theme.spaceSmall
-                }
-
-                GlassCard {
-                    id: fieldPlate
-
-                    elevated: true
-                    anchors.fill: fieldShaker
-                    radius: height / 2
-                    topLeftRadius: root.attached && !root.bottomEdge ? 0 : radius
-                    topRightRadius: topLeftRadius
-                    bottomLeftRadius: root.attached && root.bottomEdge ? 0 : radius
-                    bottomRightRadius: bottomLeftRadius
-                    borderColor: Theme.shadowEdge
-
-                    // A failed attempt flashes the plate red once; the shake
-                    // carries the same beat.
-                    Squircle {
-                        anchors.fill: parent
-                        radius: fieldPlate.radius
-                        topLeftRadius: fieldPlate.topLeftRadius
-                        topRightRadius: fieldPlate.topRightRadius
-                        bottomLeftRadius: fieldPlate.bottomLeftRadius
-                        bottomRightRadius: fieldPlate.bottomRightRadius
-                        color: "transparent"
-                        borderWidth: 1
-                        borderColor: Theme.m3Error
-                        opacity: fieldEl.failGlow
-                        visible: opacity > 0
-                    }
-
-                    Text {
-                        id: lockGlyph
-
-                        anchors {
-                            left: parent.left
-                            leftMargin: Theme.spaceMedium
-                            verticalCenter: parent.verticalCenter
-                        }
-                        text: Lock.cooling ? "\uf023" : "\uf084"
-                        color: input.activeFocus ? Theme.m3Primary : Theme.m3OnSurfaceVariant
-                        font.family: Theme.iconFont
-                        font.pixelSize: Theme.bodySize
-
-                        Behavior on color { ColorAnimation { duration: Motion.fast } }
-                    }
-
-                    TextInput {
-                        id: input
-
-                        anchors {
-                            left: lockGlyph.right
-                            right: submitButton.left
-                            leftMargin: Theme.spaceSmall
-                            rightMargin: Theme.gap
-                            verticalCenter: parent.verticalCenter
-                        }
-                        height: parent.height
-                        verticalAlignment: TextInput.AlignVCenter
-                        color: Theme.m3OnSurface
-                        font.family: Theme.font
-                        font.pixelSize: Theme.bodySize
-                        font.letterSpacing: 2
-                        selectionColor: Theme.m3SecondaryContainer
-                        selectedTextColor: Theme.m3OnSecondaryContainer
-                        echoMode: TextInput.Password
-                        passwordCharacter: "●"
-                        passwordMaskDelay: 0
-                        inputMethodHints: Qt.ImhSensitiveData | Qt.ImhNoPredictiveText
-                        focus: root.interactive
-                        enabled: root.interactive && Lock.fieldEnabled
-
-                        property bool syncing: false
-
-                        Keys.onPressed: (event) => {
-                            if (event.key === Qt.Key_CapsLock) {
-                                Lock.noteKey(event.key);
-                                event.accepted = false;
-                            }
-                        }
-
-                        onTextChanged: {
-                            if (!input.syncing && input.text !== Lock.password)
-                                Lock.password = input.text;
-                        }
-                        onAccepted: {
-                            if (root.actionable)
-                                Lock.submit();
-                        }
-
-                        Connections {
-                            target: Lock
-
-                            function onPasswordChanged() {
-                                if (input.text === Lock.password)
-                                    return;
-                                input.syncing = true;
-                                input.text = Lock.password;
-                                input.syncing = false;
-                            }
-
-                            function onFieldEnabledChanged() {
-                                if (Lock.fieldEnabled && root.interactive)
-                                    input.forceActiveFocus();
-                            }
-                        }
-                    }
-
-                    Text {
-                        anchors {
-                            left: lockGlyph.right
-                            leftMargin: Theme.spaceSmall
-                            verticalCenter: parent.verticalCenter
-                        }
-                        visible: input.text === ""
-                        text: Lock.cooling ? "Locked out" : "Password"
-                        color: Theme.m3OnSurfaceVariant
-                        font.family: Theme.font
-                        font.pixelSize: Theme.captionSize
-                    }
-
-                    CanvasButton {
-                        id: submitButton
-                        anchors {
-                            right: parent.right
-                            rightMargin: Theme.spaceXSmall
-                            verticalCenter: parent.verticalCenter
-                        }
-                        implicitHeight: Theme.spaceXLarge
-                        glyph: "\uf061"
-                        primary: enabled
-                        quiet: true
-                        Accessible.name: "Unlock"
-                        enabled: root.actionable && Lock.fieldEnabled && Lock.password.length > 0
-                        onClicked: Lock.submit()
-                    }
-                }
-            }
-
-            SequentialAnimation {
-                id: shake
-
-                NumberAnimation { target: fieldEl; property: "shakeOffset"; to: -7; duration: 55 }
-                NumberAnimation { target: fieldEl; property: "shakeOffset"; to: 7; duration: 80 }
-                NumberAnimation { target: fieldEl; property: "shakeOffset"; to: -4; duration: 80 }
-                NumberAnimation { target: fieldEl; property: "shakeOffset"; to: 0; duration: 90 }
-            }
-
-            SequentialAnimation {
-                id: failFlash
-
-                NumberAnimation { target: fieldEl; property: "failGlow"; to: 1; duration: Motion.instant }
-                NumberAnimation {
-                    target: fieldEl
-                    property: "failGlow"
-                    to: 0
-                    duration: Motion.lockFlash
-                    easing.type: Motion.easeOut
-                }
-            }
-
-            Connections {
-                target: Lock
-
-                function onFailedChanged() {
-                    if (!Lock.failed)
-                        return;
-                    if (root.interactive)
-                        shake.restart();
-                    failFlash.restart();
-                }
-            }
-
-        }
-
-        // Reserved line: reserving the height keeps the field from jumping when
-        // a message appears underneath it.
-        Item {
-            x: fieldEl.x
-            y: root.bottomEdge ? fieldEl.y - height - Theme.gap : fieldEl.y + fieldEl.height + Theme.gap
-            width: fieldEl.width
-            height: Theme.spaceXLarge
-            z: fieldEl.z
-
-            GlassCard {
-                anchors.fill: parent
-                elevated: true
-                radius: height / 2
-                opacity: messageEl.opacity
-                visible: opacity > 0
-            }
-
-            Text {
-                id: messageEl
-
-                width: parent.width
-                anchors.verticalCenter: parent.verticalCenter
-                text: root.messageText()
-                color: Lock.cooling || Lock.failed
-                    ? Theme.m3Error
-                    : (root.capsHint ? Theme.yellow : Theme.m3OnSurfaceVariant)
-                font.family: Theme.font
-                font.pixelSize: Theme.labelSize
-                horizontalAlignment: Text.AlignHCenter
-                elide: Text.ElideRight
-                opacity: messageEl.text === "" ? 0 : 1
-                scale: messageEl.text === "" ? Motion.lockMessageScale : 1
-                transformOrigin: Item.Center
-
-                Behavior on opacity {
-                    NumberAnimation { duration: Motion.lockMessage; easing.type: Motion.easeOut }
-                }
-                Behavior on scale {
-                    NumberAnimation { duration: Motion.lockMessage; easing.type: Motion.easeOut }
-                }
-                Behavior on color { ColorAnimation { duration: Motion.fast } }
             }
         }
 
@@ -1078,6 +856,240 @@ Item {
                 onChosen: (id) => root.chosen(id)
             }
         }
+    }
+
+    Item {
+        id: fieldEl
+
+        width: Math.min(root.width - 2 * Theme.spaceLarge, 320)
+        height: root.fieldHeight
+        x: (root.width - width) / 2
+        y: root.bottomEdge ? root.height - height - root.lockIslandInset : root.lockIslandInset
+        z: 100
+        property real shakeOffset: 0
+        property real failGlow: 0
+        property real departure: 0
+        readonly property real presence: root.entry * (1 - departure)
+        readonly property color statusColor: root.leaving ? Theme.green
+            : root.interactive && (Lock.failed || Lock.cooling) ? Theme.m3Error
+            : root.capsHint ? Theme.yellow : Theme.m3OnSurfaceVariant
+
+        Item {
+            id: fieldShaker
+
+            width: parent.width
+            height: parent.height
+            x: fieldEl.shakeOffset
+            y: (root.bottomEdge ? 1 : -1) * (1 - fieldEl.presence) * fieldEl.height
+            opacity: fieldEl.presence
+            transform: LockStretch { subject: fieldShaker }
+
+            RectangularShadow {
+                anchors.fill: fieldPlate
+                topLeftRadius: fieldPlate.topLeftRadius
+                topRightRadius: fieldPlate.topRightRadius
+                bottomLeftRadius: fieldPlate.bottomLeftRadius
+                bottomRightRadius: fieldPlate.bottomRightRadius
+                color: Theme.shadowStrong
+                blur: Theme.spaceSmall
+            }
+
+            GlassCard {
+                id: fieldPlate
+
+                elevated: true
+                anchors.fill: fieldShaker
+                radius: height / 2
+                topLeftRadius: root.attached && !root.bottomEdge ? 0 : radius
+                topRightRadius: topLeftRadius
+                bottomLeftRadius: root.attached && root.bottomEdge ? 0 : radius
+                bottomRightRadius: bottomLeftRadius
+                borderColor: root.leaving ? Theme.green : Theme.shadowEdge
+                Behavior on borderColor { ColorAnimation { duration: Motion.fast } }
+
+                // A failed attempt flashes the plate red once; the shake
+                // carries the same beat.
+                Squircle {
+                    anchors.fill: parent
+                    radius: fieldPlate.radius
+                    topLeftRadius: fieldPlate.topLeftRadius
+                    topRightRadius: fieldPlate.topRightRadius
+                    bottomLeftRadius: fieldPlate.bottomLeftRadius
+                    bottomRightRadius: fieldPlate.bottomRightRadius
+                    color: "transparent"
+                    borderWidth: 1
+                    borderColor: Theme.m3Error
+                    opacity: fieldEl.failGlow
+                    visible: opacity > 0
+                }
+
+                Text {
+                    id: lockGlyph
+
+                    anchors {
+                        left: parent.left
+                        leftMargin: Theme.spaceMedium
+                        verticalCenter: parent.verticalCenter
+                    }
+                    text: root.leaving ? "\uf00c" : root.interactive && Lock.cooling ? "\uf023" : "\uf084"
+                    color: root.leaving || (root.interactive && Lock.failed) ? fieldEl.statusColor
+                        : input.activeFocus ? Theme.m3Primary : fieldEl.statusColor
+                    font.family: Theme.iconFont
+                    font.pixelSize: Theme.bodySize
+
+                    Behavior on color { ColorAnimation { duration: Motion.fast } }
+                }
+
+                TextInput {
+                    id: input
+
+                    anchors {
+                        left: lockGlyph.right
+                        right: submitButton.left
+                        leftMargin: Theme.spaceSmall
+                        rightMargin: Theme.gap
+                        verticalCenter: parent.verticalCenter
+                    }
+                    height: parent.height
+                    verticalAlignment: TextInput.AlignVCenter
+                    color: Theme.m3OnSurface
+                    font.family: Theme.font
+                    font.pixelSize: Theme.bodySize
+                    font.letterSpacing: 2
+                    selectionColor: Theme.m3SecondaryContainer
+                    selectedTextColor: Theme.m3OnSecondaryContainer
+                    echoMode: TextInput.Password
+                    passwordCharacter: "●"
+                    passwordMaskDelay: 0
+                    inputMethodHints: Qt.ImhSensitiveData | Qt.ImhNoPredictiveText
+                    focus: root.interactive
+                    enabled: root.interactive && Lock.fieldEnabled
+                    opacity: root.interactive && (Lock.busy || root.leaving) ? 0 : 1
+                    Accessible.description: root.messageText()
+                    Behavior on opacity { NumberAnimation { duration: Motion.fast } }
+
+                    property bool syncing: false
+
+                    Keys.onPressed: (event) => {
+                        if (event.key === Qt.Key_CapsLock) {
+                            Lock.noteKey(event.key);
+                            event.accepted = false;
+                        }
+                    }
+
+                    onTextChanged: {
+                        if (root.interactive && !input.syncing && input.text !== Lock.password)
+                            Lock.password = input.text;
+                    }
+                    onAccepted: {
+                        if (root.actionable)
+                            Lock.submit();
+                    }
+
+                    Connections {
+                        target: Lock
+
+                        function onPasswordChanged() {
+                            if (!root.interactive || input.text === Lock.password)
+                                return;
+                            input.syncing = true;
+                            input.text = Lock.password;
+                            input.syncing = false;
+                        }
+
+                        function onFieldEnabledChanged() {
+                            if (Lock.fieldEnabled && root.interactive)
+                                input.forceActiveFocus();
+                        }
+                    }
+                }
+
+                Text {
+                    anchors {
+                        left: lockGlyph.right
+                        right: submitButton.left
+                        leftMargin: Theme.spaceSmall
+                        verticalCenter: parent.verticalCenter
+                    }
+                    opacity: input.text === "" || (root.interactive && (Lock.busy || root.leaving)) ? 1 : 0
+                    visible: opacity > 0
+                    Behavior on opacity { NumberAnimation { duration: Motion.fast } }
+                    text: root.messageText()
+                    elide: Text.ElideRight
+                    color: fieldEl.statusColor
+                    font.family: Theme.font
+                    font.pixelSize: Theme.captionSize
+                }
+
+                CanvasButton {
+                    id: submitButton
+                    anchors {
+                        right: parent.right
+                        rightMargin: Theme.spaceXSmall
+                        verticalCenter: parent.verticalCenter
+                    }
+                    implicitHeight: Theme.spaceXLarge
+                    glyph: "\uf061"
+                    primary: enabled
+                    quiet: true
+                    Accessible.name: "Unlock"
+                    enabled: root.actionable && Lock.fieldEnabled && Lock.password.length > 0
+                    onClicked: Lock.submit()
+                }
+            }
+        }
+
+        SequentialAnimation {
+            id: shake
+
+            NumberAnimation { target: fieldEl; property: "shakeOffset"; to: -7; duration: 55 }
+            NumberAnimation { target: fieldEl; property: "shakeOffset"; to: 7; duration: 80 }
+            NumberAnimation { target: fieldEl; property: "shakeOffset"; to: -4; duration: 80 }
+            NumberAnimation { target: fieldEl; property: "shakeOffset"; to: 0; duration: 90 }
+        }
+
+        SequentialAnimation {
+            id: failFlash
+
+            NumberAnimation { target: fieldEl; property: "failGlow"; to: 1; duration: Motion.instant }
+            NumberAnimation {
+                target: fieldEl
+                property: "failGlow"
+                to: 0
+                duration: Motion.lockFlash
+                easing.type: Motion.easeOut
+            }
+        }
+
+        SequentialAnimation {
+            id: successExit
+            PauseAnimation { duration: Motion.lockResultHold }
+            NumberAnimation {
+                target: fieldEl
+                property: "departure"
+                to: 1
+                duration: Motion.lockExit
+                easing.type: Easing.InCubic
+            }
+        }
+
+        Connections {
+            target: Lock
+            enabled: root.interactive
+
+            function onFailedChanged() {
+                if (Lock.failed) {
+                    shake.restart();
+                    failFlash.restart();
+                }
+            }
+
+            function onUnlockingChanged() {
+                if (Lock.unlocking)
+                    successExit.restart();
+            }
+        }
+
     }
 
     // One heartbeat for the clock and the cooldown countdown. The preview runs

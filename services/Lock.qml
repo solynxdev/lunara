@@ -119,9 +119,9 @@ Singleton {
 
     function registerFailure(text) {
         root.busy = false;
+        root.message = text;
         root.failed = true;
         root.attempts += 1;
-        root.message = text;
         root.password = "";
         if (root.attempts >= 3)
             root.cooldownUntil = Date.now() + (root.attempts >= 6 ? 5000 : 1500);

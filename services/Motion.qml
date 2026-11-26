@@ -38,7 +38,9 @@ Singleton {
     // than one group fade. Unlock holds the surface while the content leaves.
     readonly property int lockStagger: 34
     readonly property int lockClockIn: 300
-    readonly property int lockUnlock: 220
+    readonly property int lockExit: 240
+    readonly property int lockResultHold: 120
+    readonly property int lockUnlock: lockResultHold + lockExit + 40
     readonly property int lockFocus: 180
     readonly property int lockMessage: 150
     readonly property int lockFlash: 700
