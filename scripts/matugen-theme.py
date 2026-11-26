@@ -86,6 +86,23 @@ def unwrap(value):
     return None
 
 
+def rgb(hex_color: str | None) -> tuple[int, int, int] | None:
+    if not hex_color or len(hex_color) != 7 or not hex_color.startswith("#"):
+        return None
+    try:
+        return tuple(int(hex_color[index:index + 2], 16) for index in (1, 3, 5))
+    except ValueError:
+        return None
+
+
+def grayscale(color: str) -> str:
+    channels = rgb(color)
+    if channels is None:
+        return color
+    level = round(sum(channel * weight for channel, weight in zip(channels, (0.2126, 0.7152, 0.0722))))
+    return "#" + f"{level:02x}" * 3
+
+
 def main():
     try:
         raw = json.load(sys.stdin)
@@ -103,19 +120,23 @@ def main():
                 break
         out[canonical] = value or FALLBACKS[canonical]
 
-    primary = out["green"]
     mode = sys.argv[1] if len(sys.argv) > 1 else "dark"
     roles = {}
     for name in ROLES:
         value = unwrap(colors.get(name))
         if value:
             roles[name] = value
+    source = rgb(unwrap(colors.get("source_color")))
+    if source is not None and max(source) - min(source) <= 12:
+        out = {key: value if key in ("red", "pink") else grayscale(value) for key, value in out.items()}
+        roles = {key: value if "error" in key else grayscale(value) for key, value in roles.items()}
+
     theme = {
         "id": "matugen",
         "name": "Matugen",
         "dark": mode != "light",
         "matugen": True,
-        "accent": primary,
+        "accent": out["green"],
         "accentText": roles.get("on_primary") or out["crust"],
         "colors": out,
         "roles": roles,

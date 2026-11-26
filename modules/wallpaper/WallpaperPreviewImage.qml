@@ -35,43 +35,30 @@ Image {
         autoPaddingEnabled: false
     }
 
-    ShaderEffect {
+    WallpaperRevealMask {
         id: mask
         anchors.fill: parent
         visible: false
         layer.enabled: preview.maskTransition
-
-        property vector2d localSize: Qt.vector2d(width, height)
-        property vector2d itemSize: preview.desktopBounds.width > 0
-            ? Qt.vector2d(preview.desktopBounds.width, preview.desktopBounds.height) : localSize
-        property vector2d outputOffset: preview.desktopBounds.width > 0
-            ? Qt.vector2d(preview.desktopOrigin.x - preview.desktopBounds.x, preview.desktopOrigin.y - preview.desktopBounds.y)
-            : Qt.vector2d(0, 0)
-        property real progress: preview.reveal
-        property real transitionType: preview.transition
-        property vector2d origin: preview.transition === 7 ? Qt.vector2d(0.5, 0.5)
-            : Qt.vector2d(0.25 + (preview.seed % 50) / 100, 0.3 + (preview.seed % 40) / 100)
-        property vector4d params: Qt.vector4d(preview.transition === 8 ? 80 : Math.floor(preview.seed) % 2,
-            Math.floor(preview.seed) % 8, preview.seed, 0)
-        property color tint: "transparent"
-
-        fragmentShader: Qt.resolvedUrl("../../assets/shaders/transitions/"
-            + (preview.transition < 10 ? "wallpaper_transition.frag.qsb" : "lunara_transition.frag.qsb"))
+        desktop: preview.desktopBounds
+        position: preview.desktopOrigin
+        job: preview.syncJob
+        progress: preview.reveal
+        transitionType: preview.transition
+        seed: preview.seed
     }
 
     Loader {
         anchors.fill: parent
         active: preview.maskTransition && (preview.transition === 4 || preview.transition === 9)
-        sourceComponent: ShaderEffect {
-            property vector2d itemSize: mask.itemSize
-            property vector2d localSize: mask.localSize
-            property vector2d outputOffset: mask.outputOffset
-            property real progress: mask.progress
-            property real transitionType: mask.transitionType
-            property vector2d origin: mask.origin
-            property vector4d params: Qt.vector4d(mask.params.x, mask.params.y, mask.params.z, 1)
-            property color tint: Theme.m3Primary
-            fragmentShader: mask.fragmentShader
+        sourceComponent: WallpaperRevealMask {
+            desktop: mask.desktop
+            position: mask.position
+            job: mask.job
+            progress: mask.progress
+            transitionType: mask.transitionType
+            seed: mask.seed
+            overlay: true
         }
     }
     onStatusChanged: {

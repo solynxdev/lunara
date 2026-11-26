@@ -14,6 +14,8 @@ layout(std140, binding = 0) uniform buf {
     vec4 tint;
     vec2 localSize;
     vec2 outputOffset;
+    vec2 axisX;
+    vec2 axisY;
 };
 
 const float PI = 3.14159265;
@@ -153,7 +155,7 @@ float inkField(vec2 p) {
 }
 
 void main() {
-    vec2 p = qt_TexCoord0 * localSize + outputOffset;
+    vec2 p = outputOffset + axisX * (qt_TexCoord0.x * localSize.x) + axisY * (qt_TexCoord0.y * localSize.y);
     float pClamp = clamp(progress, 0.0, 1.0);
     bool isOverlay = params.w >= 0.5;
 
@@ -169,6 +171,13 @@ void main() {
     if (transitionType < 1.5) {
         if (isOverlay) {
             fragColor = vec4(0.0);
+            return;
+        }
+        if (params.x < 0.0) {
+            float coordinate = params.y > 1.5 ? p.y : p.x;
+            float extent = params.y > 1.5 ? itemSize.y : itemSize.x;
+            float edge = clamp(pClamp * extent - coordinate + 0.5, 0.0, 1.0);
+            fragColor = vec4(edge) * qt_Opacity;
             return;
         }
         bool isVertical = params.x > 0.5;

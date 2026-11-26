@@ -4,22 +4,24 @@ import QtQuick
 import "../.." as Lunara
 
 Singleton {
+    readonly property var wallpaperRoles: Lunara.Wallpaper.spatialPalette ? Lunara.Theme.targetPalette : null
+
     readonly property string fontFamily: Lunara.Theme.font
-    readonly property color text: Lunara.Theme.m3OnSurface
+    readonly property color text: wallpaperRoles?.m3OnSurface || Lunara.Theme.m3OnSurface
     readonly property color onSurface: text
     readonly property color primary: Lunara.Theme.m3Primary
-    readonly property color mauve: Lunara.Theme.m3Tertiary
-    readonly property color surface0: Lunara.Theme.m3SurfaceHigh
-    readonly property color surface1: Lunara.Theme.m3SurfaceHigh
-    readonly property color surface2: Lunara.Theme.m3SurfaceHighest
-    readonly property color mantle: Lunara.Theme.mantle
-    readonly property color crust: Lunara.Theme.base
-    readonly property color base: Lunara.Theme.base
-    readonly property color overlay0: Lunara.Theme.faint
-    readonly property color overlay1: Lunara.Theme.m3Outline
-    readonly property color overlay2: Lunara.Theme.m3OnSurfaceVariant
-    readonly property color subtext0: Lunara.Theme.m3OnSurfaceVariant
-    readonly property color subtext1: Lunara.Theme.m3OnSurfaceVariant
+    readonly property color mauve: wallpaperRoles?.m3Tertiary || Lunara.Theme.m3Tertiary
+    readonly property color surface0: wallpaperRoles?.m3SurfaceHigh || Lunara.Theme.m3SurfaceHigh
+    readonly property color surface1: wallpaperRoles?.m3SurfaceHigh || Lunara.Theme.m3SurfaceHigh
+    readonly property color surface2: wallpaperRoles?.m3SurfaceHighest || Lunara.Theme.m3SurfaceHighest
+    readonly property color mantle: wallpaperRoles?.mantle || Lunara.Theme.mantle
+    readonly property color crust: wallpaperRoles?.base || Lunara.Theme.base
+    readonly property color base: wallpaperRoles?.base || Lunara.Theme.base
+    readonly property color overlay0: wallpaperRoles?.faint || Lunara.Theme.faint
+    readonly property color overlay1: wallpaperRoles?.m3Outline || Lunara.Theme.m3Outline
+    readonly property color overlay2: wallpaperRoles?.m3OnSurfaceVariant || Lunara.Theme.m3OnSurfaceVariant
+    readonly property color subtext0: wallpaperRoles?.m3OnSurfaceVariant || Lunara.Theme.m3OnSurfaceVariant
+    readonly property color subtext1: wallpaperRoles?.m3OnSurfaceVariant || Lunara.Theme.m3OnSurfaceVariant
     readonly property color green: Lunara.Theme.green
     readonly property color red: Lunara.Theme.red
     readonly property color blue: Lunara.Theme.blue

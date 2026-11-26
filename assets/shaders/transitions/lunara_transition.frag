@@ -14,6 +14,8 @@ layout(std140, binding = 0) uniform buf {
     vec4 tint;
     vec2 localSize;
     vec2 outputOffset;
+    vec2 axisX;
+    vec2 axisY;
 };
 
 float cellNoise(vec2 cell) {
@@ -26,7 +28,7 @@ void main() {
         return;
     }
 
-    vec2 uv = (qt_TexCoord0 * localSize + outputOffset) / itemSize;
+    vec2 uv = (outputOffset + axisX * (qt_TexCoord0.x * localSize.x) + axisY * (qt_TexCoord0.y * localSize.y)) / itemSize;
     float alpha;
     if (transitionType < 10.5) {
         vec2 tile = floor(uv * itemSize / max(8.0, itemSize.y / 72.0));
@@ -39,8 +41,9 @@ void main() {
         float arrival = uv.x * 0.5 + across * 0.5;
         alpha = smoothstep(arrival - 0.018, arrival + 0.018, progress);
     } else {
-        vec2 centered = abs(uv - 0.5) * itemSize;
-        float distance = (centered.x + centered.y) * 2.0 / (itemSize.x + itemSize.y);
+        vec2 centered = abs(uv - origin) * itemSize;
+        vec2 extent = max(origin, 1.0 - origin) * itemSize;
+        float distance = (centered.x + centered.y) / (extent.x + extent.y);
         alpha = smoothstep(distance - 0.015, distance + 0.015, progress);
     }
     fragColor = vec4(alpha) * qt_Opacity;

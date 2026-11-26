@@ -3,6 +3,7 @@ import Quickshell
 import Quickshell.Services.Mpris
 import "../.."
 import QtQuick
+import QtQuick.Effects
 
 Item {
     id: root
@@ -13,6 +14,8 @@ Item {
     property bool interactive: false
     property string screenName: ""
     property string selection: ""
+    property bool wallpaperPalette: false
+    property point desktopOrigin: Qt.point(0, 0)
     signal chosen(string id)
     readonly property bool wantsKeyboardFocus: {
         for (let index = 0; index < items.count; index++) {
@@ -205,6 +208,13 @@ Item {
                 Loader {
                     id: face
                     anchors.fill: parent
+                    opacity: paletteOverlay.item?.fading && Wallpaper.revealProgress === 0 ? 0 : 1
+                    layer.enabled: paletteOverlay.item?.masking ?? false
+                    layer.effect: MultiEffect {
+                        maskEnabled: true
+                        maskSource: paletteOverlay.item?.maskItem ?? null
+                        autoPaddingEnabled: false
+                    }
                     transform: DragWobble {
                         subject: face
                         sample: Qt.point(object.x, object.y)
@@ -213,6 +223,23 @@ Item {
                         dragging: handle.moving
                     }
                     sourceComponent: object.definition.surface ? panelFace : ordinaryFace
+                }
+
+                Loader {
+                    id: paletteOverlay
+                    anchors.fill: parent
+                    active: root.wallpaperPalette && Config.theme === "matugen"
+                        && GraphicsInfo.api !== GraphicsInfo.Software && object.layout.visible
+                        && ["cpu", "resources", "temp", "disk"].includes(object.definition.kind)
+                    sourceComponent: WallpaperWidgetPalette {
+                        subject: face
+                        position: {
+                            const x = object.x, y = object.y, rotation = object.rotation;
+                            const origin = object.mapToItem(root, 0, 0);
+                            return Qt.point(root.desktopOrigin.x + origin.x, root.desktopOrigin.y + origin.y);
+                        }
+                        angle: object.rotation * Math.PI / 180
+                    }
                 }
 
                 Component {

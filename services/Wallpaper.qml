@@ -38,6 +38,10 @@ Singleton {
     property var revealJob: ({ url: "", index: -1, seed: 0, screens: [] })
     property real revealProgress: 1
     property var readyScreens: []
+    readonly property bool revealRunning: desktopReveal.running
+    property bool waitingForPalette: false
+    property bool spatialPalette: false
+    signal revealStarting(string path)
 
     function enabledTransitions(selected, legacy) {
         const ids = transitions.map(entry => entry[0]);
@@ -59,12 +63,28 @@ Singleton {
         const index = Config.wallpaperReducedMotion ? -1 : pickTransition(transitionPool);
         const animate = !!currentUrl && !!revealJob.url && index >= 0;
         readyScreens = [];
+        spatialPalette = false;
+        waitingForPalette = animate && Config.theme === "matugen";
         revealProgress = animate ? 0 : 1;
-        const screens = animate ? Quickshell.screens.filter(screen => {
+        const outputs = animate ? Quickshell.screens.filter(screen => {
             const monitor = Hyprland.monitorFor(screen)?.lastIpcObject;
             return monitor?.dpmsStatus !== false && monitor?.disabled !== true;
-        }).map(screen => screen.name) : [];
-        revealJob = { url: currentUrl, index, seed: Math.random() * 100, screens };
+        }) : [];
+        const bounds = desktopBounds;
+        const xValues = outputs.map(output => Hyprland.monitorFor(output)?.x || 0);
+        const sideBySide = xValues.length > 1 && Math.max(...xValues) > Math.min(...xValues);
+        const first = outputs.find(output => {
+            const monitor = Hyprland.monitorFor(output);
+            return sideBySide ? monitor?.x === bounds.x : monitor?.y === bounds.y;
+        });
+        const leadingCenter = sideBySide
+            ? 0.28 * (first?.width || bounds.width) / Math.max(1, bounds.width)
+            : 0.28 * (first?.height || bounds.height) / Math.max(1, bounds.height);
+        revealJob = {
+            url: currentUrl, path: stillPath(current), index, seed: Math.random() * 100,
+            screens: outputs.map(screen => screen.name), direction: sideBySide ? 0 : 2,
+            origin: sideBySide ? Qt.vector2d(leadingCenter, 0.5) : Qt.vector2d(0.5, leadingCenter)
+        };
         if (animate)
             revealDeadline.restart();
     }
@@ -74,21 +94,37 @@ Singleton {
             return;
         if (!readyScreens.includes(screen))
             readyScreens = readyScreens.concat(screen);
-        if (job.screens.every(name => readyScreens.includes(name)))
+        tryReveal();
+    }
+
+    function palettePrepared(path) {
+        if (path !== revealJob.path)
+            return;
+        waitingForPalette = false;
+        tryReveal();
+    }
+
+    function tryReveal() {
+        if (!waitingForPalette && revealJob.screens.every(name => readyScreens.includes(name)))
             startReveal();
     }
 
     function startReveal() {
+        if (revealProgress !== 0 || desktopReveal.running)
+            return;
         revealDeadline.stop();
-        if (revealProgress === 0 && !desktopReveal.running)
+        try {
+            revealStarting(revealJob.path || "");
+        } finally {
             desktopReveal.start();
+        }
     }
 
     onCurrentUrlChanged: prepareReveal()
 
     Timer {
         id: revealDeadline
-        interval: 850
+        interval: root.waitingForPalette ? 1200 : 850
         onTriggered: root.startReveal()
     }
 
@@ -100,6 +136,7 @@ Singleton {
         to: 1
         duration: root.transitions[root.revealJob.index]?.[2] || Motion.wallpaper
         easing.type: root.revealJob.index > 0 ? Easing.InOutCubic : Motion.easeOut
+        onFinished: root.spatialPalette = false
     }
 
     readonly property rect desktopBounds: {

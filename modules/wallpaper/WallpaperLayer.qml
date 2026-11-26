@@ -38,6 +38,7 @@ PanelWindow {
     }
 
     readonly property var monitor: Hyprland.monitorFor(modelData)
+    readonly property point desktopOrigin: Qt.point(monitor?.x || 0, monitor?.y || 0)
     readonly property bool videoEnabled: Wallpaper.isVideo(shownPath)
         && !(editor ? editor.value("wallpaperReducedMotion") : Config.wallpaperReducedMotion)
     readonly property bool outputAwake: monitor && monitor.lastIpcObject.dpmsStatus !== false
@@ -51,7 +52,7 @@ PanelWindow {
         job: root.editor ? null : Wallpaper.revealJob
         imageUrl: job ? job.url : Wallpaper.stillUrl(root.shownPath)
         output: root.modelData.name
-        desktopOrigin: Qt.point(root.monitor?.x || 0, root.monitor?.y || 0)
+        desktopOrigin: root.desktopOrigin
         keepOnEmpty: root.videoEnabled
     }
 
@@ -76,6 +77,8 @@ PanelWindow {
         id: widgets
         anchors.fill: parent
         scene: "desktop"
+        desktopOrigin: root.desktopOrigin
+        wallpaperPalette: !root.editor
         interactive: !root.editor
         editing: !!root.editor
         editor: root.editor
