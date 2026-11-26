@@ -61,7 +61,7 @@ Item {
     }
 
     readonly property var pages: [
-        { id: "appearance", label: "Appearance", glyph: "\uf53f", group: "Personalization" },
+        { id: "appearance", label: "Appearance", glyph: "\uf1fc", group: "Personalization" },
         { id: "wallpaper", label: "Wallpaper", glyph: "\uf03e" },
         { id: "lock", label: "Lock Screen", glyph: "\uf023" },
         { id: "bar", label: "Island", glyph: "\uf0c9", group: "Shell" },
@@ -2724,62 +2724,78 @@ Item {
     Component {
         id: aboutPage
 
-        Column {
+        ColumnLayout {
             property real preferredContentWidth: 500
             width: parent.width
-            spacing: 14
+            spacing: Theme.spaceMedium
 
-            SectionLabel { label: "Lunara" }
+            Squircle {
+                Layout.alignment: Qt.AlignHCenter
+                Layout.preferredWidth: 82
+                Layout.preferredHeight: 82
+                Layout.topMargin: Theme.spaceMedium
+                radius: Theme.radiusLg
+                color: Theme.m3PrimaryContainer
 
-
-            Text {
-                width: parent.width
-                text: "Version 0.3 · Quickshell 0.3.2"
-                color: Theme.m3OnSurfaceVariant
-                font.family: Theme.font
-                font.pixelSize: Theme.captionSize
+                Text {
+                    anchors.centerIn: parent
+                    text: "\uf186"
+                    font.family: Theme.iconFont
+                    font.pixelSize: 42
+                    color: Theme.m3OnPrimaryContainer
+                }
             }
 
-            SectionLabel { label: "Paths"; topPadding: 4 }
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: Theme.spaceXSmall
 
-            Repeater {
-                model: [
-                    { label: "Config", value: Config.configPath },
-                    { label: "Themes", value: Theme.themeDir },
-                    { label: "Cache", value: Theme.cachePath }
-                ]
+                Text {
+                    Layout.alignment: Qt.AlignHCenter
+                    text: "Lunara"
+                    color: Theme.m3OnSurface
+                    font.family: Theme.displayFont
+                    font.pixelSize: Theme.headlineSize
+                    font.weight: Theme.displayWeight
+                    font.variableAxes: Theme.displayAxes
+                }
+                Text {
+                    Layout.alignment: Qt.AlignHCenter
+                    text: "Version 0.3 · by solynxdev"
+                    color: Theme.m3OnSurfaceVariant
+                    font.family: Theme.font
+                    font.pixelSize: Theme.labelSize
+                }
+                Text {
+                    Layout.fillWidth: true
+                    horizontalAlignment: Text.AlignHCenter
+                    wrapMode: Text.WordWrap
+                    text: "A Material 3 desktop shell for Hyprland, built with Quickshell."
+                    color: Theme.m3OnSurfaceVariant
+                    font.family: Theme.font
+                    font.pixelSize: Theme.bodySize
+                }
+            }
 
-                delegate: Item {
-                    id: pathRow
-                    required property var modelData
-                    width: parent.width
-                    height: Theme.controlHeight
+            Flow {
+                Layout.fillWidth: true
+                Layout.topMargin: Theme.spaceSmall
+                spacing: Theme.gap
 
-                    Text {
-                        anchors { left: parent.left; verticalCenter: parent.verticalCenter }
-                        text: modelData.label
-                        color: Theme.m3OnSurfaceVariant
-                        font.family: Theme.font
-                        font.pixelSize: Theme.labelSize
-                        width: 70
-                    }
-
-                    Text {
-                        anchors { left: parent.left; leftMargin: 80; right: parent.right; verticalCenter: parent.verticalCenter }
-                        text: modelData.value
-                        color: Theme.m3OnSurfaceVariant
-                        font.family: Theme.font
-                        font.pixelSize: Theme.captionSize
-                        elide: Text.ElideMiddle
-                    }
-                    TouchArea {
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        actionName: "Open " + pathRow.modelData.label
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: Quickshell.execDetached(["xdg-open", pathRow.modelData.value])
-                        onKeyboardActivated: Quickshell.execDetached(["xdg-open", pathRow.modelData.value])
-                    }
+                CanvasButton {
+                    text: "Source code"
+                    glyph: "\uf09b"
+                    onClicked: Qt.openUrlExternally("https://github.com/solynxdev/lunara")
+                }
+                CanvasButton {
+                    text: "Report an issue"
+                    glyph: "\uf188"
+                    onClicked: Qt.openUrlExternally("https://github.com/solynxdev/lunara/issues")
+                }
+                CanvasButton {
+                    text: "Credits"
+                    glyph: "\uf05a"
+                    onClicked: Qt.openUrlExternally("https://github.com/solynxdev/lunara/tree/main/vendor/serpantinum")
                 }
             }
         }

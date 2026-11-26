@@ -105,7 +105,7 @@ FocusScope {
             { tab: "wallpaper", name: "Wallpaper", desc: "Wallpaper editor, library and slideshow" },
             { tab: "system", name: "Sound & Power", desc: "Audio, network, battery, power" },
             { tab: "keybinds", name: "Keybinds", desc: "Keyboard reference" },
-            { tab: "about", name: "About", desc: "Version and paths" }
+            { tab: "about", name: "About", desc: "Version, source, and credits" }
         ];
         return pages.filter((page) => !query || (page.name + " " + page.desc).toLowerCase().indexOf(query) >= 0)
             .map((page) => ({
