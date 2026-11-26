@@ -12,6 +12,8 @@ layout(std140, binding = 0) uniform buf {
     vec2 origin;
     vec4 params;
     vec4 tint;
+    vec2 localSize;
+    vec2 outputOffset;
 };
 
 const float PI = 3.14159265;
@@ -151,7 +153,7 @@ float inkField(vec2 p) {
 }
 
 void main() {
-    vec2 p = qt_TexCoord0 * itemSize;
+    vec2 p = qt_TexCoord0 * localSize + outputOffset;
     float pClamp = clamp(progress, 0.0, 1.0);
     bool isOverlay = params.w >= 0.5;
 

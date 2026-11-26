@@ -5,7 +5,12 @@ import QtQuick.Window
 
 Image {
     id: preview
-    property real reveal: 0
+    property real localReveal: 0
+    property var syncJob: null
+    property point desktopOrigin: Qt.point(0, 0)
+    readonly property rect desktopBounds: syncJob ? Wallpaper.desktopBounds : Qt.rect(0, 0, 0, 0)
+    readonly property real reveal: syncJob
+        ? (syncJob === Wallpaper.revealJob ? Wallpaper.revealProgress : 1) : localReveal
     property int fadeDuration: Motion.slower
     property int transition: 0
     property real seed: 0
@@ -36,7 +41,12 @@ Image {
         visible: false
         layer.enabled: preview.maskTransition
 
-        property vector2d itemSize: Qt.vector2d(width, height)
+        property vector2d localSize: Qt.vector2d(width, height)
+        property vector2d itemSize: preview.desktopBounds.width > 0
+            ? Qt.vector2d(preview.desktopBounds.width, preview.desktopBounds.height) : localSize
+        property vector2d outputOffset: preview.desktopBounds.width > 0
+            ? Qt.vector2d(preview.desktopOrigin.x - preview.desktopBounds.x, preview.desktopOrigin.y - preview.desktopBounds.y)
+            : Qt.vector2d(0, 0)
         property real progress: preview.reveal
         property real transitionType: preview.transition
         property vector2d origin: preview.transition === 7 ? Qt.vector2d(0.5, 0.5)
@@ -54,6 +64,8 @@ Image {
         active: preview.maskTransition && (preview.transition === 4 || preview.transition === 9)
         sourceComponent: ShaderEffect {
             property vector2d itemSize: mask.itemSize
+            property vector2d localSize: mask.localSize
+            property vector2d outputOffset: mask.outputOffset
             property real progress: mask.progress
             property real transitionType: mask.transitionType
             property vector2d origin: mask.origin
@@ -68,12 +80,32 @@ Image {
     }
 
     function fade() { fadeIn.restart(); }
-    function hold() { fadeIn.stop(); reveal = 1; }
+    function hold() {
+        fadeIn.stop();
+        localReveal = 1;
+        syncJob = null;
+    }
+    function resetReveal() {
+        fadeIn.stop();
+        syncJob = null;
+        localReveal = 0;
+    }
+    onRevealChanged: {
+        if (!syncJob || reveal < 1)
+            return;
+        const completed = syncJob;
+        Qt.callLater(() => {
+            if (syncJob === completed && reveal >= 1) {
+                hold();
+                settled();
+            }
+        });
+    }
 
     NumberAnimation {
         id: fadeIn
         target: preview
-        property: "reveal"
+        property: "localReveal"
         from: 0
         to: 1
         duration: preview.fadeDuration

@@ -12,6 +12,8 @@ layout(std140, binding = 0) uniform buf {
     vec2 origin;
     vec4 params;
     vec4 tint;
+    vec2 localSize;
+    vec2 outputOffset;
 };
 
 float cellNoise(vec2 cell) {
@@ -24,19 +26,20 @@ void main() {
         return;
     }
 
+    vec2 uv = (qt_TexCoord0 * localSize + outputOffset) / itemSize;
     float alpha;
     if (transitionType < 10.5) {
-        vec2 tile = floor(qt_TexCoord0 * itemSize / max(8.0, itemSize.y / 72.0));
+        vec2 tile = floor(uv * itemSize / max(8.0, itemSize.y / 72.0));
         float arrival = cellNoise(tile);
         alpha = smoothstep(arrival - 0.025, arrival + 0.025, progress);
     } else if (transitionType < 11.5) {
-        vec2 tile = qt_TexCoord0 * itemSize / max(24.0, itemSize.y / 12.0);
+        vec2 tile = uv * itemSize / max(24.0, itemSize.y / 12.0);
         float parity = mod(floor(tile.x) + floor(tile.y), 2.0);
         float across = mix(fract(tile.x), 1.0 - fract(tile.x), parity);
-        float arrival = qt_TexCoord0.x * 0.5 + across * 0.5;
+        float arrival = uv.x * 0.5 + across * 0.5;
         alpha = smoothstep(arrival - 0.018, arrival + 0.018, progress);
     } else {
-        vec2 centered = abs(qt_TexCoord0 - 0.5) * itemSize;
+        vec2 centered = abs(uv - 0.5) * itemSize;
         float distance = (centered.x + centered.y) * 2.0 / (itemSize.x + itemSize.y);
         alpha = smoothstep(distance - 0.015, distance + 0.015, progress);
     }

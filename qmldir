@@ -69,3 +69,5 @@ CanvasInspectorSlider 1.0 components/controls/CanvasInspectorSlider.qml
 singleton SurfaceLayout 1.0 services/SurfaceLayout.qml
 SurfaceWidgetFace 1.0 components/cards/SurfaceWidgetFace.qml
 IslandStrip 1.0 components/cards/IslandStrip.qml
+EditorGrid 1.0 components/controls/EditorGrid.qml
+DragWobble 1.0 components/controls/DragWobble.qml

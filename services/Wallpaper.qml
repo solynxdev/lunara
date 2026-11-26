@@ -34,10 +34,87 @@ Singleton {
         ["checkerboard", "Checkerboard", 1000], ["diamond", "Diamond iris", 1100]
     ]
 
-    function transitionIndex(id) {
-        if (id === "random")
-            return Math.floor(Math.random() * transitions.length);
-        return Math.max(0, transitions.findIndex(entry => entry[0] === id));
+    readonly property var transitionPool: enabledTransitions(Config.wallpaperTransitions, Config.wallpaperTransition)
+    property var revealJob: ({ url: "", index: -1, seed: 0, screens: [] })
+    property real revealProgress: 1
+    property var readyScreens: []
+
+    function enabledTransitions(selected, legacy) {
+        const ids = transitions.map(entry => entry[0]);
+        if (Array.isArray(selected))
+            return ids.filter(id => selected.includes(id));
+        return legacy === "random" ? ids : [ids.includes(legacy) ? legacy : "fade"];
+    }
+
+    function pickTransition(pool) {
+        if (!pool.length)
+            return -1;
+        const choice = pool.length === 1 ? pool[0] : pool[Math.floor(Math.random() * pool.length)];
+        return transitions.findIndex(entry => entry[0] === choice);
+    }
+
+    function prepareReveal() {
+        revealDeadline.stop();
+        desktopReveal.stop();
+        const index = Config.wallpaperReducedMotion ? -1 : pickTransition(transitionPool);
+        const animate = !!currentUrl && !!revealJob.url && index >= 0;
+        readyScreens = [];
+        revealProgress = animate ? 0 : 1;
+        const screens = animate ? Quickshell.screens.filter(screen => {
+            const monitor = Hyprland.monitorFor(screen)?.lastIpcObject;
+            return monitor?.dpmsStatus !== false && monitor?.disabled !== true;
+        }).map(screen => screen.name) : [];
+        revealJob = { url: currentUrl, index, seed: Math.random() * 100, screens };
+        if (animate)
+            revealDeadline.restart();
+    }
+
+    function readyToReveal(job, screen) {
+        if (job !== revealJob || revealProgress !== 0 || desktopReveal.running)
+            return;
+        if (!readyScreens.includes(screen))
+            readyScreens = readyScreens.concat(screen);
+        if (job.screens.every(name => readyScreens.includes(name)))
+            startReveal();
+    }
+
+    function startReveal() {
+        revealDeadline.stop();
+        if (revealProgress === 0 && !desktopReveal.running)
+            desktopReveal.start();
+    }
+
+    onCurrentUrlChanged: prepareReveal()
+
+    Timer {
+        id: revealDeadline
+        interval: 850
+        onTriggered: root.startReveal()
+    }
+
+    NumberAnimation {
+        id: desktopReveal
+        target: root
+        property: "revealProgress"
+        from: 0
+        to: 1
+        duration: root.transitions[root.revealJob.index]?.[2] || Motion.wallpaper
+        easing.type: root.revealJob.index > 0 ? Easing.InOutCubic : Motion.easeOut
+    }
+
+    readonly property rect desktopBounds: {
+        let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
+        for (const screen of Quickshell.screens) {
+            const monitor = Hyprland.monitorFor(screen);
+            if (!monitor || monitor.lastIpcObject?.disabled
+                    || (monitor.lastIpcObject?.mirrorOf && monitor.lastIpcObject.mirrorOf !== "none"))
+                continue;
+            left = Math.min(left, monitor.x);
+            top = Math.min(top, monitor.y);
+            right = Math.max(right, monitor.x + screen.width);
+            bottom = Math.max(bottom, monitor.y + screen.height);
+        }
+        return isFinite(left) ? Qt.rect(left, top, right - left, bottom - top) : Qt.rect(0, 0, 0, 0);
     }
 
     function isVideo(path) {

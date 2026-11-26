@@ -36,6 +36,7 @@ Singleton {
     property string wallpaperMotion: adapter.wallpaperMotion === "loop" ? "loop" : "reveal"
     property bool wallpaperPlayFullscreen: adapter.wallpaperPlayFullscreen === true
     property string wallpaperTransition: adapter.wallpaperTransition || "fade"
+    readonly property var wallpaperTransitions: adapter.wallpaperTransitions
     property bool wallpaperReducedMotion: adapter.wallpaperReducedMotion === true
     property int slideshowMinutes: Number(adapter.slideshowMinutes) || 0
     // Matugen palette source. Light palettes are a different derivation, not
@@ -143,7 +144,7 @@ Singleton {
     }
 
     function setEditorValues(values) {
-        const supported = ["canvasLayouts", "wallpaper", "wallpaperMotion", "wallpaperPlayFullscreen", "wallpaperTransition", "wallpaperReducedMotion", "lockWallpaper", "lockBackground", "lockAlign",
+        const supported = ["canvasLayouts", "wallpaperMotion", "wallpaperPlayFullscreen", "wallpaperTransitions", "wallpaperReducedMotion", "wallpaper", "lockWallpaper", "lockBackground", "lockAlign",
             "lockBlur", "lockDim", "lockMinimal", "lockShowAvatar", "lockShowMedia", "lockShowPower", "lockShowSeconds",
             "weatherLocation", "weatherLabel"];
         let changed = false;
@@ -217,6 +218,7 @@ Singleton {
             property string wallpaperMotion: "reveal"
             property bool wallpaperPlayFullscreen: false
             property string wallpaperTransition: "fade"
+            property var wallpaperTransitions: null
             property bool wallpaperReducedMotion: false
             property int slideshowMinutes: 0
             property string matugenMode: "dark"

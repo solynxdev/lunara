@@ -18,7 +18,12 @@ Item {
     property real resizeX: 0
     property real resizeY: 0
     property bool resizing: false
-    property point widgetPosition: Qt.point(0, 0)
+    property point widgetPosition: Qt.point(parent?.x || 0, parent?.y || 0)
+    property point dragStart: Qt.point(0, 0)
+    readonly property bool moving: move.active
+    property point grabPoint: Qt.point(0.5, 0.5)
+    readonly property real gridStep: editor?.gridEnabled && editor?.snapEnabled ? 20 : 0
+    property bool canceled: false
     property point layoutOrigin: Qt.point(0, 0)
     property size nominalSize: Qt.size(1, 1)
     property real canvasFit: 1
@@ -57,24 +62,43 @@ Item {
         onActiveTranslationChanged: {
             if (!active)
                 return;
-            const at = root.canvas.mapFromItem(null, centroid.scenePosition.x, centroid.scenePosition.y);
-            const start = root.canvas.mapFromItem(null, centroid.scenePressPosition.x, centroid.scenePressPosition.y);
-            root.offsetX = at.x - start.x;
-            root.offsetY = at.y - start.y;
+            const at = root.canvas.mapFromItem(null, centroid.scenePosition);
+            const start = root.canvas.mapFromItem(null, centroid.scenePressPosition);
+            const targets = root.editor?.snapEnabled && !root.gridStep
+                ? root.canvas.alignmentTargets(root.objectId) : { x: [], y: [] };
+            const x = CanvasLayout.snapAxis(root.dragStart.x + at.x - start.x, root.width,
+                root.canvas.width, targets.x, root.gridStep, !!root.editor?.snapEnabled);
+            const y = CanvasLayout.snapAxis(root.dragStart.y + at.y - start.y, root.height,
+                root.canvas.height, targets.y, root.gridStep, !!root.editor?.snapEnabled);
+            root.canvas.snapGuide = Qt.point(x.guide, y.guide);
+            root.offsetX = x.position - root.dragStart.x;
+            root.offsetY = y.position - root.dragStart.y;
         }
         onActiveChanged: {
             if (active) {
+                root.canceled = false;
+                root.dragStart = root.widgetPosition;
+                const grab = root.mapFromItem(null, centroid.scenePressPosition);
+                root.grabPoint = Qt.point(Util.clamp(grab.x / Math.max(1, root.width), 0, 1),
+                    Util.clamp(grab.y / Math.max(1, root.height), 0, 1));
                 root.chosen(root.objectId);
                 return;
             }
-            if (root.offsetX !== 0 || root.offsetY !== 0)
-                root.commit({
-                    x: Util.clamp(root.model.x + root.offsetX / root.canvas.width, -1, 1),
-                    y: Util.clamp(root.model.y + root.offsetY / root.canvas.height, -1, 1)
-                });
-            root.offsetX = 0;
-            root.offsetY = 0;
+            Qt.callLater(() => {
+                if (active)
+                    return;
+                if (!root.canceled && (root.offsetX !== 0 || root.offsetY !== 0)) {
+                    root.commit({
+                        x: (root.dragStart.x + root.offsetX - root.layoutOrigin.x) / Math.max(1, root.canvas.width),
+                        y: (root.dragStart.y + root.offsetY - root.layoutOrigin.y) / Math.max(1, root.canvas.height)
+                    });
+                }
+                root.offsetX = 0;
+                root.offsetY = 0;
+                root.canvas.snapGuide = Qt.point(-1, -1);
+            });
         }
+        onCanceled: root.canceled = true
     }
 
     DragHandler {
@@ -113,9 +137,13 @@ Item {
             id: resize
             target: null
             onActiveTranslationChanged: {
-                if (active)
-                    root.scaleOffset = Util.clamp((activeTranslation.x + activeTranslation.y)
-                        / Math.max(64, root.width + root.height), 0.55 - root.model.scale, 1.65 - root.model.scale);
+                if (!active)
+                    return;
+                const span = Math.max(64, root.width + root.height);
+                const delta = activeTranslation.x + activeTranslation.y;
+                const step = root.gridStep;
+                const change = step > 0 ? Math.round(delta / step) * step : delta;
+                root.scaleOffset = Util.clamp(change / span, 0.55 - root.model.scale, 1.65 - root.model.scale);
             }
             onActiveChanged: {
                 if (!active && root.scaleOffset !== 0) {
@@ -142,6 +170,7 @@ Item {
             readonly property int edgeY: modelData[1]
             property point pressPosition
             property point startAdjustment
+            property point startWidgetPosition
             property size startSize
             property real startScaleX: 1
             property real startScaleY: 1
@@ -169,6 +198,7 @@ Item {
             onPressed: (mouse) => {
                 pressPosition = mapToItem(root.canvas, mouse.x, mouse.y);
                 startSize = Qt.size(root.width, root.height);
+                startWidgetPosition = root.widgetPosition;
                 startAdjustment = Qt.point(
                     root.widgetPosition.x - root.layoutOrigin.x - root.model.x * root.canvas.width,
                     root.widgetPosition.y - root.layoutOrigin.y - root.model.y * root.canvas.height);
@@ -199,7 +229,28 @@ Item {
                     minAspect: face?.minAspect || 0,
                     maxAspect: face?.maxAspect || Infinity
                 };
-                const size = CanvasLayout.resizeSize(startSize, Qt.point(dx * c + dy * s, -dx * s + dy * c),
+                let localX = dx * c + dy * s;
+                let localY = -dx * s + dy * c;
+                const grid = root.gridStep;
+                const aligned = Math.abs(angle) < 0.01;
+                if (root.editor?.snapEnabled && (aligned || grid > 0)) {
+                    const targets = grid === 0 ? root.canvas.alignmentTargets(root.objectId) : { x: [], y: [] };
+                    if (edgeX !== 0) {
+                        const edge = aligned ? startWidgetPosition.x + (edgeX > 0 ? startSize.width : 0)
+                            : edgeX * startSize.width;
+                        localX = aligned ? CanvasLayout.snapAxis(edge + localX, 0,
+                            root.canvas.width, targets.x, grid, true).position - edge
+                            : Math.round((edge + localX) / grid) * grid - edge;
+                    }
+                    if (edgeY !== 0) {
+                        const edge = aligned ? startWidgetPosition.y + (edgeY > 0 ? startSize.height : 0)
+                            : edgeY * startSize.height;
+                        localY = aligned ? CanvasLayout.snapAxis(edge + localY, 0,
+                            root.canvas.height, targets.y, grid, true).position - edge
+                            : Math.round((edge + localY) / grid) * grid - edge;
+                    }
+                }
+                const size = CanvasLayout.resizeSize(startSize, Qt.point(localX, localY),
                     Qt.point(edgeX, edgeY), limits);
                 const dw = size.width - startSize.width;
                 const dh = size.height - startSize.height;

@@ -100,6 +100,9 @@ OverlayWindow {
     property string search: ""
     property string mediaFilter: "static"
     property bool optionsOpen: false
+    readonly property bool canSnap: root.inspectorOpen && !SurfaceLayout.isStrip(editSession.scene)
+    readonly property var transitionPool: Wallpaper.enabledTransitions(editSession.value("wallpaperTransitions"),
+        Config.wallpaperTransition)
     readonly property bool browsing: showReel && section === "background"
     readonly property bool reelKeys: open && browsing && !searchBox.activeFocus && !optionsOpen
     readonly property var results: {
@@ -199,7 +202,7 @@ OverlayWindow {
             imageUrl: root.phase !== "closed" && !root.lockEditor && !root.liveDesktop && !root.shellEditor ? Wallpaper.stillUrl(root.displayedPath) : ""
             keepOnEmpty: root.open && root.videoSelected
             duration: root.dragTracking ? Motion.fast : Motion.slower
-            transition: root.dragTracking ? "fade" : editSession.value("wallpaperTransition")
+            pool: root.dragTracking ? ["fade"] : root.transitionPool
             reducedMotion: root.reducedMotion
         }
 
@@ -528,6 +531,28 @@ OverlayWindow {
                 }
 
                 RowLayout {
+                    visible: root.canSnap
+                    Layout.fillWidth: true
+                    spacing: Theme.gap
+
+                    Item { Layout.fillWidth: true }
+                    CanvasButton {
+                        text: "Grid"
+                        Accessible.description: "Show the 20-pixel layout grid"
+                        checkable: true
+                        checked: editSession.gridEnabled
+                        onClicked: editSession.gridEnabled = checked
+                    }
+                    CanvasButton {
+                        text: "Snap"
+                        Accessible.description: editSession.gridEnabled ? "Snap to the grid" : "Snap to widget edges and centers"
+                        checkable: true
+                        checked: editSession.snapEnabled
+                        onClicked: editSession.snapEnabled = checked
+                    }
+                }
+
+                RowLayout {
                     Layout.fillWidth: true
                     visible: root.browsing
                     spacing: Theme.gap
@@ -635,7 +660,8 @@ OverlayWindow {
                     color: Theme.m3OnSurfaceVariant
                 }
                 Text {
-                    text: "Wallpaper transition"
+                    text: "Wallpaper transitions · " + (root.transitionPool.length === 0 ? "Off"
+                        : root.transitionPool.length === 1 ? "1 enabled" : root.transitionPool.length + " in rotation")
                     font.family: Theme.font
                     font.pixelSize: Theme.labelSize
                     color: Theme.m3OnSurfaceVariant
@@ -644,12 +670,18 @@ OverlayWindow {
                     width: parent.width
                     spacing: Theme.spaceXSmall
                     Repeater {
-                        model: Wallpaper.transitions.concat([["random", "Random"]])
+                        model: Wallpaper.transitions
                         delegate: CanvasButton {
                             required property var modelData
                             text: modelData[1]
-                            checked: editSession.value("wallpaperTransition") === modelData[0]
-                            onClicked: editSession.change("wallpaperTransition", modelData[0])
+                            checkable: true
+                            checked: root.transitionPool.includes(modelData[0])
+                            onClicked: {
+                                const next = root.transitionPool.includes(modelData[0])
+                                    ? root.transitionPool.filter(id => id !== modelData[0])
+                                    : [...root.transitionPool, modelData[0]];
+                                editSession.change("wallpaperTransitions", next);
+                            }
                         }
                     }
                 }

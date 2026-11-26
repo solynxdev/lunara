@@ -143,6 +143,30 @@ Singleton {
             || (widget?.kind === "image" && style !== "round");
     }
 
+    function snapAxis(position, extent, limit, targets, grid, enabled) {
+        const maximum = Math.max(0, limit - extent);
+        const raw = Util.clamp(position, 0, maximum);
+        if (!enabled)
+            return { position: raw, guide: -1 };
+        if (grid > 0) {
+            const snapped = Util.clamp(Math.round(raw / grid) * grid, 0, maximum);
+            return { position: snapped, guide: snapped };
+        }
+        let best = { position: raw, guide: -1 };
+        let distance = 10;
+        for (const line of [0, limit / 2, limit, ...targets]) {
+            for (const offset of [0, extent / 2, extent]) {
+                const candidate = line - offset;
+                const gap = Math.abs(candidate - raw);
+                if (candidate >= 0 && candidate <= maximum && gap < distance) {
+                    distance = gap;
+                    best = { position: candidate, guide: line };
+                }
+            }
+        }
+        return best;
+    }
+
     function resizeSize(start, delta, edges, limits) {
         const fixX = edges.x === 0;
         const fixY = edges.y === 0;

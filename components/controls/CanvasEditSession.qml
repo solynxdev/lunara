@@ -6,6 +6,8 @@ QtObject {
 
     property string scene: "desktop"
     property string screenName: ""
+    property bool gridEnabled: false
+    property bool snapEnabled: true
     property var outputDrafts: ({})
     readonly property var draft: draftFor(screenName)
     property var options: ({})

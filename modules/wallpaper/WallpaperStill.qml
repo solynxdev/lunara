@@ -7,7 +7,10 @@ Item {
     property string imageUrl: ""
     property bool keepOnEmpty: false
     property int duration: Motion.wallpaper
-    property string transition: Config.wallpaperTransition
+    property var pool: Wallpaper.transitionPool
+    property var job: null
+    property string output: ""
+    property point desktopOrigin: Qt.point(0, 0)
     property bool reducedMotion: Config.wallpaperReducedMotion
     property int front: -1
     readonly property var frontImage: front === 0 ? first : front === 1 ? second : null
@@ -26,9 +29,12 @@ Item {
         }
         const current = front === 0 ? first : front === 1 ? second : null;
         const incoming = front === 0 ? second : first;
-        if (current && current.source.toString() === imageUrl)
+        if (current && current.source.toString() === imageUrl) {
+            if (job)
+                Wallpaper.readyToReveal(job, output);
             return;
-        incoming.reveal = 0;
+        }
+        incoming.resetReveal();
         incoming.source = imageUrl;
         if (incoming.status === Image.Ready)
             present(incoming);
@@ -37,15 +43,26 @@ Item {
     function present(image) {
         if (image.source.toString() !== imageUrl || (front === 0 ? first : front === 1 ? second : null) === image)
             return;
+        const selection = job ? job.index : Wallpaper.pickTransition(pool);
         image.transition = front < 0 || reducedMotion || GraphicsInfo.api === GraphicsInfo.Software
-            ? 0 : Wallpaper.transitionIndex(transition);
-        image.seed = Math.random() * 100;
+            ? 0 : Math.max(0, selection);
+        image.seed = job ? job.seed : Math.random() * 100;
+        const firstImage = front < 0;
         image.fadeDuration = reducedMotion ? Motion.fast
             : image.transition > 0 ? Wallpaper.transitions[image.transition][2] : duration;
         if (front >= 0)
             (front === 0 ? first : second).hold();
         front = image === first ? 0 : 1;
-        image.fade();
+        if (job)
+            Wallpaper.readyToReveal(job, output);
+        if (job && !firstImage && Wallpaper.revealProgress < 1) {
+            image.syncJob = job;
+        } else if (job || selection < 0) {
+            image.hold();
+            releasePrevious(image, image === first ? second : first);
+        } else {
+            image.fade();
+        }
     }
 
     function releasePrevious(image, previous) {
@@ -54,11 +71,13 @@ Item {
     }
 
     onImageUrlChanged: load()
+    onJobChanged: load()
     onKeepOnEmptyChanged: if (!imageUrl) load()
 
     WallpaperPreviewImage {
         id: first
         anchors.fill: parent
+        desktopOrigin: root.desktopOrigin
         z: root.front === 0 ? 1 : 0
         onReady: root.present(first)
         onSettled: root.releasePrevious(first, second)
@@ -66,6 +85,7 @@ Item {
     WallpaperPreviewImage {
         id: second
         anchors.fill: parent
+        desktopOrigin: root.desktopOrigin
         z: root.front === 1 ? 1 : 0
         onReady: root.present(second)
         onSettled: root.releasePrevious(second, first)

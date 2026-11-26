@@ -48,7 +48,10 @@ PanelWindow {
     WallpaperStill {
         id: still
         anchors.fill: parent
-        imageUrl: Wallpaper.stillUrl(root.shownPath)
+        job: root.editor ? null : Wallpaper.revealJob
+        imageUrl: job ? job.url : Wallpaper.stillUrl(root.shownPath)
+        output: root.modelData.name
+        desktopOrigin: Qt.point(root.monitor?.x || 0, root.monitor?.y || 0)
         keepOnEmpty: root.videoEnabled
     }
 

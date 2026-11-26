@@ -22,6 +22,30 @@ Item {
         return false;
     }
 
+    property point snapGuide: Qt.point(-1, -1)
+
+    function alignmentTargets(except) {
+        const targets = { x: [], y: [] };
+        for (let index = 0; index < items.count; index++) {
+            const widget = items.itemAt(index);
+            if (!widget?.item || widget.modelData === except || !widget.layout.visible)
+                continue;
+            targets.x.push(widget.x, widget.x + widget.width / 2, widget.x + widget.width);
+            targets.y.push(widget.y, widget.y + widget.height / 2, widget.y + widget.height);
+        }
+        return targets;
+    }
+
+    Loader {
+        anchors.fill: parent
+        active: root.editing
+        z: 200
+        sourceComponent: EditorGrid {
+            showGrid: !!root.editor?.gridEnabled
+            guide: root.snapGuide
+        }
+    }
+
     function widgetAt(x, y) {
         let hit = null;
         for (let index = 0; index < items.count; index++) {
@@ -136,7 +160,7 @@ Item {
                     samplePosition: Motion.cornerPosition(object.x, object.y,
                         tile.width, tile.height, 1, object.rotation)
                     axisRotation: object.rotation
-                    amount: Motion.cardStretch
+                    amount: root.editing ? 0 : Motion.cardStretch
                 }
 
                 TouchArea {
@@ -158,6 +182,13 @@ Item {
                 Loader {
                     id: face
                     anchors.fill: parent
+                    transform: DragWobble {
+                        subject: face
+                        sample: Qt.point(object.x, object.y)
+                        angle: object.rotation
+                        grab: handle.grabPoint
+                        dragging: handle.moving
+                    }
                     sourceComponent: object.definition.surface ? panelFace : ordinaryFace
                 }
 

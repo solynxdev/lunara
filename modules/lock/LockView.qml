@@ -29,6 +29,30 @@ Item {
     property string selection: ""
     signal chosen(string id)
 
+    property point snapGuide: Qt.point(-1, -1)
+
+    function alignmentTargets(except) {
+        const targets = { x: [], y: [] };
+        for (const handle of [avatarHandle, clockHandle, dateHandle, mediaHandle, powerHandle]) {
+            const widget = handle.parent;
+            if (handle.objectId === except || !widget.visible)
+                continue;
+            targets.x.push(widget.x, widget.x + widget.width / 2, widget.x + widget.width);
+            targets.y.push(widget.y, widget.y + widget.height / 2, widget.y + widget.height);
+        }
+        return targets;
+    }
+
+    Loader {
+        anchors.fill: parent
+        active: root.editing
+        z: 200
+        sourceComponent: EditorGrid {
+            showGrid: !!root.editor?.gridEnabled
+            guide: root.snapGuide
+        }
+    }
+
     function option(key) { return editor ? editor.value(key) : Config[key]; }
 
     readonly property bool minimal: option("lockMinimal")
@@ -61,12 +85,15 @@ Item {
         NumberAnimation { duration: Motion.slower; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.quickOut }
     }
 
-    function positionX(object, handle) {
+    function naturalX(object) {
         const bandWidth = Math.min(root.width, root.contentWidth);
         const inset = Math.min(root.width * 0.08, (root.width - bandWidth) / 2);
         const origin = inset + (root.width - bandWidth - 2 * inset) * root.alignment;
-        const natural = origin + (bandWidth - object.width) * root.alignment;
-        return Util.clamp(natural + handle.model.x * root.width + handle.offsetX,
+        return origin + (bandWidth - object.width) * root.alignment;
+    }
+
+    function positionX(object, handle) {
+        return Util.clamp(naturalX(object) + handle.model.x * root.width + handle.offsetX,
             0, Math.max(0, root.width - object.width));
     }
 
@@ -267,16 +294,24 @@ Item {
             height: root.option("lockShowAvatar") ? root.avatarSize : 0
             opacity: avatarEl.shown ? (root.typing ? Motion.lockRecedeOpacity : 1) : 0
             visible: root.showAvatar
-            transform: LockStretch {
-                subject: avatarEl
-                id: avatarLift
+            transform: [
+                LockStretch {
+                    subject: avatarEl
+                    id: avatarLift
 
-                rise: avatarEl.shown ? 0 : Motion.lockRise
+                    rise: avatarEl.shown ? 0 : Motion.lockRise
 
-                Behavior on rise {
-                    NumberAnimation { duration: Motion.slow; easing.type: Motion.easeOut }
+                    Behavior on rise {
+                        NumberAnimation { duration: Motion.slow; easing.type: Motion.easeOut }
+                    }
+                },
+                DragWobble {
+                    subject: avatarEl
+                    sample: Qt.point(avatarEl.x, avatarEl.y)
+                    dragging: avatarHandle.moving
+                    grab: avatarHandle.grabPoint
                 }
-            }
+            ]
             property bool shown: false
 
             Behavior on opacity {
@@ -312,6 +347,7 @@ Item {
                 scene: "lock"
                 screenName: root.screenName
                 objectId: "avatar"
+                layoutOrigin: Qt.point(root.naturalX(avatarEl), root.objectsTop)
                 canvas: root
                 editor: root.editor
                 selected: root.selection === objectId
@@ -339,16 +375,24 @@ Item {
             font.variableAxes: Theme.displayAxes
             textFormat: Text.PlainText
             opacity: clockEl.shown ? (root.typing ? Motion.lockRecedeOpacity : 1) : 0
-            transform: LockStretch {
-                subject: clockEl
-                id: clockLift
+            transform: [
+                LockStretch {
+                    subject: clockEl
+                    id: clockLift
 
-                rise: clockEl.shown ? 0 : Motion.lockRise
+                    rise: clockEl.shown ? 0 : Motion.lockRise
 
-                Behavior on rise {
-                    NumberAnimation { duration: Motion.lockClockIn; easing.type: Motion.easeOut }
+                    Behavior on rise {
+                        NumberAnimation { duration: Motion.lockClockIn; easing.type: Motion.easeOut }
+                    }
+                },
+                DragWobble {
+                    subject: clockEl
+                    sample: Qt.point(clockEl.x, clockEl.y)
+                    dragging: clockHandle.moving
+                    grab: clockHandle.grabPoint
                 }
-            }
+            ]
             property bool shown: false
 
             Behavior on opacity {
@@ -364,6 +408,7 @@ Item {
                 scene: "lock"
                 screenName: root.screenName
                 objectId: "clock"
+                layoutOrigin: Qt.point(root.naturalX(clockEl), root.objectsTop + root.avatarBand)
                 canvas: root
                 editor: root.editor
                 selected: root.selection === objectId
@@ -387,16 +432,24 @@ Item {
             font.pixelSize: Theme.labelSize
             font.letterSpacing: 1.2
             opacity: dateEl.shown ? (root.typing ? Motion.lockRecedeOpacity : 1) : 0
-            transform: LockStretch {
-                subject: dateEl
-                id: dateLift
+            transform: [
+                LockStretch {
+                    subject: dateEl
+                    id: dateLift
 
-                rise: dateEl.shown ? 0 : Motion.lockRise
+                    rise: dateEl.shown ? 0 : Motion.lockRise
 
-                Behavior on rise {
-                    NumberAnimation { duration: Motion.slow; easing.type: Motion.easeOut }
+                    Behavior on rise {
+                        NumberAnimation { duration: Motion.slow; easing.type: Motion.easeOut }
+                    }
+                },
+                DragWobble {
+                    subject: dateEl
+                    sample: Qt.point(dateEl.x, dateEl.y)
+                    dragging: dateHandle.moving
+                    grab: dateHandle.grabPoint
                 }
-            }
+            ]
             property bool shown: false
 
             Behavior on opacity {
@@ -412,6 +465,7 @@ Item {
                 scene: "lock"
                 screenName: root.screenName
                 objectId: "date"
+                layoutOrigin: Qt.point(root.naturalX(dateEl), root.objectsTop + root.avatarBand + clockEl.height)
                 canvas: root
                 editor: root.editor
                 selected: root.selection === objectId
@@ -679,16 +733,24 @@ Item {
             height: root.showMedia ? 56 : 0
             visible: root.showMedia
             opacity: mediaEl.shown ? 1 : 0
-            transform: LockStretch {
-                subject: mediaEl
-                id: mediaLift
+            transform: [
+                LockStretch {
+                    subject: mediaEl
+                    id: mediaLift
 
-                rise: mediaEl.shown ? 0 : Motion.lockRise
+                    rise: mediaEl.shown ? 0 : Motion.lockRise
 
-                Behavior on rise {
-                    NumberAnimation { duration: Motion.slow; easing.type: Motion.easeOut }
+                    Behavior on rise {
+                        NumberAnimation { duration: Motion.slow; easing.type: Motion.easeOut }
+                    }
+                },
+                DragWobble {
+                    subject: mediaEl
+                    sample: Qt.point(mediaEl.x, mediaEl.y)
+                    dragging: mediaHandle.moving
+                    grab: mediaHandle.grabPoint
                 }
-            }
+            ]
             property bool shown: false
 
             Behavior on opacity {
@@ -814,6 +876,7 @@ Item {
                 scene: "lock"
                 screenName: root.screenName
                 objectId: "media"
+                layoutOrigin: Qt.point(root.naturalX(mediaEl), root.objectsTop + root.mediaTop)
                 canvas: root
                 editor: root.editor
                 selected: root.selection === objectId
@@ -834,16 +897,24 @@ Item {
             height: root.option("lockShowPower") ? 38 : 0
             visible: root.showPower
             opacity: powerEl.shown ? 1 : 0
-            transform: LockStretch {
-                subject: powerEl
-                id: powerLift
+            transform: [
+                LockStretch {
+                    subject: powerEl
+                    id: powerLift
 
-                rise: powerEl.shown ? 0 : Motion.lockRise
+                    rise: powerEl.shown ? 0 : Motion.lockRise
 
-                Behavior on rise {
-                    NumberAnimation { duration: Motion.overlay; easing.type: Motion.easeOut }
+                    Behavior on rise {
+                        NumberAnimation { duration: Motion.overlay; easing.type: Motion.easeOut }
+                    }
+                },
+                DragWobble {
+                    subject: powerEl
+                    sample: Qt.point(powerEl.x, powerEl.y)
+                    dragging: powerHandle.moving
+                    grab: powerHandle.grabPoint
                 }
-            }
+            ]
             property bool shown: false
 
             Behavior on opacity {
@@ -1000,6 +1071,7 @@ Item {
                 scene: "lock"
                 screenName: root.screenName
                 objectId: "power"
+                layoutOrigin: Qt.point(root.naturalX(powerEl), root.objectsTop + root.powerTop)
                 canvas: root
                 editor: root.editor
                 selected: root.selection === objectId

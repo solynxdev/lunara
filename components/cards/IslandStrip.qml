@@ -65,8 +65,14 @@ Item {
             }
 
             Loader {
+                id: face
                 anchors.fill: parent
                 active: chip.visible
+                transform: DragWobble {
+                    subject: face
+                    sample: Qt.point(chip.x, 0)
+                    dragging: reorder.active
+                }
                 sourceComponent: SurfaceWidgetFace {
                     kind: CanvasLayout.definition(chip.modelData, root.scene).kind
                     scene: root.scene
@@ -97,6 +103,7 @@ Item {
             }
 
             DragHandler {
+                id: reorder
                 enabled: !!root.editor
                 target: null
                 yAxis.enabled: false
