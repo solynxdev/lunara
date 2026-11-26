@@ -16,7 +16,7 @@ Singleton {
 
     Process {
         running: root.consumers > 0
-        command: ["cava", "-p", Quickshell.shellPath("vendor/serpantinum/cava.conf")]
+        command: ["python3", Quickshell.shellPath("scripts/cava-spectrum.py")]
         onRunningChanged: if (!running) root.barLevels = root.silentLevels
         stdout: SplitParser {
             onRead: (line) => {
