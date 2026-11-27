@@ -178,6 +178,34 @@ FocusScope {
     }
 
     onVisibleResultsChanged: Qt.callLater(syncResults)
+    onGridChanged: {
+        resetScroll = true;
+        Qt.callLater(syncResults);
+    }
+
+    property bool resetScroll: true
+    property point pointerPosition: Qt.point(-100, -100)
+
+    function highlightAt(index, item, x, y) {
+        if (index < 0)
+            return;
+        const position = item.mapToItem(root, x, y);
+        if (Math.hypot(position.x - pointerPosition.x, position.y - pointerPosition.y) < 1)
+            return;
+        pointerPosition = position;
+        Ui.launcherIndex = index;
+    }
+
+    function revealSelection() {
+        const view = grid ? gridView : list;
+        if (Ui.launcherIndex >= 0 && Ui.launcherIndex < view.count)
+            view.positionViewAtIndex(Ui.launcherIndex, grid ? GridView.Contain : ListView.Contain);
+    }
+
+    function navigateTo(index) {
+        Ui.launcherIndex = index;
+        revealSelection();
+    }
 
     function syncResults() {
         const desired = visibleResults;
@@ -200,6 +228,10 @@ FocusScope {
                 launchResults.setProperty(index, "result", desired[index]);
                 launchResults.setProperty(index, "matchFilter", filterKey);
             }
+        }
+        if (resetScroll) {
+            resetScroll = false;
+            (grid ? gridView : list).positionViewAtBeginning();
         }
     }
 
@@ -308,7 +340,9 @@ FocusScope {
         target: Ui
         function onLauncherOpenChanged() {
             if (Ui.launcherOpen) {
+                root.resetScroll = true;
                 input.text = "";
+                Qt.callLater(root.syncResults);
                 root.launchError = "";
                 Ui.launcherIndex = 0;
                 Ui.launcherQuery = "";
@@ -384,6 +418,7 @@ FocusScope {
                 focus: true
 
                 onTextChanged: {
+                    root.resetScroll = true;
                     Ui.launcherQuery = text;
                     root.launchError = "";
                     Ui.launcherIndex = 0;
@@ -394,23 +429,23 @@ FocusScope {
                     const step = root.grid ? root.gridColumns : 1;
                     if (event.key === Qt.Key_Down) {
                         if (count > 0)
-                            Ui.launcherIndex = (Ui.launcherIndex + step) % count;
+                            root.navigateTo((Ui.launcherIndex + step) % count);
                         event.accepted = true;
                     } else if (event.key === Qt.Key_Up) {
                         if (count > 0)
-                            Ui.launcherIndex = (Ui.launcherIndex - step + count * 2) % count;
+                            root.navigateTo((Ui.launcherIndex - step + count * 2) % count);
                         event.accepted = true;
                     } else if (root.grid && input.text === "" && event.key === Qt.Key_Left) {
                         if (count > 0)
-                            Ui.launcherIndex = (Ui.launcherIndex - 1 + count) % count;
+                            root.navigateTo((Ui.launcherIndex - 1 + count) % count);
                         event.accepted = true;
                     } else if (root.grid && input.text === "" && event.key === Qt.Key_Right) {
                         if (count > 0)
-                            Ui.launcherIndex = (Ui.launcherIndex + 1) % count;
+                            root.navigateTo((Ui.launcherIndex + 1) % count);
                         event.accepted = true;
                     } else if (event.key === Qt.Key_Tab) {
                         if (count > 0)
-                            Ui.launcherIndex = (Ui.launcherIndex + 1) % count;
+                            root.navigateTo((Ui.launcherIndex + 1) % count);
                         event.accepted = true;
                     } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
                         root.activate(Ui.launcherIndex);
@@ -419,10 +454,10 @@ FocusScope {
                         Ui.closeLauncher();
                         event.accepted = true;
                     } else if (event.key === Qt.Key_PageDown) {
-                        Ui.launcherIndex = Math.min(count - 1, Ui.launcherIndex + step * 3);
+                        root.navigateTo(Math.min(count - 1, Ui.launcherIndex + step * 3));
                         event.accepted = true;
                     } else if (event.key === Qt.Key_PageUp) {
-                        Ui.launcherIndex = Math.max(0, Ui.launcherIndex - step * 3);
+                        root.navigateTo(Math.max(0, Ui.launcherIndex - step * 3));
                         event.accepted = true;
                     }
                 }
@@ -476,16 +511,10 @@ FocusScope {
                 }
                 model: launchResults
                 reuseItems: true
-                currentIndex: Ui.launcherIndex
+                currentIndex: -1
                 clip: true
                 spacing: Theme.spaceXSmall
                 boundsBehavior: Flickable.StopAtBounds
-                highlightRangeMode: ListView.ApplyRange
-                preferredHighlightBegin: 8
-                preferredHighlightEnd: Math.max(8, height - 8)
-                highlightMoveDuration: Motion.normal
-                highlightResizeDuration: Motion.normal
-
                 add: Transition {
                     ParallelAnimation {
                         NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Motion.contentIn; easing.type: Motion.easeOut }
@@ -508,20 +537,6 @@ FocusScope {
                 }
                 move: Transition {
                     NumberAnimation { properties: "y"; duration: Motion.normal; easing.type: Easing.OutCubic }
-                }
-
-                highlight: Squircle {
-                    id: selectedRow
-                    visible: list.count > 0 && list.currentIndex >= 0
-                    width: list.width
-                    height: 48
-                    radius: Theme.radiusCard
-                    color: Theme.m3SecondaryContainer
-                    opacity: 0.85
-                    transform: TrackedStretch {
-                        subject: selectedRow
-                        amount: Motion.cardStretch
-                    }
                 }
 
                 delegate: Item {
@@ -557,7 +572,8 @@ FocusScope {
                         Squircle {
                             anchors.fill: parent
                             radius: Theme.radiusCard
-                            color: hover.containsMouse && index !== Ui.launcherIndex ? Theme.glassPanelHover : "transparent"
+                            color: index === Ui.launcherIndex ? Theme.m3SecondaryContainer
+                                : hover.containsMouse ? Theme.glassPanelHover : "transparent"
                             Behavior on color { ColorAnimation { duration: Motion.fast } }
                         }
 
@@ -627,7 +643,7 @@ FocusScope {
                             id: hover
                             anchors.fill: parent
                             hoverEnabled: true
-                            onEntered: Ui.launcherIndex = index
+                            onPositionChanged: mouse => root.highlightAt(index, hover, mouse.x, mouse.y)
                             onClicked: root.activate(index)
                         }
                     }
@@ -653,21 +669,9 @@ FocusScope {
                 reuseItems: true
                 cellWidth: width / columns
                 cellHeight: root.gridCellHeight
-                currentIndex: Ui.launcherIndex
+                currentIndex: -1
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
-                highlightRangeMode: GridView.ApplyRange
-                preferredHighlightBegin: 0
-                preferredHighlightEnd: height
-                highlightMoveDuration: Motion.normal
-                highlightFollowsCurrentItem: false
-                // Keyboard navigation must keep the selected tile on screen;
-                // the highlight itself is an empty placeholder in grid mode.
-                onCurrentIndexChanged: if (currentIndex >= 0)
-                    positionViewAtIndex(currentIndex, GridView.Contain)
-                onCountChanged: if (currentIndex >= 0)
-                    positionViewAtIndex(currentIndex, GridView.Contain)
-
                 add: Transition {
                     ParallelAnimation {
                         NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Motion.contentIn; easing.type: Motion.easeOut }
@@ -691,8 +695,6 @@ FocusScope {
                 move: Transition {
                     NumberAnimation { properties: "x,y"; duration: Motion.normal; easing.type: Easing.OutCubic }
                 }
-
-                highlight: Item {}
 
                 delegate: Item {
                     id: tile
@@ -791,7 +793,7 @@ FocusScope {
                             id: tileHover
                             anchors.fill: parent
                             hoverEnabled: true
-                            onEntered: Ui.launcherIndex = tile.index
+                            onPositionChanged: mouse => root.highlightAt(tile.index, tileHover, mouse.x, mouse.y)
                             onClicked: root.activate(tile.index)
                         }
                     }

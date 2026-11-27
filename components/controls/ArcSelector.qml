@@ -100,7 +100,8 @@ Item {
             width: root.step
             height: root.markerHeight
             x: (root.width - width) / 2 + root.trackDistance(distance) * root.step
-            y: (1 - Math.cos(angle)) * root.bend / root.curvature
+            y: (root.numbered ? (root.height - height) / 2 : 0)
+                + (root.numbered && active ? 0 : (1 - Math.cos(angle)) * root.bend / root.curvature)
             opacity: Math.max(0, Math.min(1, root.visibleEachSide + 0.95 - Math.abs(distance)))
             visible: opacity > 0
             z: active ? 2 : 1
