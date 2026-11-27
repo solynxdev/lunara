@@ -268,6 +268,26 @@ OverlayWindow {
     Shortcut { sequence: "Ctrl+Z"; enabled: root.open; onActivated: editSession.undo() }
     Shortcut { sequence: "Ctrl+Shift+Z"; enabled: root.open; onActivated: editSession.redo() }
 
+    component ToolbarSection: Item {
+        required property bool shown
+        required property real naturalHeight
+        property real presence: shown ? 1 : 0
+        Layout.fillWidth: true
+        Layout.preferredHeight: (naturalHeight + Theme.gap) * presence
+        clip: true
+        visible: shown || presence > 0
+        enabled: shown
+        opacity: presence
+
+        Behavior on presence {
+            NumberAnimation {
+                duration: Motion.overlay
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: Motion.quickOut
+            }
+        }
+    }
+
     Item {
         id: canvas
         anchors.fill: parent
@@ -588,7 +608,7 @@ OverlayWindow {
                 clip: true
                 anchors.fill: parent
                 anchors.margins: Theme.gap
-                spacing: Theme.gap
+                spacing: 0
                 opacity: Motion.reveal(header.expansion, 0.48, 0.92)
                 enabled: root.open && header.expansion > 0.8
 
@@ -626,104 +646,119 @@ OverlayWindow {
                         text: "Reset layout"
                         onClicked: editSession.replace({}, editSession.options)
                     }
-                    CanvasButton {
-                        visible: root.liveDesktop
-                        text: root.toolsOnLeft ? "Tools right" : "Tools left"
-                        onClicked: root.toolsOnLeft = !root.toolsOnLeft
-                    }
                     CanvasButton { text: "Undo"; quiet: true; enabled: editSession.past.length > 0; onClicked: editSession.undo() }
                     CanvasButton { text: "Redo"; quiet: true; enabled: editSession.future.length > 0; onClicked: editSession.redo() }
                     CanvasButton { text: "Cancel"; onClicked: Ui.closeWallpaper() }
                     CanvasButton { text: "Apply"; primary: true; enabled: root.canApply; onClicked: root.apply() }
                 }
 
-                RowLayout {
-                    visible: root.canSnap
-                    Layout.fillWidth: true
-                    spacing: Theme.gap
+                ToolbarSection {
+                    shown: root.canSnap
+                    naturalHeight: layoutTools.implicitHeight
+                    RowLayout {
+                        id: layoutTools
+                        y: Theme.gap
+                        width: parent.width
+                        spacing: Theme.gap
 
-                    Item { Layout.fillWidth: true }
-                    CanvasButton {
-                        text: "Grid"
-                        Accessible.description: "Show the 20-pixel layout grid"
-                        checkable: true
-                        checked: editSession.gridEnabled
-                        onClicked: editSession.gridEnabled = checked
-                    }
-                    CanvasButton {
-                        text: "Snap"
-                        Accessible.description: editSession.gridEnabled ? "Snap to the grid" : "Snap to widget edges and centers"
-                        checkable: true
-                        checked: editSession.snapEnabled
-                        onClicked: editSession.snapEnabled = checked
-                    }
-                }
-
-                RowLayout {
-                    Layout.fillWidth: true
-                    visible: root.browsing
-                    spacing: Theme.gap
-
-                    SurfaceInput {
-                        id: searchBox
-                        Layout.fillWidth: true
-                        glyph: "\uf002"
-                        placeholderText: "Search wallpapers"
-                        text: root.search
-                        onTextEdited: root.search = text
-                    }
-
-                    CanvasButton {
-                        visible: root.search !== ""
-                        glyph: "\uf00d"
-                        Accessible.name: "Clear wallpaper search"
-                        onClicked: root.search = ""
-                    }
-
-                    Segmented {
-                        visible: !root.lockEditor
-                        Layout.preferredWidth: Math.min(174, header.width * 0.30)
-                        options: [{ value: "static", label: "Static" }, { value: "live", label: "Live" }]
-                        current: root.mediaFilter
-                        onSelected: (value) => root.mediaFilter = value
-                    }
-
-                    CanvasButton {
-                        visible: !root.lockEditor
-                        text: "Options"
-                        checked: root.optionsOpen
-                        onClicked: root.optionsOpen = !root.optionsOpen
+                        Item { Layout.fillWidth: true }
+                        CanvasButton {
+                            visible: root.liveDesktop
+                            text: root.toolsOnLeft ? "Tools right" : "Tools left"
+                            onClicked: root.toolsOnLeft = !root.toolsOnLeft
+                        }
+                        CanvasButton {
+                            text: "Grid"
+                            Accessible.description: "Show the 20-pixel layout grid"
+                            checkable: true
+                            checked: editSession.gridEnabled
+                            onClicked: editSession.gridEnabled = checked
+                        }
+                        CanvasButton {
+                            text: "Snap"
+                            Accessible.description: editSession.gridEnabled ? "Snap to the grid" : "Snap to widget edges and centers"
+                            checkable: true
+                            checked: editSession.snapEnabled
+                            onClicked: editSession.snapEnabled = checked
+                        }
                     }
                 }
 
-                Flow {
-                    Layout.fillWidth: true
-                    visible: root.browsing && Object.values(root.displayColors).some(color => color !== "unknown")
-                    spacing: Theme.gap
+                ToolbarSection {
+                    shown: root.browsing
+                    naturalHeight: wallpaperTools.implicitHeight
+                    RowLayout {
+                        id: wallpaperTools
+                        y: Theme.gap
+                        width: parent.width
+                        spacing: Theme.gap
 
-                    CanvasButton {
-                        text: "All colors"
-                        checked: root.colorFilter === ""
-                        onClicked: root.colorFilter = ""
+                        SurfaceInput {
+                            id: searchBox
+                            Layout.fillWidth: true
+                            glyph: "\uf002"
+                            placeholderText: "Search wallpapers"
+                            text: root.search
+                            onTextEdited: root.search = text
+                        }
+
+                        CanvasButton {
+                            visible: root.search !== ""
+                            glyph: "\uf00d"
+                            Accessible.name: "Clear wallpaper search"
+                            onClicked: root.search = ""
+                        }
+
+                        Segmented {
+                            visible: !root.lockEditor
+                            Layout.preferredWidth: Math.min(174, header.width * 0.30)
+                            options: [{ value: "static", label: "Static" }, { value: "live", label: "Live" }]
+                            current: root.mediaFilter
+                            onSelected: (value) => root.mediaFilter = value
+                        }
+
+                        CanvasButton {
+                            visible: !root.lockEditor
+                            text: "Options"
+                            checked: root.optionsOpen
+                            onClicked: root.optionsOpen = !root.optionsOpen
+                        }
                     }
+                }
 
-                    Repeater {
-                        model: Wallpaper.colorGroups
-                        delegate: CanvasButton {
-                            required property var modelData
-                            checked: root.colorFilter === modelData[0]
-                            width: Theme.controlHeight
-                            Accessible.name: modelData[1]
-                            onClicked: root.colorFilter = checked ? "" : modelData[0]
+                ToolbarSection {
+                    shown: root.browsing && Object.values(root.displayColors).some(color => color !== "unknown")
+                    naturalHeight: wallpaperColors.implicitHeight
+                    Flow {
+                        id: wallpaperColors
+                        y: Theme.gap
+                        width: parent.width
+                        spacing: Theme.gap
 
-                            Rectangle {
-                                anchors.centerIn: parent
-                                width: Theme.spaceLarge
-                                height: width
-                                radius: width / 2
-                                color: modelData[2]
-                                border.color: Theme.m3OnSurface
-                                border.width: parent.checked || parent.hovered ? 2 : 0
+                        CanvasButton {
+                            text: "All colors"
+                            checked: root.colorFilter === ""
+                            onClicked: root.colorFilter = ""
+                        }
+
+                        Repeater {
+                            model: Wallpaper.colorGroups
+                            delegate: CanvasButton {
+                                required property var modelData
+                                checked: root.colorFilter === modelData[0]
+                                width: Theme.controlHeight
+                                Accessible.name: modelData[1]
+                                onClicked: root.colorFilter = checked ? "" : modelData[0]
+
+                                Rectangle {
+                                    anchors.centerIn: parent
+                                    width: Theme.spaceLarge
+                                    height: width
+                                    radius: width / 2
+                                    color: modelData[2]
+                                    border.color: Theme.m3OnSurface
+                                    border.width: parent.checked || parent.hovered ? 2 : 0
+                                }
                             }
                         }
                     }
