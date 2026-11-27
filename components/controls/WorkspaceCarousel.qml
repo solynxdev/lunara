@@ -29,7 +29,7 @@ FocusScope {
     readonly property int visibleGroup: trackingDrag ? Math.floor(releaseIndex / slotsPerGroup) * slotsPerGroup : groupStart
 
     implicitWidth: 288
-    implicitHeight: arc.implicitHeight
+    implicitHeight: 32
     activeFocusOnTab: draggable
     Accessible.role: Accessible.List
     Accessible.name: groupLabel ? "Workspaces, " + groupLabel : "Workspaces"
@@ -136,9 +136,8 @@ FocusScope {
         id: arc
         anchors.fill: parent
         clip: true
-        implicitHeight: markerHeight + bend
-        markerHeight: 27
-        bend: 5
+        markerHeight: Math.max(1, Math.min(27, root.height - 5))
+        bend: Math.min(5, root.height / 6)
         visibleEachSide: 5
         count: root.totalSlots
         numbersPerGroup: root.slotsPerGroup

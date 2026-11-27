@@ -69,9 +69,9 @@ Item {
     Loader {
         anchors.fill: parent
         active: root.editing
-        z: 200
+        z: -21
         sourceComponent: EditorGrid {
-            showGrid: !!root.editor?.gridEnabled
+            showGrid: root.scene !== "lock" && !!root.editor?.gridEnabled
             guide: root.snapGuide
         }
     }

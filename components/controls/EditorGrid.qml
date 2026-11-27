@@ -15,7 +15,7 @@ Item {
         visible: opacity > 0
         Behavior on opacity { NumberAnimation { duration: Motion.fast } }
 
-        readonly property color lineColor: Qt.alpha(Theme.m3OnSurface, 0.22)
+        readonly property color lineColor: Qt.alpha(Theme.m3OnSurface, 0.13)
         onLineColorChanged: requestPaint()
         onVisibleChanged: if (visible) requestPaint()
         onWidthChanged: requestPaint()

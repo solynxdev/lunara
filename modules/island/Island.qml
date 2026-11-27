@@ -462,7 +462,7 @@ PanelWindow {
             return root.customExpanded ? root.expandedSize.height : Theme.barHeight + 2;
         if (mode === "osd")
             return IslandState.osd.kind === "workspace"
-                ? Math.max(48, Theme.barHeight + Theme.spaceSmall)
+                ? (root.customIsland ? root.islandSize.height : Theme.barHeight)
                 : Theme.barHeight + 2;
         return root.customIsland ? root.islandSize.height : Theme.barHeight;
     }
@@ -1196,7 +1196,7 @@ PanelWindow {
                     GlyphButton {
                         visible: Config.showVolume
                         actionName: "Sound settings"
-                        onClicked: Ui.openSettings("system", root.screenName)
+                        onClicked: Ui.openSettings("sound", root.screenName)
                         glyph: Util.volumeIcon(root.volume, root.muted)
                         tint: root.muted ? Theme.m3Outline : Theme.m3OnSurfaceVariant
                         opacity: peekContent.showing ? 1 : 0
@@ -1271,8 +1271,8 @@ PanelWindow {
                             actionName: "Battery settings"
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
-                            onClicked: Ui.openSettings("system", root.screenName)
-                            onKeyboardActivated: Ui.openSettings("system", root.screenName)
+                            onClicked: Ui.openSettings("power", root.screenName)
+                            onKeyboardActivated: Ui.openSettings("power", root.screenName)
                         }
                     }
 
@@ -1448,7 +1448,7 @@ PanelWindow {
                     anchors.leftMargin: Theme.gap
                     anchors.verticalCenter: parent.verticalCenter
                     width: Math.max(1, osdWorkspace.preferredWidth - osdWorkspace.groupWidth - 3 * Theme.gap)
-                    height: implicitHeight
+                    height: Math.min(parent.height, implicitHeight)
                     activeIndex: osdWorkspace.activeIndex
                     totalSlots: osdWorkspace.numbered ? 100 : 10
                     presenting: osdWorkspace.enabled && osdWorkspace.visible && !osdWorkspace.namedOnly

@@ -65,16 +65,6 @@ Item {
         return targets;
     }
 
-    Loader {
-        anchors.fill: parent
-        active: root.editing
-        z: 200
-        sourceComponent: EditorGrid {
-            showGrid: !!root.editor?.gridEnabled
-            guide: root.snapGuide
-        }
-    }
-
     function option(key) { return editor ? editor.value(key) : Config[key]; }
 
     readonly property bool minimal: option("lockMinimal")
@@ -260,6 +250,15 @@ Item {
             GradientStop { position: 0.34; color: "transparent" }
             GradientStop { position: 0.72; color: "transparent" }
             GradientStop { position: 1.0; color: Qt.rgba(0, 0, 0, 0.3) }
+        }
+    }
+
+    Loader {
+        anchors.fill: parent
+        active: root.editing
+        sourceComponent: EditorGrid {
+            showGrid: !!root.editor?.gridEnabled
+            guide: root.snapGuide
         }
     }
 
