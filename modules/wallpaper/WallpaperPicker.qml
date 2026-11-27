@@ -10,7 +10,8 @@ OverlayWindow {
     open: Ui.wallpaperOpen
     screenHint: Ui.requestScreen
     fullBleed: true
-    fullBleedColor: liveDesktop || shellEditor ? "transparent" : Theme.base
+    fadeOnOpen: false
+    fullBleedColor: lockEditor ? Theme.base : "transparent"
     mask: Region {
         item: root.open && !root.fullscreen && !root.liveDesktop ? root.inputSurface : null
         Region { item: root.open && root.liveDesktop ? header : null }
@@ -71,7 +72,8 @@ OverlayWindow {
     Binding {
         target: Ui
         property: "wallpaperStageScreen"
-        value: root.open && root.shellEditor ? editSession.screenName : ""
+        value: root.open && (root.shellEditor || (root.browsing && !root.lockEditor && !pickerStill.hasFrame))
+            ? editSession.screenName : ""
     }
 
     function syncDesktopSelection() {
@@ -113,7 +115,7 @@ OverlayWindow {
     readonly property bool videoSelected: Wallpaper.isVideo(selectedPath)
     readonly property bool showMotionControls: open && !lockEditor && section === "background" && videoSelected
     readonly property bool reducedMotion: editSession.value("wallpaperReducedMotion")
-    property real dragRemainder: 0
+    property real dragCenter: 0
     property real dragVelocity: 0
     property double dragSampleAt: 0
     property real dragOrigin: 0
@@ -121,7 +123,7 @@ OverlayWindow {
     property bool dragCanceled: false
     readonly property real dragStep: Math.max(1, reelArc.step)
     readonly property int releaseIndex: root.results.length > 0
-        ? Util.clamp(Math.round(Math.max(0, selectedIndex) + dragRemainder), 0, root.results.length - 1) : -1
+        ? Util.clamp(Math.round(dragCenter), 0, root.results.length - 1) : -1
     readonly property string displayedPath: dragTracking && releaseIndex >= 0 ? root.results[releaseIndex] : selectedPath
     readonly property bool canApply: editSession.dirty
 
@@ -129,8 +131,10 @@ OverlayWindow {
         if (root.results.length === 0)
             return;
         const path = root.results[Util.clamp(index, 0, root.results.length - 1)];
-        if (path !== selectedPath)
+        if (path !== selectedPath) {
+            selectedPath = path;
             editSession.change(lockEditor ? "lockWallpaper" : "wallpaper", path);
+        }
     }
 
     function syncSelection() {
@@ -146,7 +150,7 @@ OverlayWindow {
     onInitialImageChanged: if (open) syncSelection()
     onResultsChanged: {
         dragCanceled = dragTracking;
-        dragRemainder = 0;
+        dragCenter = reelArc.center;
         if (open)
             syncSelection();
     }
@@ -169,7 +173,7 @@ OverlayWindow {
         mediaFilter = !lockEditor && Wallpaper.isVideo(initialImage) ? "live" : "static";
         optionsOpen = false;
         selection = Ui.editorSelection || (lockEditor ? "clock" : "");
-        dragRemainder = 0;
+        dragCenter = reelArc.center;
         previewPaused = false;
         syncSelection();
     }
@@ -200,7 +204,8 @@ OverlayWindow {
             anchors.fill: parent
             visible: !root.lockEditor
             imageUrl: root.phase !== "closed" && !root.lockEditor && !root.liveDesktop && !root.shellEditor ? Wallpaper.stillUrl(root.displayedPath) : ""
-            keepOnEmpty: root.open && root.videoSelected
+            instantFirstImage: true
+            keepOnEmpty: root.open && (root.dragTracking || root.videoSelected)
             duration: root.dragTracking ? Motion.fast : Motion.slower
             pool: root.dragTracking ? ["fade"] : root.transitionPool
             reducedMotion: root.reducedMotion
@@ -230,7 +235,7 @@ OverlayWindow {
         Loader {
             anchors.fill: parent
             z: 2
-            active: !root.inspectorOpen
+            active: !root.inspectorOpen && pickerStill.hasFrame
             sourceComponent: WidgetCanvas {
                 scene: "desktop"
                 screenName: root.windowOutput
@@ -355,7 +360,7 @@ OverlayWindow {
                         root.dragSampleAt = 0;
                         root.dragCanceled = false;
                         root.dragOrigin = reelArc.center;
-                        root.dragRemainder = root.dragOrigin - reelArc.restingCenter;
+                        root.dragCenter = root.dragOrigin;
                         root.dragTracking = true;
                     } else {
                         const destination = root.releaseIndex;
@@ -366,9 +371,10 @@ OverlayWindow {
                                 ? root.dragVelocity / root.dragStep : 0;
                             if (root.open && !root.dragCanceled && destination >= 0)
                                 root.select(destination);
+                            const delta = destination - root.dragCenter;
+                            const limit = Math.min(8, Math.abs(delta) * 2 * Math.PI / Motion.gestureResponse);
                             root.dragTracking = false;
-                            root.dragRemainder = 0;
-                            reelArc.carryVelocity(Util.clamp(velocity, -8, 8));
+                            reelArc.carryVelocity(delta * velocity > 0 ? Util.clamp(velocity, -limit, limit) : 0);
                         });
                     }
                 }
@@ -380,7 +386,7 @@ OverlayWindow {
                     root.dragSampleAt = Date.now();
                     const slot = root.dragOrigin - activeTranslation.x / root.dragStep;
                     const bounded = Util.clamp(slot, 0, root.results.length - 1);
-                    root.dragRemainder = bounded - Math.max(0, root.selectedIndex) + Motion.rubberBand(slot - bounded, 0.55);
+                    root.dragCenter = bounded + Motion.rubberBand(slot - bounded, 0.55);
                 }
             }
 
@@ -427,7 +433,7 @@ OverlayWindow {
                     count: root.results.length
                     currentIndex: Math.max(0, root.selectedIndex)
                     releaseIndex: root.dragTracking ? root.releaseIndex : -1
-                    previewOffset: root.dragRemainder
+                    trackingCenter: root.dragCenter
                     tracking: root.dragTracking
                     visibleEachSide: 4
                     thumbnail: (index) => Wallpaper.stillUrl(root.results[index])

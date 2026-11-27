@@ -13,6 +13,7 @@ PanelWindow {
     property bool open: false
     property string screenHint: Ui.requestScreen
     property bool fullBleed: false
+    property bool fadeOnOpen: true
     property color fullBleedColor: Theme.base
     readonly property Item inputSurface: scrimInput
     property var dismiss: () => Ui.closeAll()
@@ -148,7 +149,7 @@ PanelWindow {
         radius: root.cardRadius
         color: root.fullBleed ? root.fullBleedColor : Theme.glassShell
         clipContent: false
-        opacity: root.progress
+        opacity: root.fadeOnOpen || root.phase === "closing" ? root.progress : 1
         scale: root.fullBleed ? 1 : 0.97 + 0.03 * root.progress
         transform: TrackedStretch {
             subject: card

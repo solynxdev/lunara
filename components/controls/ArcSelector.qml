@@ -10,6 +10,7 @@ Item {
     property int releaseIndex: -1
     property bool numbered: false
     property real previewOffset: 0
+    property real trackingCenter: restingCenter + previewOffset
     property bool tracking: false
     property int visibleEachSide: 5
     property var occupied: (index) => false
@@ -59,7 +60,7 @@ Item {
 
     MotionSpring {
         id: reel
-        target: Qt.vector4d(root.restingCenter + root.previewOffset, 0, 0, 0)
+        target: Qt.vector4d(tracking ? root.trackingCenter : root.restingCenter + root.previewOffset, 0, 0, 0)
         tracking: root.tracking
         response: Motion.gestureResponse
         tolerance: 0.008

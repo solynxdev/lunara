@@ -6,6 +6,7 @@ Item {
 
     property string imageUrl: ""
     property bool keepOnEmpty: false
+    property bool instantFirstImage: false
     property int duration: Motion.wallpaper
     property var pool: Wallpaper.transitionPool
     property var job: null
@@ -14,6 +15,7 @@ Item {
     property bool reducedMotion: Config.wallpaperReducedMotion
     property int front: -1
     readonly property var frontImage: front === 0 ? first : front === 1 ? second : null
+    readonly property bool hasFrame: frontImage !== null && frontImage.reveal > 0
     readonly property bool settled: frontImage?.source.toString() === imageUrl && frontImage.reveal >= 1
     readonly property bool failed: (first.source.toString() === imageUrl && first.status === Image.Error)
         || (second.source.toString() === imageUrl && second.status === Image.Error)
@@ -57,7 +59,7 @@ Item {
             Wallpaper.readyToReveal(job, output);
         if (job && !firstImage && Wallpaper.revealProgress < 1) {
             image.syncJob = job;
-        } else if (job || selection < 0) {
+        } else if (job || selection < 0 || (firstImage && instantFirstImage)) {
             image.hold();
             releasePrevious(image, image === first ? second : first);
         } else {
