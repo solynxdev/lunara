@@ -25,9 +25,10 @@ Item {
     readonly property var audio: Pipewire.defaultAudioSink?.audio ?? null
     readonly property var bluetooth: Bluetooth.defaultAdapter
     readonly property var battery: UPower.displayDevice
-    readonly property var monitor: Hyprland.monitors.values.find(item => item.name === screenName) || Hyprland.focusedMonitor
-    readonly property int workspace: Math.max(1, monitor?.activeWorkspace?.id || 1)
-    readonly property int workspaceBase: Math.floor((workspace - 1) / 100) * 100 + 1
+    readonly property var monitor: screenName
+        ? Hyprland.monitors.values.find(item => item.name === screenName) : Hyprland.focusedMonitor
+    readonly property int workspace: monitor?.activeWorkspace?.id ?? -1
+    readonly property int workspaceBase: workspace > 0 ? Math.floor((workspace - 1) / 100) * 100 + 1 : 0
 
     Loader {
         anchors.fill: parent
@@ -281,11 +282,14 @@ Item {
                     id: selector
                     Layout.fillWidth: true
                     Layout.preferredHeight: implicitHeight
-                    activeIndex: root.workspace - root.workspaceBase
+                    activeIndex: root.workspace > 0 ? root.workspace - root.workspaceBase : -1
                     totalSlots: 100
                     draggable: true
                     occupied: index => Hyprland.workspaces.values.some(workspace => workspace.id === root.workspaceBase + index)
-                    onSelected: index => Hyprland.dispatch("hl.dsp.focus({ workspace = " + (root.workspaceBase + index) + " })")
+                    onSelected: index => {
+                        if (root.workspaceBase > 0)
+                            Hyprland.dispatch("hl.dsp.focus({ workspace = " + (root.workspaceBase + index) + " })");
+                    }
                 }
             }
         }

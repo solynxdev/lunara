@@ -14,7 +14,6 @@ FocusScope {
     signal selected(int index)
 
     property int pendingIndex: -1
-    property int pendingFrom: -1
     property real dragPosition: 0
     property real grabPosition: 0
     property int dragTarget: -1
@@ -22,8 +21,8 @@ FocusScope {
     property bool trackingDrag: false
     property bool wasPresenting: false
     readonly property int slotsPerGroup: 10
-    property int confirmedIndex: Util.clamp(activeIndex, 0, totalSlots - 1)
-    readonly property int displayIndex: pendingIndex >= 0 && pendingFrom === confirmedIndex ? pendingIndex : confirmedIndex
+    property int confirmedIndex: 0
+    readonly property int displayIndex: pendingIndex >= 0 ? pendingIndex : confirmedIndex
     readonly property int groupStart: Math.floor(displayIndex / slotsPerGroup) * slotsPerGroup
     readonly property int releaseIndex: Util.clamp(Math.round(dragPosition), 0, totalSlots - 1)
     readonly property int visibleGroup: trackingDrag ? Math.floor(releaseIndex / slotsPerGroup) * slotsPerGroup : groupStart
@@ -40,10 +39,9 @@ FocusScope {
             selected(next);
             return;
         }
-        if (next === displayIndex)
+        if (activeIndex < 0 || next === displayIndex)
             return;
 
-        pendingFrom = confirmedIndex;
         pendingIndex = next;
         confirmation.restart();
         selected(next);
@@ -65,17 +63,19 @@ FocusScope {
     }
 
     function syncActiveIndex() {
+        if (activeIndex < 0)
+            return;
         const incoming = Util.clamp(activeIndex, 0, totalSlots - 1);
-        const external = incoming !== confirmedIndex && incoming !== pendingIndex;
-        confirmedIndex = incoming;
-        if (pendingFrom !== confirmedIndex) {
+        if (incoming !== confirmedIndex) {
+            const expected = incoming === pendingIndex;
+            confirmedIndex = incoming;
             pendingIndex = -1;
             confirmation.stop();
-        }
-        if (external && (drag.active || dragTarget >= 0)) {
-            canceledDrag = true;
-            dragTarget = -1;
-            trackingDrag = false;
+            if (!expected && (drag.active || dragTarget >= 0)) {
+                canceledDrag = true;
+                dragTarget = -1;
+                trackingDrag = false;
+            }
         }
         if (!presenting || !wasPresenting)
             arc.startAt(presenting ? entryIndex : -1);
@@ -83,7 +83,7 @@ FocusScope {
     }
 
     function advanceDrag() {
-        if (dragTarget < 0 || pendingIndex >= 0)
+        if (activeIndex < 0 || dragTarget < 0 || pendingIndex >= 0)
             return;
         if (confirmedIndex === dragTarget) {
             if (!drag.active) {
