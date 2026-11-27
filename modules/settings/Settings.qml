@@ -68,7 +68,9 @@ Item {
         { id: "launcher", label: "Launcher", glyph: "\uf002" },
         { id: "keybinds", label: "Shortcuts", glyph: "\uf11c" },
         { id: "notifications", label: "Notifications", glyph: "\uf0f3" },
-        { id: "system", label: "Sound & Power", glyph: "\uf1de", group: "System" },
+        { id: "sound", label: "Sound", glyph: "\uf028", group: "System" },
+        { id: "power", label: "Power", glyph: "\uf011" },
+        { id: "location", label: "Location & Units", glyph: "\uf041" },
         { id: "wifi", label: "Wi-Fi", glyph: "\uf1eb" },
         { id: "bluetooth", label: "Bluetooth", glyph: "\uf293" },
         { id: "integrations", label: "Integrations", glyph: "\uf0c1", group: "Advanced" },
@@ -586,7 +588,9 @@ Item {
                     case "launcher": return launcherPage;
                     case "wallpaper": return wallpaperPage;
                     case "lock": return lockPage;
-                    case "system": return systemPage;
+                    case "sound": return soundPage;
+                    case "power": return powerPage;
+                    case "location": return locationPage;
                     case "notifications": return notificationSettingsPage;
                     case "notifications/popups": return popupSettingsPage;
                     case "wifi": return wifiPage;
@@ -1704,7 +1708,7 @@ Item {
     }
 
     Component {
-        id: systemPage
+        id: soundPage
 
         Flickable {
 
@@ -1720,8 +1724,6 @@ Item {
                 id: systemColumn
                 width: parent.width
                 spacing: Theme.spaceSmall
-
-                SectionLabel { label: "Sound" }
 
                 SettingRow {
                     width: parent.width
@@ -1774,8 +1776,27 @@ Item {
                         onClicked: Quickshell.execDetached(["pavucontrol"])
                     }
                 }
+            }
+        }
+    }
 
-                SectionLabel { label: "Power"; topPadding: 4 }
+    Component {
+        id: powerPage
+
+        Flickable {
+
+            Controls.ScrollBar.vertical: EdgeScrollbar {}
+            property real preferredContentWidth: 560
+            anchors.fill: parent
+            contentWidth: Math.max(0, width - Theme.spaceSmall)
+            contentHeight: systemColumn.height
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
+
+            Column {
+                id: systemColumn
+                width: parent.width
+                spacing: Theme.spaceSmall
 
                 Row {
                     width: parent.width
@@ -1801,7 +1822,35 @@ Item {
                     }
                 }
 
-                SectionLabel { label: "Status"; topPadding: 4 }
+                SettingRow {
+                    width: parent.width
+                    title: "Battery"
+                    description: root.battery && root.battery.isPresent
+                        ? Math.round(root.battery.percentage) + "% · "
+                            + (root.battery.state === UPowerDeviceState.Charging ? "charging" : "discharging")
+                        : "No battery detected"
+                }
+            }
+        }
+    }
+
+    Component {
+        id: locationPage
+
+        Flickable {
+
+            Controls.ScrollBar.vertical: EdgeScrollbar {}
+            property real preferredContentWidth: 560
+            anchors.fill: parent
+            contentWidth: Math.max(0, width - Theme.spaceSmall)
+            contentHeight: systemColumn.height
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
+
+            Column {
+                id: systemColumn
+                width: parent.width
+                spacing: Theme.spaceSmall
 
                 SettingRow {
                     width: parent.width
@@ -1822,16 +1871,9 @@ Item {
                     }
                 }
 
-                SettingRow {
-                    width: parent.width
-                    title: "Battery"
-                    description: root.battery && root.battery.isPresent
-                        ? Math.round(root.battery.percentage) + "% · "
-                            + (root.battery.state === UPowerDeviceState.Charging ? "charging" : "discharging")
-                        : "No battery detected"
-                }
+                SectionLabel { label: "Location"; topPadding: 4 }
 
-
+                LocationSettings { width: parent.width }
             }
         }
     }

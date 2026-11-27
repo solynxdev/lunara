@@ -103,7 +103,9 @@ FocusScope {
             { tab: "integrations", name: "Integrations", desc: "App appearance" },
             { tab: "launcher", name: "Launcher", desc: "Width, preview, terminal, history" },
             { tab: "wallpaper", name: "Wallpaper", desc: "Wallpaper editor, library and slideshow" },
-            { tab: "system", name: "Sound & Power", desc: "Audio, network, battery, power" },
+            { tab: "sound", name: "Sound", desc: "Audio output, volume and mixer" },
+            { tab: "power", name: "Power", desc: "Battery, lock and session actions" },
+            { tab: "location", name: "Location & Units", desc: "Weather location, Celsius and Fahrenheit" },
             { tab: "keybinds", name: "Keybinds", desc: "Keyboard reference" },
             { tab: "about", name: "About", desc: "Version, source, and credits" }
         ];

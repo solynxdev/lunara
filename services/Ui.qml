@@ -251,7 +251,8 @@ Singleton {
                 root.openEditor(isLock ? "lock" : "desktop", name, "objects", isLock ? "lock" : "wallpaper");
                 return;
             }
-            root.settingsTab = route.startsWith("integrations/")
+            root.settingsTab = route === "system" ? "sound" : route === "temperature" ? "location"
+                : route.startsWith("integrations/")
                 && !Integrations.appList.some(app => "integrations/" + app.id === route)
                 ? "integrations" : route;
         }

@@ -73,3 +73,4 @@ EditorGrid 1.0 components/controls/EditorGrid.qml
 DragWobble 1.0 components/controls/DragWobble.qml
 WallpaperRevealMask 1.0 modules/wallpaper/WallpaperRevealMask.qml
 WallpaperWidgetPalette 1.0 modules/wallpaper/WallpaperWidgetPalette.qml
+LocationSettings 1.0 modules/settings/LocationSettings.qml
