@@ -16,7 +16,7 @@ UsageFaceCircleBase {
         accentColor: ThemeBackend.mauve
         icon: String.fromCodePoint(0xF050F)
         title: I18n.t("quickactions.systemusage.temp")
-        valueText: Math.round(root.tempC) + "°"
+        valueText: SysData.formatTemperature(Number.isFinite(SysData.temp) ? root.tempC : null)
         useSineWave: root.sineWave
         lineThickness: root.lineThickness
         isLive: root.visible

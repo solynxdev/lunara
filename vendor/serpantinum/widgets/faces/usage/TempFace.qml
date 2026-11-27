@@ -19,7 +19,7 @@ UsageFaceBase {
         colorFill: ThemeBackend.mauve
         icon: String.fromCodePoint(0xF050F)
         title: I18n.t("quickactions.systemusage.temp")
-        valueText: Math.round(root.tempC) + "°"
+        valueText: SysData.formatTemperature(Number.isFinite(SysData.temp) ? root.tempC : null)
         isLive: root.visible
         compact: root.compactMode
         scaleFunc: Scaler.s

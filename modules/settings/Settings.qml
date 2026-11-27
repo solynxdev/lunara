@@ -1805,6 +1805,25 @@ Item {
 
                 SettingRow {
                     width: parent.width
+                    title: "Temperature"
+                    description: "Weather and CPU widgets"
+                    contentWidth: Math.min(208, width * 0.48)
+
+                    Segmented {
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: parent.contentWidth
+                        options: [
+                            { value: "celsius", label: "Celsius" },
+                            { value: "fahrenheit", label: "Fahrenheit" }
+                        ]
+                        current: Config.temperatureUnit
+                        onSelected: unit => Config.setValue("temperatureUnit", unit)
+                    }
+                }
+
+                SettingRow {
+                    width: parent.width
                     title: "Battery"
                     description: root.battery && root.battery.isPresent
                         ? Math.round(root.battery.percentage) + "% · "

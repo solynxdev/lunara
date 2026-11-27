@@ -7,7 +7,7 @@ UsageFaceGraphBase {
     id: root
 
     readonly property var samples: root.track ? root.track.temp : []
-    property real rawTemp: root.lastOf(root.samples)
+    property real rawTemp: root.samples.length ? root.lastOf(root.samples) : SysData.temp
     property real tempC: rawTemp
     Behavior on tempC { enabled: root.visible; NumberAnimation { duration: 800; easing.type: Easing.OutQuint } }
 
@@ -17,10 +17,10 @@ UsageFaceGraphBase {
         bgOpacity: ThemeBackend.elementOpacity
         history: root.samples.map(v => v / 100)
         statsSource: root.samples
-        formatValue: v => Math.round(v) + "°"
+        formatValue: v => SysData.formatTemperature(v)
         lineColor: ThemeBackend.mauve
         title: I18n.t("quickactions.systemusage.temp")
-        valueText: Math.round(root.tempC) + "°"
+        valueText: SysData.formatTemperature(Number.isFinite(SysData.temp) ? root.tempC : null)
         sampleInterval: root.sampleInterval * 1000
         isLive: root.visible
         compact: root.compactMode

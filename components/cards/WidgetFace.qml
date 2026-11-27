@@ -301,7 +301,7 @@ Item {
 
                     Label {
                         width: parent.width
-                        text: CanvasData.temperature === null ? "Weather" : CanvasData.temperature + "°"
+                        text: CanvasData.temperature === null ? "Weather" : Util.formatTemperature(CanvasData.temperature)
                         font.family: Theme.displayFont
                         font.pixelSize: CanvasData.temperature === null ? 20 : 32
                         font.weight: Theme.displayWeight

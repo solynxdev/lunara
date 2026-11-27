@@ -9,6 +9,20 @@ Singleton {
 
     readonly property string home: Quickshell.env("HOME") || ""
 
+    readonly property string temperatureSuffix: Config.temperatureUnit === "fahrenheit" ? "°F" : "°C"
+
+    function temperatureValue(celsius) {
+        if (celsius === null || celsius === undefined || celsius === "")
+            return NaN;
+        const value = Number(celsius);
+        return Config.temperatureUnit === "fahrenheit" ? value * 9 / 5 + 32 : value;
+    }
+
+    function formatTemperature(celsius) {
+        const value = temperatureValue(celsius);
+        return Number.isFinite(value) ? Math.round(value) + temperatureSuffix : "—";
+    }
+
     function fileUrl(path) {
         const p = String(path || "");
         if (p === "")

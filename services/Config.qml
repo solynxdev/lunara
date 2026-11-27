@@ -96,6 +96,7 @@ Singleton {
     property string canvasLayouts: adapter.canvasLayouts || "{}"
     property string weatherLocation: adapter.weatherLocation || ""
     property string weatherLabel: adapter.weatherLabel || ""
+    readonly property string temperatureUnit: adapter.temperatureUnit === "fahrenheit" ? "fahrenheit" : "celsius"
     property bool lockMinimal: adapter.lockMinimal !== false
     property bool lockShowAvatar: adapter.lockShowAvatar !== false
     property bool lockShowMedia: adapter.lockShowMedia !== false
@@ -255,6 +256,7 @@ Singleton {
             property string canvasLayouts: "{}"
             property string weatherLocation: ""
             property string weatherLabel: ""
+            property string temperatureUnit: "celsius"
             property bool lockMinimal: true
             property bool lockShowAvatar: true
             property bool lockShowMedia: true

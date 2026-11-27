@@ -73,22 +73,11 @@ Item {
     }
 
     function getFeelsLike() {
-        if (!weatherData) return Weather.currentTemp !== "" ? Math.round(parseFloat(Weather.currentTemp)) + "°" : "--°";
-        let fl = weatherData.current_feels_like ?? weatherData.feels_like ?? weatherData.current_feelslike;
-        if (fl !== undefined && fl !== null && fl !== "") {
-            return Math.round(parseFloat(fl)) + "°";
-        }
-        if (weatherData.forecast && weatherData.forecast[0]) {
-            let f0 = weatherData.forecast[0];
-            if (f0.feels_like !== undefined) return Math.round(parseFloat(f0.feels_like)) + "°";
-            if (f0.hourly && f0.hourly[0] && f0.hourly[0].feels_like !== undefined) {
-                return Math.round(parseFloat(f0.hourly[0].feels_like)) + "°";
-            }
-        }
-        if (Weather.currentTemp !== "") {
-            return Math.round(parseFloat(Weather.currentTemp)) + "°";
-        }
-        return "--°";
+        const feelsLike = weatherData?.current_feels_like ?? weatherData?.feels_like
+            ?? weatherData?.current_feelslike ?? weatherData?.forecast?.[0]?.feels_like
+            ?? weatherData?.forecast?.[0]?.hourly?.[0]?.feels_like;
+        return feelsLike === undefined || feelsLike === "" ? Weather.temperatureText
+            : Weather.formatTemperature(feelsLike);
     }
 
     function updateForecastData() {
@@ -204,7 +193,7 @@ Item {
                     spacing: 2
 
                     Text {
-                        text: Weather.currentTemp !== "" ? Math.round(parseFloat(Weather.currentTemp)) + "°" : "--°"
+                        text: Weather.temperatureText
                         font.family: ThemeBackend.fontFamily
                         font.pixelSize: root.tempHuge
                         font.weight: Font.Black
@@ -272,7 +261,7 @@ Item {
                             spacing: 4
 
                             Text {
-                                text: Math.round(parseFloat(modelData.temp)) + "°"
+                                text: Weather.formatTemperature(modelData.temp)
                                 color: ThemeBackend.subtext0
                                 font.family: ThemeBackend.fontFamily
                                 font.pixelSize: root.forecastTemp

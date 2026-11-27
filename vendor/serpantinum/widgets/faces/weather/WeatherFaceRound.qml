@@ -33,20 +33,8 @@ Item {
     property string currentHex: Weather.currentHex
     property color accentColor: (currentHex && currentHex.length === 7) ? currentHex : ThemeBackend.mauve
 
-    property string tempNumber: {
-        if (!Weather.isReady || Weather.currentTemp === "") {
-            return "--";
-        }
-        let raw = String(Weather.currentTemp).trim();
-        if (raw === "") return "--";
-
-        let num = Math.round(parseFloat(raw));
-        if (isNaN(num)) return "--";
-
-        return String(num);
-    }
-
-    property string formattedTemp: root.tempNumber + "°"
+    readonly property string tempNumber: Number.isFinite(Weather.temperatureNumber)
+        ? String(Math.round(Weather.temperatureNumber)) : "—"
 
     Rectangle {
         id: pillBackground
@@ -119,12 +107,13 @@ Item {
 
                 Item {
                     anchors.centerIn: parent
-                    width: tempNumberText.implicitWidth
+                    width: tempNumberText.implicitWidth + degreeText.implicitWidth + 1
                     height: tempNumberText.implicitHeight
 
                     Text {
                         id: tempNumberText
-                        anchors.centerIn: parent
+                        anchors.left: parent.left
+                        anchors.verticalCenter: parent.verticalCenter
                         text: root.tempNumber
                         font.family: ThemeBackend.fontFamily
                         font.weight: Font.Black
@@ -140,7 +129,7 @@ Item {
                         anchors.leftMargin: 1
                         anchors.top: tempNumberText.top
                         anchors.topMargin: tempContainer.height * 0.04
-                        text: "°"
+                        text: Number.isFinite(Weather.temperatureNumber) ? Weather.temperatureSuffix : ""
                         font.family: ThemeBackend.fontFamily
                         font.weight: Font.Bold
                         color: ThemeBackend.text

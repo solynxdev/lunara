@@ -86,7 +86,7 @@ Item {
 
             Text {
                 anchors.centerIn: parent
-                text: Weather.currentTemp !== "" ? Math.round(parseFloat(Weather.currentTemp)) + "°" : "--°"
+                text: Weather.temperatureText
                 font.family: ThemeBackend.fontFamily
                 font.pixelSize: Math.min(parent.width, parent.height) * 0.45
                 font.weight: Font.Black

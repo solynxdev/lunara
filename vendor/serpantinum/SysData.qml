@@ -15,6 +15,10 @@ Singleton {
     readonly property real diskTotalGb: Lunara.CanvasData.diskTotalGiB
     property var tracks: ({})
 
+    function formatTemperature(celsius) {
+        return Lunara.Util.formatTemperature(celsius);
+    }
+
     function subscribe() { Lunara.CanvasData.detailedDemand++; }
     function unsubscribe() { Lunara.CanvasData.detailedDemand = Math.max(0, Lunara.CanvasData.detailedDemand - 1); }
 

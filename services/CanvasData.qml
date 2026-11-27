@@ -143,7 +143,7 @@ Singleton {
                         : condition <= 77 ? "Snow" : condition <= 82 ? "Showers"
                         : condition <= 86 ? "Snow showers" : "Thunderstorms";
                     root.weatherError = "";
-                    root.temperature = Math.round(current.temperature_2m);
+                    root.temperature = current.temperature_2m;
                     root.weatherCode = condition;
                     root.weatherCondition = label;
                     const dataHours = data.hourly;
