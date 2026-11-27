@@ -30,6 +30,7 @@ Singleton {
     property int runningExport: 0
     property int completedExport: 0
     signal exportFinished(int code, int request)
+    property string exportError: ""
     property string exportPayload: ""
     property string lastExportPayload: ""
     property bool generationQueued: false
@@ -736,7 +737,9 @@ Singleton {
     Process {
         id: exportProcess
         command: ["python3", root.exporter, "--palette-json", root.exportPayload]
+        stderr: StdioCollector { id: exportDiagnostics }
         onExited: (code) => {
+            root.exportError = code === 0 ? "" : exportDiagnostics.text.trim();
             if (code === 0)
                 root.lastExportPayload = root.exportPayload;
             else

@@ -525,11 +525,10 @@ def backup(path: Path, root: Path) -> None:
 
 
 def run(cmd: list[str], timeout: int = 20) -> None:
-    try:
-        subprocess.run(cmd, check=False, timeout=timeout,
-                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    except Exception:
-        pass
+    result = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, check=False)
+    if result.returncode and not (cmd[0] == "pkill" and result.returncode == 1):
+        lines = (result.stderr.strip() or result.stdout.strip()).splitlines()
+        raise RuntimeError(lines[-1] if lines else f"{cmd[0]} exited with status {result.returncode}")
 
 
 def reload_family(family: str, changed: set[str], opts: dict) -> None:
@@ -543,7 +542,7 @@ def reload_family(family: str, changed: set[str], opts: dict) -> None:
         run(["pkill", "-USR1", "-x", "nvim"])
     elif family == "hyprland" and "hyprland" in changed:
         run(["hyprctl", "reload"])
-    elif family == "spicetify" and "spicetify" in changed and opts.get("applySpicetify"):
+    elif family == "spicetify" and opts.get("applySpicetify"):
         run(["spicetify", "refresh", "-s"], timeout=40)
 
 
@@ -653,9 +652,15 @@ def main() -> int:
     if not args.dry_run and (only is None or "obsidian" in only) and app_enabled(opts, "obsidian"):
         ensure_obsidian_symlink(opts)
 
+    reload_failures = []
     if not args.dry_run and not args.no_reload:
-        for family in changed_families:
-            reload_family(family, changed_families, opts)
+        if (only is None or "spicetify" in only) and app_enabled(opts, "spicetify") and opts.get("applySpicetify"):
+            changed_families.add("spicetify")
+        for family in sorted(changed_families):
+            try:
+                reload_family(family, changed_families, opts)
+            except (OSError, subprocess.SubprocessError, RuntimeError) as error:
+                reload_failures.append(f"{family}: {error}")
 
     mode = "would update" if args.dry_run else "updated"
     print(f"lunara app theme: {mode} {len(written)} file(s)")
@@ -665,7 +670,9 @@ def main() -> int:
         print(f"lunara app theme: {len(skipped)} file(s) already current")
     print(f"lunara app theme: palette {palette['theme_name']} "
           f"({palette['theme_id']}) accent {palette['accent']}")
-    return 0
+    for error in reload_failures:
+        print(error, file=sys.stderr)
+    return 1 if reload_failures else 0
 
 
 if __name__ == "__main__":

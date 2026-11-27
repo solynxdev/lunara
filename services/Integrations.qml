@@ -109,10 +109,18 @@ Singleton {
                 return;
             }
             root.saving = root.draft;
-            if (!Config.setValue("appTheme", root.saving)) {
+            Config.setValue("appTheme", root.saving, ok => {
+                const written = root.saving;
                 root.saving = null;
-                root.status = "Could not save integration settings";
-            }
+                if (!ok) {
+                    root.status = "Could not save integration settings";
+                    return;
+                }
+                if (root.draft === written)
+                    root.draft = null;
+                if (!saveTimer.running)
+                    root.pendingExport = Theme.requestIntegrationExport();
+            });
         }
     }
 
@@ -122,28 +130,10 @@ Singleton {
             if (root.pendingExport === 0 || request < root.pendingExport)
                 return;
             root.pendingExport = 0;
-            root.status = code !== 0 ? "App theme export failed (" + code + ")"
-                : root.option("enabled", true) ? "App themes updated" : "App themes paused";
+            root.status = code !== 0 ? (Theme.exportError ? "App theme update failed · " + Theme.exportError
+                : "App theme export failed (" + code + ")")
+                : root.option("enabled", true) ? "App theme files updated" : "App themes paused";
         }
     }
 
-    Connections {
-        target: Config
-        function onSaved() {
-            if (root.saving === null)
-                return;
-            if (root.draft === root.saving)
-                root.draft = null;
-            root.saving = null;
-            if (saveTimer.running)
-                return;
-            root.pendingExport = Theme.requestIntegrationExport();
-        }
-        function onSaveFailed() {
-            if (root.saving === null)
-                return;
-            root.saving = null;
-            root.status = "Could not save integration settings";
-        }
-    }
 }
