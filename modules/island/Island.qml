@@ -31,7 +31,8 @@ PanelWindow {
     readonly property int inward: bottomEdge ? -1 : 1
 
     readonly property string screenName: modelData ? String(modelData.name) : ""
-    readonly property bool wallpaperEditorHere: Ui.wallpaperOpen && Ui.requestScreen === screenName
+    readonly property bool wallpaperEditorHere: (Ui.wallpaperOpen && Ui.requestScreen === screenName)
+        || Ui.wallpaperMotionScreen === screenName
     readonly property var monitor: Hyprland.monitorFor(modelData)
     readonly property bool fullscreen: monitor && monitor.activeWorkspace
         ? monitor.activeWorkspace.hasFullscreen
@@ -586,11 +587,32 @@ PanelWindow {
         left: true
         right: true
     }
-    // Keep the Wayland layer at a fixed height. In bottom mode, resizing
-    // while opening moved the layer origin before Qt laid out the card.
-    // The exclusive zone and input region still follow the island itself.
-    implicitHeight: Math.min(root.screenHeight,
+    readonly property real tallLayerHeight: Math.min(root.screenHeight,
         Math.max(640 + 2 * Theme.spaceXLarge, (root.screenHeight + 640) / 2 + Theme.spaceLarge))
+    readonly property real compactLayerHeight: Math.min(root.screenHeight,
+        Math.max(140, root.islandSize.height + 2 * Config.barMargin + 2 * Theme.spaceXLarge))
+    readonly property real requestedLayerHeight: root.surfaceMounted || root.launcherHere || root.launcherClosing
+        ? root.tallLayerHeight
+        : Math.min(root.screenHeight, Math.max(root.compactLayerHeight,
+            root.targetHeight + 2 * Config.barMargin + 2 * Theme.spaceXLarge))
+    property real heldLayerHeight: requestedLayerHeight
+
+    onRequestedLayerHeightChanged: {
+        if (requestedLayerHeight >= heldLayerHeight) {
+            releaseLayer.stop();
+            heldLayerHeight = requestedLayerHeight;
+        } else {
+            releaseLayer.restart();
+        }
+    }
+
+    Timer {
+        id: releaseLayer
+        interval: Motion.islandMorph
+        onTriggered: root.heldLayerHeight = root.requestedLayerHeight
+    }
+
+    implicitHeight: root.heldLayerHeight
     color: "transparent"
     exclusiveZone: Config.barReserve
         ? Math.ceil(root.customIsland ? root.islandSize.height : Theme.barHeight) + (Config.barFloating ? 0 : 2 * Config.barMargin)

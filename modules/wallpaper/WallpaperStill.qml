@@ -7,6 +7,7 @@ Item {
     property string imageUrl: ""
     property bool keepOnEmpty: false
     property bool instantFirstImage: false
+    property bool shareDecode: false
     property int duration: Motion.wallpaper
     property var pool: Wallpaper.transitionPool
     property var job: null
@@ -80,6 +81,7 @@ Item {
         id: first
         anchors.fill: parent
         desktopOrigin: root.desktopOrigin
+        cache: root.shareDecode
         z: root.front === 0 ? 1 : 0
         onReady: root.present(first)
         onSettled: root.releasePrevious(first, second)
@@ -88,6 +90,7 @@ Item {
         id: second
         anchors.fill: parent
         desktopOrigin: root.desktopOrigin
+        cache: root.shareDecode
         z: root.front === 1 ? 1 : 0
         onReady: root.present(second)
         onSettled: root.releasePrevious(second, first)

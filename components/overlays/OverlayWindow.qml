@@ -14,6 +14,8 @@ PanelWindow {
     property string screenHint: Ui.requestScreen
     property bool fullBleed: false
     property bool fadeOnOpen: true
+    property bool fadeOnClose: true
+    property int closingDuration: Motion.fast
     property color fullBleedColor: Theme.base
     readonly property Item inputSurface: scrimInput
     property var dismiss: () => Ui.closeAll()
@@ -79,11 +81,11 @@ PanelWindow {
         if (open) {
             lockedScreen = pickScreen();
             phase = "opening";
-            progress = 1;
-            didOpen()
+            didOpen();
+            reveal.restart();
         } else if (phase !== "closed") {
             phase = "closing";
-            progress = 0;
+            reveal.restart();
         }
     }
 
@@ -94,18 +96,20 @@ PanelWindow {
 
     Component.onCompleted: lockedScreen = pickScreen()
 
-    Behavior on progress {
-        NumberAnimation {
-            duration: root.phase === "closing" ? Motion.fast : Motion.overlay
-            easing.type: Easing.BezierSpline
-            easing.bezierCurve: root.phase === "closing" ? Motion.quickIn : Motion.quickOut
-            onFinished: {
-                if (root.phase === "opening")
-                    root.phase = "open";
-                else if (root.phase === "closing") {
-                    root.phase = "closed";
-                    root.didClose();
-                }
+    NumberAnimation {
+        id: reveal
+        target: root
+        property: "progress"
+        to: root.open ? 1 : 0
+        duration: root.open ? Motion.overlay : root.closingDuration
+        easing.type: Easing.BezierSpline
+        easing.bezierCurve: root.open ? Motion.quickOut : Motion.quickIn
+        onFinished: {
+            if (root.open) {
+                root.phase = "open";
+            } else {
+                root.phase = "closed";
+                root.didClose();
             }
         }
     }
@@ -149,7 +153,7 @@ PanelWindow {
         radius: root.cardRadius
         color: root.fullBleed ? root.fullBleedColor : Theme.glassShell
         clipContent: false
-        opacity: root.fadeOnOpen || root.phase === "closing" ? root.progress : 1
+        opacity: (root.phase === "closing" ? root.fadeOnClose : root.fadeOnOpen) ? root.progress : 1
         scale: root.fullBleed ? 1 : 0.97 + 0.03 * root.progress
         transform: TrackedStretch {
             subject: card

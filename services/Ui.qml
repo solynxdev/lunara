@@ -18,6 +18,14 @@ Singleton {
     property string editorSelection: ""
     property var desktopEditor: null
     property string wallpaperStageScreen: ""
+    property string wallpaperMotionScreen: ""
+    property string wallpaperReturnTab: ""
+    property string wallpaperReturnScreen: ""
+
+    onWallpaperMotionScreenChanged: {
+        if (!wallpaperMotionScreen && wallpaperReturnTab)
+            Qt.callLater(root.finishWallpaperClose);
+    }
     property string desktopSelection: ""
     signal desktopWidgetChosen(string id)
     property bool desktopMenuOpen: false
@@ -110,6 +118,7 @@ Singleton {
     }
 
     function closeAll(keepDashboard) {
+        root.wallpaperReturnTab = "";
         root.launcherOpen = false;
         root.controlOpen = false;
         root.wallpaperOpen = false;
@@ -126,12 +135,21 @@ Singleton {
     function closeLauncher() { root.launcherOpen = false; }
     function closeControl() { root.controlOpen = false; }
     function closeWallpaper() {
-        const returnTab = root.editorReturn;
-        const output = root.requestScreen;
+        if (!root.wallpaperOpen)
+            return;
+        root.wallpaperReturnTab = root.editorReturn;
+        root.wallpaperReturnScreen = root.requestScreen;
         root.editorReturn = "";
         root.wallpaperOpen = false;
-        if (returnTab && !Lock.active)
-            root.openSettings(returnTab, output);
+        if (!root.wallpaperMotionScreen)
+            root.finishWallpaperClose();
+    }
+
+    function finishWallpaperClose() {
+        const returnTab = root.wallpaperReturnTab;
+        root.wallpaperReturnTab = "";
+        if (returnTab && !root.wallpaperOpen && !Lock.active)
+            root.openSettings(returnTab, root.wallpaperReturnScreen);
     }
     function closePower() { root.powerOpen = false; }
     function closeSettings() { root.settingsOpen = false; }

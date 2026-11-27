@@ -11,6 +11,8 @@ OverlayWindow {
     screenHint: Ui.requestScreen
     fullBleed: true
     fadeOnOpen: false
+    fadeOnClose: false
+    closingDuration: Motion.slower
     fullBleedColor: lockEditor ? Theme.base : "transparent"
     mask: Region {
         item: root.open && !root.fullscreen && !root.liveDesktop ? root.inputSurface : null
@@ -71,9 +73,16 @@ OverlayWindow {
 
     Binding {
         target: Ui
+        property: "wallpaperMotionScreen"
+        value: root.phase !== "closed" ? root.windowOutput : ""
+    }
+
+    Binding {
+        target: Ui
         property: "wallpaperStageScreen"
-        value: root.open && (root.shellEditor || (root.browsing && !root.lockEditor && !pickerStill.hasFrame))
-            ? editSession.screenName : ""
+        value: root.phase !== "closed" && (root.shellEditor || (root.browsing && !root.lockEditor
+            && (root.usingDesktopStill || !pickerStill.settled)))
+            ? root.windowOutput : ""
     }
 
     function syncDesktopSelection() {
@@ -147,6 +156,31 @@ OverlayWindow {
         ? Util.clamp(Math.round(dragCenter), 0, root.results.length - 1) : -1
     readonly property string displayedPath: dragTracking && releaseIndex >= 0 ? root.results[releaseIndex] : selectedPath
     readonly property bool canApply: editSession.dirty
+    readonly property bool usingDesktopStill: !lockEditor && displayedPath === Wallpaper.current
+        && !Wallpaper.isVideo(displayedPath)
+    property bool thumbnailsReady: false
+
+    SystemClock {
+        id: islandClock
+        enabled: root.phase !== "closed" && Config.showClock
+        precision: Config.clockShowSeconds ? SystemClock.Seconds : SystemClock.Minutes
+    }
+
+    Timer {
+        id: prepareThumbnails
+        interval: Motion.contentIn
+        onTriggered: {
+            root.thumbnailsReady = true;
+            if (root.open && root.browsing && root.mediaFilter === "live")
+                root.prefetchPosters();
+        }
+    }
+
+    Timer {
+        id: prepareColors
+        interval: Motion.slower
+        onTriggered: if (root.open) Wallpaper.indexColors()
+    }
 
     function select(index) {
         if (root.results.length === 0)
@@ -160,12 +194,15 @@ OverlayWindow {
 
     function syncSelection() {
         selectedPath = initialImage;
-        if (open) {
-            Wallpaper.requestPoster(selectedPath, true);
-            for (let index = Math.max(0, selectedIndex - 4);
-                    index < Math.min(root.results.length, selectedIndex + 5); index++)
-                Wallpaper.requestPoster(root.results[index], false);
-        }
+        if (open && thumbnailsReady && browsing && mediaFilter === "live")
+            prefetchPosters();
+    }
+
+    function prefetchPosters() {
+        const center = Math.max(0, selectedIndex);
+        for (let index = Math.max(0, center - reelArc.visibleEachSide);
+                index < Math.min(results.length, center + reelArc.visibleEachSide + 1); index++)
+            Wallpaper.requestPoster(results[index], false);
     }
 
     onInitialImageChanged: if (open) syncSelection()
@@ -177,7 +214,11 @@ OverlayWindow {
             Qt.callLater(() => reelArc.startAt(reelArc.restingCenter));
         }
     }
-    onSelectedPathChanged: previewPaused = false
+    onSelectedPathChanged: {
+        previewPaused = false;
+        if (open)
+            Wallpaper.requestPoster(selectedPath, true);
+    }
     onSectionChanged: optionsOpen = false
     onDisplayedPathChanged: if (open && dragTracking) Wallpaper.requestPoster(displayedPath, true)
 
@@ -194,7 +235,9 @@ OverlayWindow {
         search = "";
         colorFilter = "";
         displayColors = Wallpaper.colorsByPath;
-        Wallpaper.indexColors();
+        thumbnailsReady = false;
+        prepareThumbnails.restart();
+        prepareColors.restart();
         toolsOnLeft = false;
         mediaFilter = !lockEditor && Wallpaper.isVideo(initialImage) ? "live" : "static";
         optionsOpen = false;
@@ -233,9 +276,11 @@ OverlayWindow {
             id: pickerStill
             anchors.fill: parent
             visible: !root.lockEditor
-            imageUrl: root.phase !== "closed" && !root.lockEditor && !root.liveDesktop && !root.shellEditor ? Wallpaper.stillUrl(root.displayedPath) : ""
-            instantFirstImage: true
-            keepOnEmpty: root.open && (root.dragTracking || root.videoSelected)
+            imageUrl: root.phase !== "closed" && !root.lockEditor && !root.liveDesktop && !root.shellEditor
+                && !root.usingDesktopStill ? Wallpaper.stillUrl(root.displayedPath) : ""
+            instantFirstImage: false
+            keepOnEmpty: root.open && !root.usingDesktopStill && (root.dragTracking || root.videoSelected)
+            opacity: Motion.reveal(root.progress, 0.12, 0.8)
             duration: root.dragTracking ? Motion.fast : Motion.slower
             pool: root.dragTracking ? ["fade"] : root.transitionPool
             reducedMotion: root.reducedMotion
@@ -266,6 +311,7 @@ OverlayWindow {
             anchors.fill: parent
             z: 2
             active: !root.inspectorOpen && pickerStill.hasFrame
+            opacity: pickerStill.opacity
             sourceComponent: WidgetCanvas {
                 scene: "desktop"
                 screenName: root.windowOutput
@@ -439,6 +485,7 @@ OverlayWindow {
                 height: Theme.spaceXLarge * 3 + Theme.spaceLarge
                 radius: Theme.radiusXl
                 visible: root.showReel && root.results.length > 0
+                opacity: Motion.reveal(root.progress, 0.15, 0.85)
                 Behavior on x {
                     NumberAnimation {
                         duration: Motion.overlay
@@ -465,7 +512,8 @@ OverlayWindow {
                     releaseIndex: root.dragTracking ? root.releaseIndex : -1
                     trackingCenter: root.dragCenter
                     tracking: root.dragTracking
-                    visibleEachSide: 4
+                    visibleEachSide: 5
+                    thumbnailsReady: root.thumbnailsReady
                     thumbnail: (index) => Wallpaper.stillUrl(root.results[index])
                     itemLabel: (index) => {
                         const path = root.results[index] || "";
@@ -498,14 +546,25 @@ OverlayWindow {
             elevated: true
             anchors.horizontalCenter: parent.horizontalCenter
             readonly property real expansion: Motion.reveal(root.progress, 0, 1)
-            width: 164 + (canvas.width - 2 * Theme.spaceLarge - 164) * expansion
-            height: Theme.barHeight + (headerContent.implicitHeight + 2 * Theme.gap - Theme.barHeight) * expansion
-            y: Config.barPosition === "bottom"
-                ? canvas.height - Theme.barHeight - Config.barMargin
-                    + (Theme.spaceLarge - canvas.height + Theme.barHeight + Config.barMargin) * expansion
-                : Config.barMargin + (Theme.spaceLarge - Config.barMargin) * expansion
-            radius: Theme.radiusPanel * expansion + Theme.barHeight / 2 * (1 - expansion)
-            clip: true
+            readonly property bool bottomEdge: Config.barPosition === "bottom"
+            readonly property real islandInset: Config.barFloating ? 0 : Config.barMargin
+            readonly property size islandSize: SurfaceLayout.custom("island", root.windowOutput)
+                ? SurfaceLayout.stripSize("island", root.windowOutput) : Qt.size(164, Theme.barHeight)
+            readonly property real islandWidth: Math.min(islandSize.width, canvas.width - 2 * Theme.spaceMedium)
+            readonly property real islandY: bottomEdge ? canvas.height - islandSize.height - islandInset : islandInset
+            readonly property real edgeAttachment: Config.barFloating ? 1 - Motion.reveal(expansion, 0, 0.12) : 0
+            width: islandWidth + (canvas.width - 2 * Theme.spaceLarge - islandWidth) * expansion
+            height: islandSize.height + (headerContent.implicitHeight + 2 * Theme.gap - islandSize.height) * expansion
+            y: islandY + (Theme.spaceLarge - islandY) * expansion
+            radius: Theme.radiusPanel * expansion + Math.max(Theme.radius, islandSize.height / 2) * (1 - expansion)
+            roundingPower: 2 + 2 * expansion
+            attachedEdge: (bottomEdge ? -1 : 1) * edgeAttachment
+            wingExtent: Theme.spaceMedium * edgeAttachment * edgeAttachment
+            edgeJoinDepth: Math.max(1, wingExtent - 0.5)
+            topLeftRadius: bottomEdge ? radius : radius * (1 - edgeAttachment)
+            topRightRadius: topLeftRadius
+            bottomLeftRadius: bottomEdge ? radius * (1 - edgeAttachment) : radius
+            bottomRightRadius: bottomLeftRadius
             transform: TrackedStretch {
                 subject: header
                 offset: Qt.point(0, header.y - Theme.spaceLarge)
@@ -513,8 +572,20 @@ OverlayWindow {
                 fullSpeed: Motion.controlStretchSpeed
             }
 
+            Text {
+                anchors.centerIn: parent
+                visible: Config.showClock && opacity > 0
+                opacity: 1 - Motion.reveal(header.expansion, 0, 0.26)
+                text: Qt.formatDateTime(islandClock.date, Config.clockFormat)
+                color: Theme.m3OnSurface
+                font.family: Theme.font
+                font.pixelSize: Theme.labelSize
+                font.weight: Font.Medium
+            }
+
             ColumnLayout {
                 id: headerContent
+                clip: true
                 anchors.fill: parent
                 anchors.margins: Theme.gap
                 spacing: Theme.gap

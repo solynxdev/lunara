@@ -55,6 +55,7 @@ PanelWindow {
         output: root.modelData.name
         desktopOrigin: root.desktopOrigin
         keepOnEmpty: root.videoEnabled
+        shareDecode: true
     }
 
     WallpaperMotion {
