@@ -18,6 +18,7 @@ Item {
     property string repeatMode: ""
     property var draft: ({})
     property string errorText: ""
+    property string dateTarget: ""
     property var previousPage: null
     property var queuedPage: null
     property int pageDirection: 1
@@ -43,7 +44,6 @@ Item {
 
     function choose(day) {
         selectedDay = day;
-        editing = false;
         navigate(day, viewMode);
     }
 
@@ -107,30 +107,64 @@ Item {
 
     function begin(event) {
         draft = event ? {
-            id: event.id, title: event.title, allDay: event.allDay,
+            id: event.id, title: event.title, allDay: event.allDay, series: !!event.repeat,
             startDate: event.start.slice(0, 10), endDate: event.end.slice(0, 10),
             startTime: event.start.slice(11) || "09:00", endTime: event.end.slice(11) || "10:00",
             location: event.location || "", notes: event.notes || "", repeatUntil: event.repeatUntil || ""
         } : { title: "", allDay: false, startDate: selectedDay, endDate: selectedDay,
             startTime: "09:00", endTime: "10:00", location: "", notes: "" };
         confirmDelete = false;
+        dateTarget = "";
         repeatMode = event ? (event.repeat || "") : "";
         errorText = "";
         editing = true;
         titleField.forceActiveFocus();
     }
 
-    function save() {
-        const event = {
-            id: draft.id, title: titleField.text, allDay: allDay.checked,
+    function formValues() {
+        return {
+            id: draft.id, title: titleField.text, allDay: allDay.checked, series: draft.series,
             startDate: startDate.text, endDate: endDate.text,
             startTime: startTime.text, endTime: endTime.text,
             location: locationField.text, notes: notesField.text,
             repeat: root.repeatMode, repeatUntil: repeatUntil.text
         };
+    }
+
+    function stashDraft() {
+        if (editing)
+            CalendarEvents.pendingDraft = formValues();
+    }
+
+    function closeEditor() {
+        CalendarEvents.pendingDraft = null;
+        dateTarget = "";
+        editing = false;
+    }
+
+    function pickDate(day) {
+        const values = formValues();
+        if (dateTarget === "start") {
+            values.startDate = day;
+            if (values.endDate < day)
+                values.endDate = day;
+        } else if (dateTarget === "end") {
+            values.endDate = day;
+        } else {
+            values.repeatUntil = day;
+        }
+        dateTarget = "";
+        draft = values;
+        CalendarEvents.pendingDraft = values;
+    }
+
+    function save() {
+        const event = formValues();
         errorText = CalendarEvents.saveEvent(event);
-        if (!errorText)
+        if (!errorText) {
+            closeEditor();
             choose(event.startDate);
+        }
     }
 
     onVisibleChanged: {
@@ -142,6 +176,15 @@ Item {
             selectedDay = Ui.calendarDate;
             visibleDay = Ui.calendarDate;
             editing = false;
+            const saved = CalendarEvents.pendingDraft;
+            if (saved) {
+                draft = saved;
+                repeatMode = saved.repeat;
+                errorText = "";
+                confirmDelete = false;
+                dateTarget = "";
+                editing = true;
+            }
         }
     }
 
@@ -157,6 +200,29 @@ Item {
         Layout.fillWidth: true
         Layout.minimumWidth: 0
         Accessible.name: placeholderText
+        onTextEdited: root.stashDraft()
+    }
+
+    component DateField: RowLayout {
+        id: dateRow
+        required property string dateKey
+        required property string label
+        property alias text: dateInput.text
+        Layout.fillWidth: true
+        Layout.minimumWidth: 0
+        spacing: Theme.spaceXSmall
+        Field {
+            id: dateInput
+            placeholderText: "YYYY-MM-DD"
+            Accessible.name: dateRow.label
+        }
+        CanvasButton {
+            glyph: "\uf073"
+            quiet: true
+            checked: root.dateTarget === dateRow.dateKey
+            Accessible.name: "Choose " + dateRow.label.toLowerCase() + " on the calendar"
+            onClicked: root.dateTarget = checked ? "" : dateRow.dateKey
+        }
     }
 
     ColumnLayout {
@@ -254,8 +320,12 @@ Item {
                         calendarMonth: root.currentPage.month
                         daySelection: root.selectedDay
                         onDayChosen: (day, addEvent) => {
+                            if (root.editing && root.dateTarget) {
+                                root.pickDate(day);
+                                return;
+                            }
                             root.choose(day);
-                            if (addEvent)
+                            if (addEvent && !root.editing)
                                 root.begin(null);
                         }
                         enabled: !root.previousPage
@@ -270,7 +340,7 @@ Item {
 
                 Label {
                     Layout.fillWidth: true
-                    text: root.editing ? (root.draft.id ? "Edit event" : "New event")
+                    text: root.editing ? (root.draft.id ? (root.draft.series ? "Edit series" : "Edit event") : "New event")
                         : Qt.formatDate(root.selectedDate, "dddd, d MMMM")
                     font.pixelSize: 17
                     font.weight: Theme.weightSemibold
@@ -383,14 +453,14 @@ Item {
                                         accessibleLabel: "All day"
                                         property bool value: !!root.draft.allDay
                                         checked: value
-                                        onToggled: value = !value
+                                        onToggled: { value = !value; root.stashDraft(); }
                                         Connections { target: root; function onDraftChanged() { allDay.value = !!root.draft.allDay; } }
                                     }
                                 }
                                 Label { text: "Starts"; font.pixelSize: Theme.captionSize }
                                 RowLayout {
                                     Layout.fillWidth: true
-                                    Field { id: startDate; placeholderText: "Start date (YYYY-MM-DD)"; text: root.draft.startDate || "" }
+                                    DateField { id: startDate; dateKey: "start"; label: "Start date"; text: root.draft.startDate || "" }
                                     Field {
                                         id: startTime
                                         visible: !allDay.checked
@@ -403,7 +473,7 @@ Item {
                                 Label { text: "Ends"; font.pixelSize: Theme.captionSize }
                                 RowLayout {
                                     Layout.fillWidth: true
-                                    Field { id: endDate; placeholderText: "End date (YYYY-MM-DD)"; text: root.draft.endDate || "" }
+                                    DateField { id: endDate; dateKey: "end"; label: "End date"; text: root.draft.endDate || "" }
                                     Field {
                                         id: endTime
                                         visible: !allDay.checked
@@ -419,12 +489,18 @@ Item {
                                     Layout.fillWidth: true
                                     options: [{ value: "", label: "Once" }, { value: "daily", label: "Daily" }, { value: "weekly", label: "Weekly" }]
                                     current: root.repeatMode
-                                    onSelected: (value) => root.repeatMode = value
+                                    onSelected: (value) => { root.repeatMode = value; root.stashDraft(); }
                                 }
-                                Field {
+                                Label {
+                                    visible: root.repeatMode !== ""
+                                    text: "Repeat until (optional)"
+                                    font.pixelSize: Theme.captionSize
+                                }
+                                DateField {
                                     id: repeatUntil
                                     visible: root.repeatMode !== ""
-                                    placeholderText: "Repeat until (optional)"
+                                    dateKey: "repeat"
+                                    label: "Repeat until"
                                     text: root.draft.repeatUntil || ""
                                 }
 
@@ -433,18 +509,21 @@ Item {
 
                         Label {
                             Layout.fillWidth: true
-                            visible: root.errorText !== ""
-                            text: root.errorText
-                            color: Theme.m3Error
+                            visible: root.errorText !== "" || root.dateTarget !== "" || !!root.draft.series
+                            text: root.errorText || (root.dateTarget ? "Pick a date on the calendar."
+                                : "Changes apply to the entire series.")
+                            color: root.errorText ? Theme.m3Error : Theme.m3OnSurfaceVariant
                             wrapMode: Text.WordWrap
                         }
                         Flow {
                             Layout.fillWidth: true
                             spacing: Theme.gap
-                            CanvasButton { text: "Save"; checked: true; onClicked: root.save() }
-                            CanvasButton { text: "Cancel"; onClicked: root.editing = false }
+                            CanvasButton { text: root.draft.series ? "Save series" : "Save"; primary: true; enabled: !CalendarEvents.readFailed; onClicked: root.save() }
+                            CanvasButton { text: "Cancel"; onClicked: root.closeEditor() }
                             CanvasButton {
-                                text: root.confirmDelete ? "Confirm delete" : "Delete"
+                                text: root.draft.series ? (root.confirmDelete ? "Delete entire series?" : "Delete series")
+                                    : root.confirmDelete ? "Delete event?" : "Delete"
+                                enabled: !CalendarEvents.readFailed
                                 visible: !!root.draft.id
                                 onClicked: {
                                     if (!root.confirmDelete) {
@@ -452,7 +531,7 @@ Item {
                                         return;
                                     }
                                     CalendarEvents.removeEvent(root.draft.id);
-                                    root.editing = false;
+                                    root.closeEditor();
                                 }
                             }
                         }

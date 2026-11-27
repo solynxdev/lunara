@@ -32,7 +32,7 @@ if "$install_deps"; then
         echo "Install the dependencies for your distribution and rerun without --deps." >&2
         exit 1
     fi
-    packages=(git python kbd quickshell ttf-jetbrains-mono-nerd qt6-imageformats qt6-multimedia-ffmpeg ffmpeg cava matugen)
+    packages=(git python kbd quickshell ttf-jetbrains-mono-nerd qt6-imageformats qt6-multimedia-ffmpeg ffmpeg cava matugen cliphist wl-clipboard)
     if ! command -v hyprctl >/dev/null; then
         packages+=(hyprland)
     fi

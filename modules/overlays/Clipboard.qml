@@ -56,7 +56,7 @@ Item {
         if (listProcess.running)
             return;
         root.loaded = false;
-        root.filter = "";
+        root.errorMessage = "";
         listProcess.running = true;
     }
 
@@ -101,9 +101,20 @@ Item {
 
     Process {
         id: listProcess
-        command: ["cliphist", "list"]
-        stdout: StdioCollector {
-            onStreamFinished: root.parseList(text)
+        command: ["sh", "-c", "command -v cliphist >/dev/null && command -v wl-copy >/dev/null || exit 127; exec cliphist list"]
+        stdout: StdioCollector { id: listOutput }
+        stderr: StdioCollector { id: listError }
+        onExited: (code) => {
+            if (code === 0) {
+                root.parseList(listOutput.text);
+            } else if (listError.text.includes("please store something first")) {
+                root.parseList("");
+            } else {
+                root.loaded = true;
+                root.entries = [];
+                root.errorMessage = code === 127 ? "Install cliphist and wl-clipboard to use history."
+                    : "Could not read clipboard history.";
+            }
         }
     }
 
@@ -282,7 +293,7 @@ Item {
 
                     Text {
                         anchors.horizontalCenter: parent.horizontalCenter
-                        text: root.loaded ? (root.filter ? "No matching items" : "Nothing copied yet") : "Reading history…"
+                        text: root.errorMessage ? "History unavailable" : root.loaded ? (root.filter ? "No matching items" : "Nothing copied yet") : "Reading history…"
                         color: Theme.m3OnSurface
                         font.family: Theme.font
                         font.pixelSize: Theme.bodySize
@@ -291,7 +302,7 @@ Item {
 
                     Text {
                         anchors.horizontalCenter: parent.horizontalCenter
-                        text: root.loaded
+                        text: root.loaded && !root.errorMessage
                             ? (root.filter ? "Try a different search." : "Text and images appear here after copying.")
                             : ""
                         color: Theme.m3OnSurfaceVariant

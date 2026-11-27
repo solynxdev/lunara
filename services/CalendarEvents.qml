@@ -11,18 +11,29 @@ Singleton {
     property bool writing: false
     property bool dirty: false
     property string storageError: ""
+    property bool readFailed: false
+    property bool storageReady: false
+    property var pendingDraft: null
 
     function readEvents(raw) {
         try {
             const data = JSON.parse(raw);
-            return Array.isArray(data) ? data.filter(event => event && event.id && event.start && event.end) : [];
+            if (!Array.isArray(data) || data.some(event => !event || typeof event.id !== "string"
+                    || typeof event.start !== "string" || typeof event.end !== "string"
+                    || !validDate(event.start.slice(0, 10)) || !validDate(event.end.slice(0, 10))))
+                throw new Error("Invalid calendar data");
+            readFailed = false;
+            storageError = "";
+            return data;
         } catch (error) {
-            return [];
+            readFailed = true;
+            storageError = "Calendar data could not be read. The original file has been preserved.";
+            return events;
         }
     }
 
     function persist() {
-        if (writing || !dirty)
+        if (writing || !dirty || readFailed)
             return;
         writing = true;
         dirty = false;
@@ -39,9 +50,29 @@ Singleton {
         id: store
         path: Config.stateDir + "/calendar-events.json"
         atomicWrites: true
+        watchChanges: true
+        preload: true
+        onFileChanged: reload()
         blockLoading: true
         printErrors: false
-        onLoaded: if (!root.writing && !root.dirty) root.events = root.readEvents(text())
+        onLoaded: {
+            if (!root.writing && !root.dirty)
+                root.events = root.readEvents(text());
+            root.storageReady = true;
+        }
+        onLoadFailed: (error) => {
+            root.storageReady = true;
+            if (error === FileViewError.FileNotFound) {
+                root.readFailed = false;
+                if (!root.dirty && !root.writing) {
+                    root.events = [];
+                    root.storageError = "";
+                }
+                return;
+            }
+            root.readFailed = true;
+            root.storageError = "Calendar data could not be read. The original file has been preserved.";
+        }
         onSaved: {
             root.writing = false;
             root.storageError = "";
@@ -91,33 +122,33 @@ Singleton {
         const matches = [];
         for (const event of events) {
             const frequency = event.repeat === "daily" ? 1 : event.repeat === "weekly" ? 7 : 0;
-            let start = event.start;
-            let end = event.end;
-            if (frequency) {
-                const firstDay = start.slice(0, 10);
-                const lastStart = event.repeatUntil && event.repeatUntil < day ? event.repeatUntil : day;
-                const periods = Math.floor((dayNumber(lastStart) - dayNumber(firstDay)) / frequency);
-                if (periods < 0)
-                    continue;
-                const shift = periods * frequency;
-                start = addDays(firstDay, shift) + start.slice(10);
-                end = addDays(end.slice(0, 10), shift) + end.slice(10);
+            const firstDay = event.start.slice(0, 10);
+            const lastStart = event.repeatUntil && event.repeatUntil < day ? event.repeatUntil : day;
+            const latest = frequency ? Math.floor((dayNumber(lastStart) - dayNumber(firstDay)) / frequency) : 0;
+            for (let period = latest; period >= 0; period--) {
+                const shift = period * frequency;
+                const start = shift ? addDays(firstDay, shift) + event.start.slice(10) : event.start;
+                const end = shift ? addDays(event.end.slice(0, 10), shift) + event.end.slice(10) : event.end;
+                if (event.allDay ? end < day : end <= day + "T00:00")
+                    break;
+                if (event.allDay ? start <= day : start < tomorrow)
+                    matches.push(Object.assign({}, event, { occurrenceStart: start, occurrenceEnd: end }));
             }
-            if (event.allDay ? start <= day && end >= day : start < tomorrow && end > day + "T00:00")
-                matches.push(Object.assign({}, event, { occurrenceStart: start, occurrenceEnd: end }));
         }
         return matches.sort((a, b) => Number(b.allDay) - Number(a.allDay)
             || a.occurrenceStart.localeCompare(b.occurrenceStart));
     }
 
     function saveEvent(draft) {
+        if (!storageReady || readFailed)
+            return storageError || "Loading calendar events. Try again in a moment.";
         const title = draft.title.trim();
         if (!title)
             return "Enter an event title.";
         if (!validDate(draft.startDate) || !validDate(draft.endDate))
-            return "Enter dates as YYYY-MM-DD.";
+            return !validDate(draft.startDate) ? "Start date must use YYYY-MM-DD." : "End date must use YYYY-MM-DD.";
         if (!draft.allDay && (!validTime(draft.startTime) || !validTime(draft.endTime)))
-            return "Enter times as HH:MM, using 24-hour time.";
+            return !validTime(draft.startTime) ? "Start time must use 24-hour HH:MM." : "End time must use 24-hour HH:MM.";
 
         const start = draft.startDate + (draft.allDay ? "" : "T" + draft.startTime);
         const end = draft.endDate + (draft.allDay ? "" : "T" + draft.endTime);
@@ -150,6 +181,7 @@ Singleton {
     }
 
     function removeEvent(id) {
-        replaceEvents(events.filter(event => event.id !== id));
+        if (storageReady && !readFailed)
+            replaceEvents(events.filter(event => event.id !== id));
     }
 }
