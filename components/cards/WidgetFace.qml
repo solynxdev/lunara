@@ -117,10 +117,6 @@ Item {
         onLoaded: {
             if (root.kind === "gpu")
                 item.gpu = true;
-            if (root.kind === "network") {
-                item.pill = Qt.binding(() => root.style !== "text");
-                item.highlighted = Qt.binding(() => root.hovered || root.pressed || root.focused);
-            }
             if ("previewMode" in item)
                 item.previewMode = Qt.binding(() => root.catalogPreview);
             if ("isVisVisible" in item)

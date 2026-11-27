@@ -125,8 +125,6 @@ Item {
     function activateWidget(key) {
         if (key === "notifications")
             Ui.openNotifications(screenName);
-        else if (key === "network")
-            Ui.openSettings("wifi", screenName);
         else if (key === "weather")
             Ui.openSettings("wallpaper/canvas", screenName);
         else
@@ -278,7 +276,6 @@ Item {
                     feedback: false
                     hoverEnabled: true
                     actionName: ({ notifications: "Open notification history", mediaWidget: "Open media controls",
-                        network: "Open network settings",
                         weather: "Set weather location" })[object.definition.kind] || ""
                     cursorShape: Qt.PointingHandCursor
                     onClicked: root.activateWidget(object.definition.kind)
