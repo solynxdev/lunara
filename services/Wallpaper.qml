@@ -12,6 +12,11 @@ Singleton {
     property var files: []
     property string current: ""
     property string previewPath: ""
+    property string candidate: ""
+    property string selectionError: ""
+    property bool saveCandidate: false
+    property var rejectedStartupPaths: []
+    readonly property string configuredPath: Config.wallpaper.endsWith("/") ? "" : Config.wallpaper
     readonly property string visiblePath: previewPath || current
     property bool scanning: false
     property var pending: []
@@ -121,7 +126,7 @@ Singleton {
         revealDeadline.stop();
         const previousProgress = revealProgress;
         desktopReveal.stop();
-        const index = Config.wallpaperReducedMotion ? -1 : pickTransition(transitionPool);
+        const index = Config.reduceMotion || Config.wallpaperReducedMotion ? -1 : pickTransition(transitionPool);
         const animate = !!visibleUrl && !!revealJob.url && index >= 0;
         readyScreens = [];
         spatialPalette = false;
@@ -201,19 +206,48 @@ Singleton {
         onFinished: root.spatialPalette = false
     }
 
-    readonly property rect desktopBounds: {
-        let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
+    readonly property var desktopOutputs: {
+        const outputs = [];
         for (const screen of Quickshell.screens) {
             const monitor = Hyprland.monitorFor(screen);
             if (!monitor || monitor.lastIpcObject?.disabled
                     || (monitor.lastIpcObject?.mirrorOf && monitor.lastIpcObject.mirrorOf !== "none"))
                 continue;
-            left = Math.min(left, monitor.x);
-            top = Math.min(top, monitor.y);
-            right = Math.max(right, monitor.x + screen.width);
-            bottom = Math.max(bottom, monitor.y + screen.height);
+            outputs.push({ name: screen.name, x: monitor.x, y: monitor.y, width: screen.width, height: screen.height });
         }
-        return isFinite(left) ? Qt.rect(left, top, right - left, bottom - top) : Qt.rect(0, 0, 0, 0);
+        return outputs;
+    }
+
+    readonly property rect desktopBounds: {
+        if (desktopOutputs.length === 0)
+            return Qt.rect(0, 0, 0, 0);
+        const left = Math.min(...desktopOutputs.map(output => output.x));
+        const top = Math.min(...desktopOutputs.map(output => output.y));
+        const right = Math.max(...desktopOutputs.map(output => output.x + output.width));
+        const bottom = Math.max(...desktopOutputs.map(output => output.y + output.height));
+        return Qt.rect(left, top, right - left, bottom - top);
+    }
+
+    function visibleWidgetOrigin(x, y, width, height) {
+        const bounds = desktopBounds;
+        const gripX = Math.min(Theme.spaceLarge, width);
+        const gripY = Math.min(Theme.spaceLarge, height);
+        let nearest = Qt.point(x, y);
+        let distance = Infinity;
+        for (const output of desktopOutputs) {
+            const left = output.x - bounds.x;
+            const top = output.y - bounds.y;
+            const nextX = Util.clamp(x, Math.max(0, left + gripX - width),
+                Math.max(0, Math.min(bounds.width - width, left + output.width - gripX)));
+            const nextY = Util.clamp(y, Math.max(0, top + gripY - height),
+                Math.max(0, Math.min(bounds.height - height, top + output.height - gripY)));
+            const change = (x - nextX) ** 2 + (y - nextY) ** 2;
+            if (change < distance) {
+                nearest = Qt.point(nextX, nextY);
+                distance = change;
+            }
+        }
+        return nearest;
     }
 
     function isVideo(path) {
@@ -228,8 +262,8 @@ Singleton {
         return Util.fileUrl(stillPath(path));
     }
 
-    function requestPoster(path, priority) {
-        if (!isVideo(path) || posters[path] !== undefined || posterJob === path)
+    function requestPoster(path, priority, revalidate) {
+        if (!isVideo(path) || (!revalidate && posters[path] !== undefined) || posterJob === path)
             return;
         posterJobs = posterJobs.filter(job => job !== path);
         posterJobs = (priority ? [path].concat(posterJobs) : posterJobs.concat([path])).slice(0, 24);
@@ -275,14 +309,8 @@ Singleton {
         files = sorted;
         scanning = false;
 
-        if (!current || files.indexOf(current) < 0) {
-            if (Config.wallpaper && files.indexOf(Config.wallpaper) >= 0)
-                current = Config.wallpaper;
-            else if (files.length > 0)
-                current = files[0];
-            else
-                current = "";
-        }
+        if (!current && !candidate)
+            selectPath([configuredPath, ...files].find(path => path && !rejectedStartupPaths.includes(path)), false);
     }
 
     function preview(path) {
@@ -293,12 +321,69 @@ Singleton {
         previewPath = target === current ? "" : target;
     }
 
-    function setPath(path) {
-        if (!path)
+    function selectPath(path, save) {
+        const target = Config.expand(String(path || ""));
+        candidate = "";
+        selectionError = "";
+        if (!target)
             return;
-        if (path !== Config.wallpaper)
-            Config.setWallpaper(String(path));
+        if (target === current) {
+            previewPath = "";
+            if (save && target !== configuredPath)
+                Config.setWallpaper(target);
+            return;
+        }
+        saveCandidate = save;
+        candidate = target;
+        if (isVideo(target))
+            requestPoster(target, true, true);
+    }
+
+    function finishSelection(path, ready) {
+        if (candidate !== path)
+            return;
+        const persist = saveCandidate;
+        candidate = "";
+        if (!ready) {
+            previewPath = "";
+            selectionError = "Could not open " + path.split("/").pop();
+            if (persist && !Ui.wallpaperOpen)
+                Ui.showToast(selectionError);
+            if (!persist && !current) {
+                rejectedStartupPaths = rejectedStartupPaths.concat([path]);
+                const fallback = files.find(item => !rejectedStartupPaths.includes(item));
+                if (fallback)
+                    Qt.callLater(() => { if (!root.candidate && !root.current) root.selectPath(fallback, false); });
+            }
+            return;
+        }
+        current = path;
+        if (persist && path !== configuredPath)
+            Config.setWallpaper(path);
         previewPath = "";
+    }
+
+    function setPath(path) {
+        selectPath(path, true);
+    }
+
+    Image {
+        id: validator
+        source: root.candidate && !root.isVideo(root.candidate) ? Util.fileUrl(root.candidate) : ""
+        visible: false
+        asynchronous: true
+        cache: false
+        sourceSize: Qt.size(128, 128)
+        onStatusChanged: {
+            if (status === Image.Ready || status === Image.Error) {
+                const selected = root.candidate;
+                const ready = status === Image.Ready;
+                Qt.callLater(() => {
+                    if (source.toString() === Util.fileUrl(selected).toString())
+                        root.finishSelection(selected, ready);
+                });
+            }
+        }
     }
 
     function next() {
@@ -335,7 +420,10 @@ Singleton {
             indexColors();
     }
 
-    Component.onCompleted: rescan()
+    Component.onCompleted: {
+        selectPath(configuredPath, false);
+        rescan();
+    }
 
     onDirChanged: {
         indexedColorDir = "";
@@ -351,40 +439,23 @@ Singleton {
             root.requestPoster(Config.lockWallpaper, true);
         }
         function onWallpaperChanged() {
-            const p = Config.wallpaper;
-            if (!p) {
-                if (root.files.length > 0 && root.files.indexOf(root.current) < 0)
-                    root.current = root.files[0];
-                return;
-            }
-            if (p.endsWith("/"))
-                return;
-            root.current = p;
+            const path = root.configuredPath || root.files[0] || "";
+            if (path !== root.current)
+                root.selectPath(path, false);
         }
     }
 
     Process {
         id: scan
-        command: [
-            "find", root.scanDir, "-type", "f", "(",
-            "-iname", "*.jpg", "-o",
-            "-iname", "*.jpeg", "-o",
-            "-iname", "*.png", "-o",
-            "-iname", "*.webp", "-o",
-            "-iname", "*.avif", "-o",
-            "-iname", "*.mp4", "-o",
-            "-iname", "*.webm", ")",
-            "-print"
-        ]
-        stdout: SplitParser {
-            onRead: (line) => {
-                if (line !== "")
-                    root.pending.push(line);
+        command: ["python3", Quickshell.shellPath("scripts/wallpaper-colors.py"), "--list", root.scanDir]
+        stdout: StdioCollector { id: scanOutput }
+        onExited: (code) => {
+            try {
+                root.pending = code === 0 ? JSON.parse(scanOutput.text) : [];
+            } catch (error) {
+                root.pending = [];
             }
-        }
-        onRunningChanged: {
-            if (!running && root.scanning)
-                root.finishScan();
+            root.finishScan();
         }
     }
 
@@ -402,7 +473,9 @@ Singleton {
             }
             root.posterOrder = order;
             root.posters = next;
+            const completed = root.posterJob;
             root.posterJob = "";
+            root.finishSelection(completed, !!next[completed]);
             Qt.callLater(root.startPoster);
         }
     }

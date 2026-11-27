@@ -7,14 +7,21 @@ Column {
     id: root
 
     spacing: Theme.spaceXSmall
+    property var editor: null
     property var results: []
+    property var queuedSearch: null
     property string status: ""
 
     function findWeatherLocation(automatic) {
-        if (locationProcess.running || (!automatic && citySearch.text.trim().length < 2))
+        const query = citySearch.text.trim();
+        if (!automatic && query.length < 2)
             return;
+        if (locationProcess.running) {
+            queuedSearch = { automatic, query };
+            return;
+        }
         locationProcess.automatic = automatic;
-        locationProcess.query = citySearch.text.trim();
+        locationProcess.query = query;
         root.results = [];
         root.status = automatic ? "Detecting location…" : "Searching…";
         locationProcess.running = true;
@@ -29,10 +36,11 @@ Column {
             root.status = "Location unavailable";
             return;
         }
-        Config.setEditorValues({
-            weatherLocation: latitude + "," + longitude,
-            weatherLabel: city
-        });
+        const values = { weatherLocation: latitude + "," + longitude, weatherLabel: city };
+        if (editor)
+            editor.changeValues(values);
+        else
+            Config.setEditorValues(values);
         root.results = [];
         root.status = "";
         citySearch.text = "";
@@ -50,6 +58,15 @@ Column {
         stdout: StdioCollector { id: locationOutput }
 
         onExited: (code) => {
+            const next = root.queuedSearch;
+            const query = citySearch.text.trim();
+            root.queuedSearch = null;
+            if (next || query !== locationProcess.query) {
+                root.status = "";
+                if (next && (next.automatic || next.query === query))
+                    Qt.callLater(() => root.findWeatherLocation(next.automatic));
+                return;
+            }
             if (code !== 0) {
                 root.status = "Could not look up a location";
                 return;
@@ -70,7 +87,7 @@ Column {
 
     Text {
         width: parent.width
-        text: Config.weatherLabel || "Weather location"
+        text: (root.editor ? root.editor.value("weatherLabel") : Config.weatherLabel) || "Weather location"
         color: Theme.m3OnSurface
         font.family: Theme.font
         font.pixelSize: Theme.labelSize
@@ -87,11 +104,16 @@ Column {
             Layout.minimumWidth: 0
             placeholderText: "Search for a city"
             onAccepted: root.findWeatherLocation(false)
+            onTextEdited: {
+                root.results = [];
+                if (!locationProcess.running)
+                    root.status = "";
+            }
         }
         CanvasButton {
             glyph: "\uf002"
             Accessible.name: "Search for a city"
-            enabled: !locationProcess.running && citySearch.text.trim().length >= 2
+            enabled: citySearch.text.trim().length >= 2
             onClicked: root.findWeatherLocation(false)
         }
         CanvasButton {

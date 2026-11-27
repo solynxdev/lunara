@@ -46,7 +46,7 @@ PanelWindow {
 
     readonly property var monitor: Hyprland.monitorFor(modelData)
     readonly property point desktopOrigin: Qt.point(monitor?.x || 0, monitor?.y || 0)
-    readonly property bool videoEnabled: Wallpaper.isVideo(shownPath)
+    readonly property bool videoEnabled: !Config.reduceMotion && Wallpaper.isVideo(shownPath)
         && !(editor ? editor.value("wallpaperReducedMotion") : Config.wallpaperReducedMotion)
     readonly property bool outputAwake: monitor && monitor.lastIpcObject.dpmsStatus !== false
         && monitor.lastIpcObject.disabled !== true
@@ -89,7 +89,9 @@ PanelWindow {
     MouseArea {
         anchors.fill: parent
         acceptedButtons: Qt.LeftButton
-        onClicked: if (Ui.desktopMenuOpen) Ui.closeDesktopMenu()
+        z: 1
+        enabled: Ui.desktopMenuOpen
+        onClicked: Ui.closeDesktopMenu()
     }
     Item {
         id: composition

@@ -19,7 +19,7 @@ OverlayWindow {
         Region { item: root.open && root.liveDesktop ? header : null }
         Region { item: root.open && root.liveDesktop ? inspector : null }
     }
-    dismiss: () => Ui.closeWallpaper()
+    dismiss: () => { if (!root.saving) Ui.closeWallpaper(); }
     cardWidth: width
     cardHeight: height
     cardRadius: 0
@@ -28,6 +28,10 @@ OverlayWindow {
 
     property string section: "background"
     property string selection: ""
+    property bool saving: false
+    property string saveError: ""
+    property string lockCandidate: ""
+    property string lockSelectionError: ""
     property bool toolsOnLeft: false
     readonly property string windowOutput: lockedScreen?.name || ""
     readonly property var previewOutput: Quickshell.screens.find(output => output.name === editSession.screenName)
@@ -136,7 +140,9 @@ OverlayWindow {
         Wallpaper.colorGroups.forEach((group, index) => ranks[group[0]] = index);
         return ranks;
     }
-    readonly property var results: {
+    property var heldResults: null
+    readonly property var results: heldResults || filteredResults
+    readonly property var filteredResults: {
         const query = search.trim().toLowerCase().split(/\s+/).filter(term => term);
         return Wallpaper.files.filter(path => (Wallpaper.isVideo(path) === (!lockEditor && mediaFilter === "live"))
             && (!colorFilter || displayColors[path] === colorFilter)
@@ -157,7 +163,7 @@ OverlayWindow {
 
     readonly property bool videoSelected: Wallpaper.isVideo(selectedPath)
     readonly property bool showMotionControls: open && !lockEditor && section === "background" && videoSelected
-    readonly property bool reducedMotion: editSession.value("wallpaperReducedMotion")
+    readonly property bool reducedMotion: Config.reduceMotion || editSession.value("wallpaperReducedMotion")
     property real dragCenter: 0
     property real dragVelocity: 0
     property double dragSampleAt: 0
@@ -167,7 +173,7 @@ OverlayWindow {
     readonly property real dragStep: Math.max(1, reelArc.step)
     readonly property int releaseIndex: root.results.length > 0
         ? Util.clamp(Math.round(dragCenter), 0, root.results.length - 1) : -1
-    readonly property bool canApply: transactional && editSession.dirty
+    readonly property bool canApply: transactional && editSession.dirty && !editSession.gestureStart && !lockCandidate
     property bool thumbnailsReady: false
 
     SystemClock {
@@ -212,21 +218,53 @@ OverlayWindow {
             Wallpaper.previewPath = "";
     }
 
+    function stepSelection(direction) {
+        const index = selectedIndex < 0 ? (direction < 0 ? results.length - 1 : 0) : selectedIndex + direction;
+        select(index);
+    }
+
     function select(index) {
         if (root.results.length === 0)
             return;
         const path = root.results[Util.clamp(index, 0, root.results.length - 1)];
         if (lockEditor) {
-            selectedPath = path;
-            editSession.change("lockWallpaper", path);
+            lockSelectionError = "";
+            lockCandidate = path;
         } else {
             dragPreview.stop();
             Wallpaper.setPath(path);
+            syncSelection();
+        }
+    }
+
+    Image {
+        id: lockImageValidator
+        visible: false
+        asynchronous: true
+        cache: false
+        sourceSize: Qt.size(128, 128)
+        source: Util.fileUrl(root.lockCandidate)
+        onStatusChanged: {
+            if (status !== Image.Ready && status !== Image.Error)
+                return;
+            const path = root.lockCandidate;
+            const ready = status === Image.Ready;
+            Qt.callLater(() => {
+                if (!root.open || !path || path !== root.lockCandidate)
+                    return;
+                if (ready) {
+                    root.selectedPath = path;
+                    editSession.change("lockWallpaper", path);
+                } else {
+                    root.lockSelectionError = "Could not open " + path.split("/").pop();
+                }
+                root.lockCandidate = "";
+            });
         }
     }
 
     function syncSelection() {
-        selectedPath = initialImage;
+        selectedPath = !lockEditor && Wallpaper.candidate ? Wallpaper.candidate : initialImage;
         if (open && thumbnailsReady && browsing && mediaFilter === "live")
             prefetchPosters();
     }
@@ -244,7 +282,9 @@ OverlayWindow {
         dragCenter = reelArc.center;
         if (open) {
             syncSelection();
-            Qt.callLater(() => reelArc.startAt(reelArc.restingCenter));
+            if (!Wallpaper.candidate)
+                Qt.callLater(() => reelArc.startAt(reelArc.restingCenter));
+
         }
     }
     onSelectedPathChanged: {
@@ -267,13 +307,24 @@ OverlayWindow {
     }
 
     function apply() {
+        if (!canApply || saving)
+            return;
         canvas.forceActiveFocus();
-        if (canApply)
-            editSession.apply();
-        Ui.closeWallpaper();
+        saving = true;
+        saveError = "";
+        editSession.apply(ok => {
+            root.saving = false;
+            if (ok)
+                Ui.closeWallpaper();
+            else
+                root.saveError = "Could not save the layout. Your edits are still here.";
+        });
     }
 
     onDidOpen: {
+        saveError = "";
+        lockCandidate = "";
+        lockSelectionError = "";
         editSession.begin(Ui.editorScene, root.windowOutput, Ui.editorSpanning);
         section = Ui.editorStart;
         search = "";
@@ -293,6 +344,7 @@ OverlayWindow {
 
     Connections {
         target: Wallpaper
+        function onCandidateChanged() { if (root.open && !root.lockEditor) root.syncSelection(); }
         function onColorsByPathChanged() {
             if (root.open && !root.dragTracking)
                 colorPublish.restart();
@@ -303,8 +355,8 @@ OverlayWindow {
         }
     }
 
-    Shortcut { sequence: "Left"; enabled: root.reelKeys; onActivated: root.select(Math.max(0, root.selectedIndex - 1)) }
-    Shortcut { sequence: "Right"; enabled: root.reelKeys; onActivated: root.select(root.selectedIndex < 0 ? 0 : root.selectedIndex + 1) }
+    Shortcut { sequence: "Left"; enabled: root.reelKeys; onActivated: root.stepSelection(-1) }
+    Shortcut { sequence: "Right"; enabled: root.reelKeys; onActivated: root.stepSelection(1) }
     Shortcut { sequence: "Home"; enabled: root.reelKeys; onActivated: root.select(0) }
     Shortcut { sequence: "End"; enabled: root.reelKeys; onActivated: root.select(root.results.length - 1) }
     Shortcut { sequence: "Return"; enabled: root.reelKeys && root.wallpaperBrowsing; onActivated: Ui.closeWallpaper() }
@@ -459,6 +511,7 @@ OverlayWindow {
                 yAxis.enabled: false
                 onActiveChanged: {
                     if (active) {
+                        root.heldResults = root.results;
                         root.dragVelocity = 0;
                         root.dragSampleAt = 0;
                         root.dragCanceled = false;
@@ -479,6 +532,12 @@ OverlayWindow {
                             const delta = destination - root.dragCenter;
                             const limit = Math.min(8, Math.abs(delta) * 2 * Math.PI / Motion.gestureResponse);
                             root.dragTracking = false;
+                            const held = root.heldResults;
+                            if (held !== null && held.length === root.filteredResults.length
+                                    && held.every((item, index) => item === root.filteredResults[index]))
+                                root.heldResults = null;
+                            else
+                                Qt.callLater(() => { if (!root.dragTracking) root.heldResults = null; });
                             reelArc.carryVelocity(delta * velocity > 0 ? Util.clamp(velocity, -limit, limit) : 0);
                         });
                     }
@@ -500,7 +559,7 @@ OverlayWindow {
                 onWheel: (event) => {
                     const delta = event.angleDelta.x || event.angleDelta.y;
                     if (delta)
-                        root.select(root.selectedIndex + (delta > 0 ? -1 : 1));
+                        root.stepSelection(delta > 0 ? -1 : 1);
                 }
             }
 
@@ -558,13 +617,16 @@ OverlayWindow {
                     anchors.horizontalCenter: parent.horizontalCenter
                     width: reelArc.width
                     text: root.dragTracking ? "Release · " + reelArc.itemLabel(root.releaseIndex)
-                        : root.selectedIndex >= 0 ? reelArc.itemLabel(root.selectedIndex) : "Choose a wallpaper"
+                        : (root.lockEditor ? root.lockSelectionError : Wallpaper.selectionError) || (Wallpaper.candidate ? "Opening " + Wallpaper.candidate.split("/").pop()
+                            : root.selectedIndex >= 0 ? reelArc.itemLabel(root.selectedIndex)
+                            : root.results.length ? "Choose a wallpaper" : "No matching wallpapers")
                     font.family: Theme.font
                     font.pixelSize: Theme.labelSize
                     font.weight: Theme.weightSemibold
                     horizontalAlignment: Text.AlignHCenter
                     elide: Text.ElideMiddle
-                    color: root.dragTracking ? Theme.m3Primary : Theme.m3OnSurfaceVariant
+                    color: (root.lockEditor ? root.lockSelectionError : Wallpaper.selectionError) && !root.dragTracking ? Theme.m3Error
+                        : root.dragTracking ? Theme.m3Primary : Theme.m3OnSurfaceVariant
                     Behavior on color { ColorAnimation { duration: Motion.fast } }
                 }
             }
@@ -657,8 +719,23 @@ OverlayWindow {
                     }
                     CanvasButton { visible: root.transactional; text: "Undo"; quiet: true; enabled: editSession.past.length > 0; onClicked: editSession.undo() }
                     CanvasButton { visible: root.transactional; text: "Redo"; quiet: true; enabled: editSession.future.length > 0; onClicked: editSession.redo() }
-                    CanvasButton { text: root.transactional ? "Cancel" : "Done"; onClicked: Ui.closeWallpaper() }
-                    CanvasButton { visible: root.transactional; text: "Apply"; primary: true; enabled: root.canApply; onClicked: root.apply() }
+                    CanvasButton { text: root.transactional ? "Cancel" : "Done"; enabled: !root.saving; onClicked: Ui.closeWallpaper() }
+                    CanvasButton { visible: root.transactional; text: root.saving ? "Saving…" : "Apply"; primary: true; enabled: root.canApply && !root.saving; onClicked: root.apply() }
+                }
+
+                ToolbarSection {
+                    shown: root.saveError !== ""
+                    naturalHeight: saveMessage.implicitHeight
+                    Text {
+                        id: saveMessage
+                        y: Theme.gap
+                        width: parent.width
+                        text: root.saveError
+                        wrapMode: Text.Wrap
+                        color: Theme.m3Error
+                        font.family: Theme.font
+                        font.pixelSize: Theme.labelSize
+                    }
                 }
 
                 ToolbarSection {

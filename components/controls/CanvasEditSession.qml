@@ -21,12 +21,32 @@ QtObject {
     property var past: []
     property var future: []
     readonly property bool dirty: past.length > 0
+    property var gestureStart: null
+
+    function beginGesture() {
+        gestureStart = snapshot();
+    }
+
+    function finishGesture(canceled) {
+        const original = gestureStart;
+        gestureStart = null;
+        if (!original)
+            return;
+        if (canceled) {
+            restore(original);
+        } else if (JSON.stringify(original.layouts) !== JSON.stringify(outputDrafts)
+                || JSON.stringify(original.values) !== JSON.stringify(options)) {
+            past = past.slice(-79).concat([original]);
+            future = [];
+        }
+    }
 
     function begin(which, output, span) {
         scene = which;
         widgetPreview = null;
         spanning = which === "desktop" && !!span && Config.desktopSpanWidgets;
         screenName = output || "";
+        gestureStart = null;
         outputDrafts = {};
         options = {};
         past = [];
@@ -47,8 +67,10 @@ QtObject {
         if (JSON.stringify(newDraft) === JSON.stringify(draft)
                 && JSON.stringify(newOptions) === JSON.stringify(options))
             return;
-        past = past.slice(-79).concat([snapshot()]);
-        future = [];
+        if (!gestureStart) {
+            past = past.slice(-79).concat([snapshot()]);
+            future = [];
+        }
         if (newDraft !== draft)
             outputDrafts = Object.assign({}, outputDrafts, { [draftKey(screenName)]: newDraft });
         options = newOptions;
@@ -184,6 +206,10 @@ QtObject {
         replace(draft, next);
     }
 
+    function changeValues(values) {
+        replace(draft, Object.assign({}, options, values));
+    }
+
     function value(key) {
         return options[key] !== undefined ? options[key] : Config[key];
     }
@@ -200,6 +226,8 @@ QtObject {
     }
 
     function undo() {
+        if (gestureStart)
+            return;
         if (past.length === 0)
             return;
         const prior = past[past.length - 1];
@@ -209,6 +237,8 @@ QtObject {
     }
 
     function redo() {
+        if (gestureStart)
+            return;
         if (future.length === 0)
             return;
         const next = future[0];
@@ -217,7 +247,7 @@ QtObject {
         restore(next);
     }
 
-    function apply() {
+    function apply(callback) {
         const changes = Object.assign({}, options);
         let layouts = CanvasLayout.layouts;
         for (const output of Object.keys(outputDrafts)) {
@@ -226,6 +256,6 @@ QtObject {
         }
         if (layouts !== CanvasLayout.layouts)
             changes.canvasLayouts = JSON.stringify(layouts);
-        Config.setEditorValues(changes);
+        Config.setEditorValues(changes, callback);
     }
 }

@@ -4,6 +4,7 @@ import QtQuick
 SettingRow {
     id: row
 
+    required property var editor
     property real low: 0
     property real high: 100
     property real step: 1
@@ -26,5 +27,7 @@ SettingRow {
         decimals: row.decimals
         suffix: row.suffix
         onMoved: (value) => row.changed(value)
+        onGestureStarted: row.editor.beginGesture()
+        onGestureFinished: (canceled) => row.editor.finishGesture(canceled)
     }
 }

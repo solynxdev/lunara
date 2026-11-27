@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import stat
 import sys
 import tempfile
 
@@ -38,6 +39,35 @@ def sample(path: Path) -> str:
     return bucket(result.stdout) if result.stdout else "unknown"
 
 
+def wallpaper_paths(directory: Path):
+    visited_dirs = set()
+    visited_files = set()
+    for base, dirs, files in os.walk(directory, followlinks=True):
+        try:
+            info = Path(base).stat()
+        except OSError:
+            dirs.clear()
+            continue
+        identity = (info.st_dev, info.st_ino)
+        if identity in visited_dirs:
+            dirs.clear()
+            continue
+        visited_dirs.add(identity)
+        dirs.sort(key=lambda name: ((Path(base) / name).is_symlink(), name.casefold()))
+        for name in sorted(files, key=lambda name: ((Path(base) / name).is_symlink(), name.casefold())):
+            path = Path(base) / name
+            if path.suffix.lower() not in EXTENSIONS:
+                continue
+            try:
+                info = path.stat()
+            except OSError:
+                continue
+            identity = (info.st_dev, info.st_ino)
+            if stat.S_ISREG(info.st_mode) and identity not in visited_files:
+                visited_files.add(identity)
+                yield path, info
+
+
 def index(directory: Path) -> dict[str, str]:
     cache_path = CACHE_DIR / "wallpaper-colors-v1.json"
     try:
@@ -51,22 +81,17 @@ def index(directory: Path) -> dict[str, str]:
     if not isinstance(previous, dict):
         previous = {}
     entries = {}
-    for base, _, files in os.walk(directory):
-        for name in files:
-            path = Path(base) / name
-            if path.suffix.lower() not in EXTENSIONS:
-                continue
-            key = str(path)
-            try:
-                stat = path.stat()
-                version = [stat.st_mtime_ns, stat.st_size]
-                saved = previous.get(key)
-                if isinstance(saved, list) and len(saved) == 3 and saved[:2] == version:
-                    entries[key] = saved
-                    continue
-                entries[key] = [*version, sample(path)]
-            except (OSError, subprocess.SubprocessError):
-                entries[key] = [0, 0, "unknown"]
+    for path, info in wallpaper_paths(directory):
+        key = str(path)
+        version = [info.st_mtime_ns, info.st_size]
+        saved = previous.get(key)
+        if isinstance(saved, list) and len(saved) == 3 and saved[:2] == version:
+            entries[key] = saved
+            continue
+        try:
+            entries[key] = [*version, sample(path)]
+        except (OSError, subprocess.SubprocessError):
+            entries[key] = [0, 0, "unknown"]
 
     cached[directory_key] = entries
     cache_path.parent.mkdir(parents=True, exist_ok=True)
@@ -82,4 +107,7 @@ def index(directory: Path) -> dict[str, str]:
 
 
 if __name__ == "__main__":
-    print(json.dumps(index(Path(sys.argv[1]))))
+    if sys.argv[1] == "--list":
+        print(json.dumps([str(path) for path, _ in wallpaper_paths(Path(sys.argv[2]))]))
+    else:
+        print(json.dumps(index(Path(sys.argv[1]))))

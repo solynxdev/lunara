@@ -260,8 +260,8 @@ Item {
                 root.resizeY = startAdjustment.y + (edgeX * dw * s + edgeY * dh * c - dh) / 2;
             }
 
-            function finish() {
-                if (root.widthOffset !== 0 || root.heightOffset !== 0) {
+            function finish(commit) {
+                if (commit && (root.widthOffset !== 0 || root.heightOffset !== 0)) {
                     root.commit({
                         x: (root.widgetPosition.x - root.layoutOrigin.x) / Math.max(1, root.canvas.width),
                         y: (root.widgetPosition.y - root.layoutOrigin.y) / Math.max(1, root.canvas.height),
@@ -278,8 +278,8 @@ Item {
                 root.resizing = false;
             }
 
-            onReleased: finish()
-            onCanceled: finish()
+            onReleased: finish(true)
+            onCanceled: finish(false)
         }
     }
 

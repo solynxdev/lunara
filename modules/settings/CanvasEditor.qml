@@ -25,6 +25,19 @@ Flickable {
     readonly property var selectedObject: selectedWidget || CanvasLayout.lockObjects.find(item => item.id === root.selection)
     readonly property bool optional: selectedWidget !== null
     readonly property var geometry: editor.geometrySource?.geometryFor(selection) || null
+    readonly property bool overlapsAnother: {
+        const object = root.geometry;
+        if (!object || root.strip)
+            return false;
+        return root.placedWidgets.some(widget => {
+            if (widget.id === root.selection)
+                return false;
+            const other = editor.geometrySource?.geometryFor(widget.id);
+            return other && object.x < other.x + other.width && object.x + object.width > other.x
+                && object.y < other.y + other.height && object.y + object.height > other.y;
+        });
+    }
+
     readonly property size surfaceBase: strip
         ? SurfaceLayout.stripBaseSize(editor.scene, editor.screenName, editor.draft)
         : SurfaceLayout.size(editor.scene)
@@ -154,6 +167,7 @@ Flickable {
             Repeater {
                 model: root.surface ? ["width", "height"] : []
                 delegate: CanvasInspectorSlider {
+                    editor: root.editor
                     required property string modelData
                     readonly property string key: root.strip ? (modelData === "width" ? "scaleX" : "scaleY") : "scale"
                     title: modelData === "width" ? "Surface width" : "Surface height"
@@ -196,6 +210,30 @@ Flickable {
                     text: modelData.label
                     checked: root.selection === modelData.id
                     onClicked: root.chosen(modelData.id)
+                }
+            }
+
+            Text {
+                width: parent.width
+                visible: root.overlapsAnother
+                text: "Overlaps another widget"
+                color: Theme.m3OnSurfaceVariant
+                font.family: Theme.font
+                font.pixelSize: Theme.labelSize
+            }
+
+            CanvasButton {
+                text: "Bring onto this display"
+                visible: root.editor.spanning && !!root.geometry
+                onClicked: {
+                    const area = root.editor.outputPlacement();
+                    const object = root.geometry;
+                    root.editor.update(root.selection, {
+                        x: area.x + Math.max(0, area.width - object.width / object.viewportWidth) / 2
+                            - object.originX / object.viewportWidth,
+                        y: area.y + Math.max(0, area.height - object.height / object.viewportHeight) / 2
+                            - object.originY / object.viewportHeight
+                    });
                 }
             }
 
@@ -441,6 +479,7 @@ Flickable {
                     Component {
                         id: numberSetting
                         CanvasInspectorSlider {
+                            editor: root.editor
                             title: setting.option.label
                             low: setting.option.low
                             high: setting.option.high
@@ -498,6 +537,7 @@ Flickable {
             Repeater {
                 model: root.selection === "" || root.strip ? [] : ["x", "y", "width", "height"]
                 delegate: CanvasInspectorSlider {
+                    editor: root.editor
                     required property string modelData
                     readonly property bool position: modelData === "x" || modelData === "y"
                     readonly property bool horizontal: modelData === "x" || modelData === "width"
@@ -515,6 +555,7 @@ Flickable {
             }
 
             CanvasInspectorSlider {
+                editor: root.editor
                 visible: root.optional && !root.minimal
                 title: "Opacity"
                 suffix: "%"
@@ -528,6 +569,7 @@ Flickable {
                     { key: "layer", label: "Layer", from: -20, to: 20, suffix: "" }
                 ]
                 delegate: CanvasInspectorSlider {
+                    editor: root.editor
                     required property var modelData
                     title: modelData.label
                     low: modelData.from
@@ -568,6 +610,7 @@ Flickable {
             }
 
             LocationSettings {
+                editor: root.editor
                 width: parent.width
                 visible: !root.minimal && root.placedWidgets.some(widget => widget.kind === "weather")
             }
@@ -636,12 +679,14 @@ Flickable {
             }
 
             CanvasInspectorSlider {
+                editor: root.editor
                 title: "Blur"; low: 0; high: 80; suffix: "%"
                 amount: root.editor.value("lockBlur")
                 enabled: root.editor.value("lockBackground") !== "theme"
                 onChanged: (value) => root.editor.change("lockBlur", value)
             }
             CanvasInspectorSlider {
+                editor: root.editor
                 title: "Dim"; low: 0; high: 85; suffix: "%"
                 amount: root.editor.value("lockDim")
                 onChanged: (value) => root.editor.change("lockDim", value)

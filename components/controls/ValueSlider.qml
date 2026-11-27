@@ -20,6 +20,8 @@ Item {
     property color fillColor: Theme.m3Primary
     property color handleColor: fillColor
     signal moved(real value)
+    signal gestureStarted()
+    signal gestureFinished(bool canceled)
 
     property real preview: 0
     property bool mouseFocus: false
@@ -174,6 +176,7 @@ Item {
         preventStealing: true
         cursorShape: Qt.SizeHorCursor
         onPressed: (mouse) => {
+            root.gestureStarted();
             root.mouseFocus = true;
             root.forceActiveFocus(Qt.MouseFocusReason);
             root.preview = root.valueAt(mouse.x);
@@ -190,6 +193,8 @@ Item {
         onReleased: (mouse) => {
             if (!root.live)
                 root.moved(root.valueAt(mouse.x));
+            root.gestureFinished(false);
         }
+        onCanceled: root.gestureFinished(true)
     }
 }

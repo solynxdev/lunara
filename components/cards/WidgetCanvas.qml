@@ -168,8 +168,12 @@ Item {
             active: layout.visible || (root.editing && root.selection === modelData)
             width: nominalWidth * horizontalScale
             height: nominalHeight * verticalScale
-            x: Util.clamp(baseX + layout.x * root.width + dx, 0, Math.max(0, root.width - width))
-            y: Util.clamp(baseY + layout.y * root.height + dy, 0, Math.max(0, root.height - height))
+            readonly property real layoutX: Util.clamp(baseX + layout.x * root.width, 0, Math.max(0, root.width - width))
+            readonly property real layoutY: Util.clamp(baseY + layout.y * root.height, 0, Math.max(0, root.height - height))
+            readonly property point origin: root.shared
+                ? Wallpaper.visibleWidgetOrigin(layoutX, layoutY, width, height) : Qt.point(layoutX, layoutY)
+            x: Util.clamp(origin.x + dx, 0, Math.max(0, root.width - width))
+            y: Util.clamp(origin.y + dy, 0, Math.max(0, root.height - height))
             rotation: layout.angle + (preview?.angle ?? item?.dragAngle ?? 0)
             z: layout.layer + (root.editing && root.selection === modelData ? 100 : 0)
 
