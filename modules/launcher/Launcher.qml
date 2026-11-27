@@ -424,6 +424,7 @@ FocusScope {
                     Ui.launcherIndex = 0;
                 }
 
+                Keys.priority: Keys.BeforeItem
                 Keys.onPressed: (event) => {
                     const count = root.visibleResults.length;
                     const step = root.grid ? root.gridColumns : 1;
@@ -435,11 +436,11 @@ FocusScope {
                         if (count > 0)
                             root.navigateTo((Ui.launcherIndex - step + count * 2) % count);
                         event.accepted = true;
-                    } else if (root.grid && input.text === "" && event.key === Qt.Key_Left) {
+                    } else if (root.grid && event.key === Qt.Key_Left) {
                         if (count > 0)
                             root.navigateTo((Ui.launcherIndex - 1 + count) % count);
                         event.accepted = true;
-                    } else if (root.grid && input.text === "" && event.key === Qt.Key_Right) {
+                    } else if (root.grid && event.key === Qt.Key_Right) {
                         if (count > 0)
                             root.navigateTo((Ui.launcherIndex + 1) % count);
                         event.accepted = true;
