@@ -4,8 +4,10 @@ import QtQuick
 SettingRow {
     id: row
 
-    property int low: 0
-    property int high: 100
+    property real low: 0
+    property real high: 100
+    property real step: 1
+    property int decimals: 0
     property real amount: 0
     property string suffix: ""
     signal changed(real value)
@@ -20,6 +22,8 @@ SettingRow {
         from: row.low
         to: row.high
         value: row.amount
+        step: row.step
+        decimals: row.decimals
         suffix: row.suffix
         onMoved: (value) => row.changed(value)
     }

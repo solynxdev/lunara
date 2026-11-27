@@ -138,6 +138,52 @@ Singleton {
         return face ? Qt.size(face[3], face[4]) : Qt.size(widget.width, widget.height);
     }
 
+    readonly property var lyricAlignments: [
+        { value: "left", label: "Left" }, { value: "center", label: "Center" }, { value: "right", label: "Right" }
+    ]
+    readonly property var graphRates: [6, 10, 12, 15, 20, 30, 60]
+
+    function widgetSettings(kind, style) {
+        if (kind === "mediaWidget" && (style === "lyrics" || style === "simpleLyrics")) {
+            const controls = [{ key: "lyricsAlignment", label: "Lyric alignment", choices: lyricAlignments, fallback: "left" }];
+            if (style === "simpleLyrics") {
+                controls.push({ key: "lyricsLines", label: "Lyric lines", low: 0, high: 4, fallback: 2 });
+                controls.push({ key: "hideText", label: "Hide text when lyrics are unavailable", toggle: true, fallback: false });
+            }
+            return controls;
+        }
+        if (kind === "mediaWidget" && style === "round")
+            return [{ key: "continuous", label: "Continuous visualizer", toggle: true, fallback: false }];
+        if (["cpu", "resources", "temp", "disk", "battery"].includes(kind) && ["circle", "smooth"].includes(style)) {
+            const controls = [];
+            if (style === "circle")
+                controls.push({ key: "sineWave", label: "Wavy ring", toggle: true, fallback: true });
+            controls.push({ key: "lineThickness", label: "Ring thickness", low: 3, high: 16,
+                step: 0.5, decimals: 1, suffix: " px", fallback: 8 });
+            return controls;
+        }
+        if (["cpu", "resources", "temp"].includes(kind) && style === "graph")
+            return [{ key: "updatesPerMinute", label: "Graph updates per minute", choices: graphRates.map(rate => ({
+                value: rate, label: String(rate)
+            })), fallback: 30 }];
+        if (kind === "snake") {
+            return [
+                { key: "snakeLength", label: "Snake length", low: 16, high: 96, step: 4, fallback: 48 },
+                { key: "snakeSpeed", label: "Snake speed", low: 0.25, high: 3, step: 0.25, decimals: 2, suffix: "×", fallback: 1 }
+            ];
+        }
+        return [];
+    }
+
+    function optionValue(option, options) {
+        const value = options[option.key];
+        if (option.toggle)
+            return typeof value === "boolean" ? value : option.fallback;
+        if (option.choices)
+            return option.choices.some(choice => choice.value === value) ? value : option.fallback;
+        return Number.isFinite(value) ? Util.clamp(value, option.low, option.high) : option.fallback;
+    }
+
     function flexible(widget, style) {
         return widget?.kind === "visualizer" || widget?.kind === "snake"
             || (widget?.kind === "image" && style !== "round");
@@ -281,6 +327,7 @@ Singleton {
             fillHeight: stretchable && value.fillHeight === true,
             style,
             options: value.options || {},
+            opacity: Number.isFinite(value.opacity) ? Util.clamp(value.opacity, 0, 1) : 1,
             angle: Number.isFinite(value.angle) ? Util.clamp(value.angle, -180, 180) : 0,
             layer: Number.isFinite(value.layer) ? Util.clamp(value.layer, -20, 20) : 0,
             visible: typeof value.visible === "boolean" ? value.visible : screenName !== spanningOutput && !!widget?.defaultVisible && id === widget.kind

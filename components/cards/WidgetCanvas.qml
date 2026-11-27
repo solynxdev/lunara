@@ -232,6 +232,8 @@ Item {
                 Loader {
                     id: face
                     anchors.fill: parent
+                    opacity: object.layout.opacity
+                    Behavior on opacity { NumberAnimation { duration: Motion.fast } }
                     transform: DragWobble {
                         subject: face
                         sample: Qt.point(object.x, object.y)

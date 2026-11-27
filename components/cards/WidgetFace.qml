@@ -10,7 +10,6 @@ Item {
     property string style: "original"
     property var options: ({})
     property bool catalogPreview: false
-    property int lyricsLines: Number(options.lyricsLines ?? 2)
     property string dateText: ""
     property string dayText: ""
     property var player: null
@@ -104,13 +103,14 @@ Item {
             if ("previewMode" in item)
                 item.previewMode = Qt.binding(() => root.catalogPreview);
             if ("isVisVisible" in item)
-                item.isVisVisible = Qt.binding(() => visible && root.animating);
+                item.isVisVisible = Qt.binding(() => visible && root.animating && (!("showBars" in item) || item.showBars));
             if ("player" in item && root.kind === "mediaWidget")
                 item.player = Qt.binding(() => root.showMediaDetails ? Serpantinum.MprisController.activePlayer : null);
             if ("continuous" in item && root.kind === "mediaWidget")
-                item.continuous = Qt.binding(() => root.style === "wave");
+                item.continuous = Qt.binding(() => root.style === "wave" || root.options.continuous === true);
             if ("sineWave" in item)
-                item.sineWave = Qt.binding(() => root.style !== "smooth" && !root.softwareRendering);
+                item.sineWave = Qt.binding(() => root.style !== "smooth" && !root.softwareRendering
+                    && root.options.sineWave !== false);
             if ("imagePath" in item)
                 item.imagePath = Qt.binding(() => Config.expand(String(root.options.imagePath || "")));
             if ("textContent" in item)
@@ -123,8 +123,10 @@ Item {
                 item.noteText = Qt.binding(() => String(root.options.noteText || ""));
             if ("noteTitle" in item)
                 item.noteTitle = Qt.binding(() => String(root.options.noteTitle || ""));
-            if ("lyricsLines" in item)
-                item.lyricsLines = Qt.binding(() => root.lyricsLines);
+            for (const option of CanvasLayout.widgetSettings(root.kind, root.style)) {
+                if (option.key in item && option.key !== "sineWave" && option.key !== "continuous")
+                    item[option.key] = Qt.binding(() => CanvasLayout.optionValue(option, root.options));
+            }
         }
     }
 

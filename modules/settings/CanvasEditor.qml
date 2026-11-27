@@ -383,13 +383,75 @@ Flickable {
                 }
             }
 
-            CanvasInspectorSlider {
-                visible: root.selectedWidget?.kind === "mediaWidget" && root.objectState.style === "simpleLyrics"
-                title: "Lyric lines"
-                low: 0
-                high: 4
-                amount: Number(root.objectState.options.lyricsLines ?? 2)
-                onChanged: value => root.editor.setWidgetOption(root.selection, "lyricsLines", value)
+            Repeater {
+                model: root.selectedWidget && !root.minimal
+                    ? CanvasLayout.widgetSettings(root.selectedWidget.kind, root.objectState.style) : []
+                delegate: Loader {
+                    id: setting
+                    required property var modelData
+                    readonly property var option: modelData
+                    readonly property var current: CanvasLayout.optionValue(option, root.objectState.options)
+                    width: parent.width
+                    sourceComponent: option.choices ? choiceSetting : option.toggle ? toggleSetting : numberSetting
+
+                    Component {
+                        id: choiceSetting
+                        Column {
+                            width: parent.width
+                            spacing: Theme.spaceXSmall
+
+                            Text {
+                                text: setting.option.label
+                                color: Theme.m3OnSurface
+                                font.family: Theme.font
+                                font.pixelSize: Theme.labelSize
+                            }
+
+                            Flow {
+                                width: parent.width
+                                spacing: Theme.spaceXSmall
+                                Repeater {
+                                    model: setting.option.choices
+                                    delegate: CanvasButton {
+                                        required property var modelData
+                                        text: modelData.label
+                                        checked: setting.current === modelData.value
+                                        onClicked: root.editor.setWidgetOption(root.selection, setting.option.key, modelData.value)
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    Component {
+                        id: toggleSetting
+                        SettingRow {
+                            width: parent.width
+                            title: setting.option.label
+                            ToggleSwitch {
+                                anchors.right: parent.right
+                                anchors.verticalCenter: parent.verticalCenter
+                                accessibleLabel: setting.option.label
+                                checked: setting.current
+                                onToggled: root.editor.setWidgetOption(root.selection, setting.option.key, !setting.current)
+                            }
+                        }
+                    }
+
+                    Component {
+                        id: numberSetting
+                        CanvasInspectorSlider {
+                            title: setting.option.label
+                            low: setting.option.low
+                            high: setting.option.high
+                            step: setting.option.step ?? 1
+                            decimals: setting.option.decimals ?? 0
+                            suffix: setting.option.suffix || ""
+                            amount: setting.current
+                            onChanged: value => root.editor.setWidgetOption(root.selection, setting.option.key, value)
+                        }
+                    }
+                }
             }
 
             Flow {
@@ -424,6 +486,13 @@ Flickable {
                     checked: root.objectState.fillHeight
                     onClicked: root.editor.update(root.selection, checked ? { fillHeight: false } : { fillHeight: true, angle: 0 })
                 }
+                CanvasButton {
+                    visible: root.selectedWidget?.kind === "snake"
+                    text: "Fill canvas"
+                    checked: root.objectState.fillHeight && root.objectState.fillWidth
+                    onClicked: root.editor.update(root.selection,
+                        checked ? { fillWidth: false, fillHeight: false } : { fillWidth: true, fillHeight: true, angle: 0 })
+                }
             }
 
             Repeater {
@@ -443,6 +512,14 @@ Flickable {
                     amount: box ? Math.round(box[modelData]) : 0
                     onChanged: (value) => root.setPixels(modelData, value)
                 }
+            }
+
+            CanvasInspectorSlider {
+                visible: root.optional && !root.minimal
+                title: "Opacity"
+                suffix: "%"
+                amount: Math.round(root.objectState.opacity * 100)
+                onChanged: value => root.editor.update(root.selection, { opacity: value / 100 })
             }
 
             Repeater {
