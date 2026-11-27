@@ -107,6 +107,8 @@ PanelWindow {
         WidgetCanvas {
             id: widgets
             anchors.fill: parent
+            stackParent: composition
+            z: -100
             scene: "desktop"
             interactive: !root.editor && !root.spanEditor
             editing: !!root.editor && !root.editor.spanning
@@ -119,6 +121,7 @@ PanelWindow {
 
         Loader {
             id: spanWidgets
+            z: -100
             active: root.spanEnabled && (!!root.spanEditor
                 || Object.keys(CanvasLayout.layoutFor("desktop", CanvasLayout.spanningOutput)).length > 0)
             x: root.widgetBounds.x - root.desktopOrigin.x
@@ -127,6 +130,8 @@ PanelWindow {
             height: root.widgetBounds.height
 
             sourceComponent: WidgetCanvas {
+                stackParent: composition
+                stackOffset: Qt.point(spanWidgets.x, spanWidgets.y)
                 scene: "desktop"
                 layoutOutput: CanvasLayout.spanningOutput
                 screenName: root.outputName
@@ -157,8 +162,10 @@ PanelWindow {
         acceptedButtons: Qt.RightButton
         enabled: !root.editor && !root.spanEditor
         onClicked: (mouse) => {
-            const shared = spanWidgets.item?.widgetAt(mouse.x - spanWidgets.x, mouse.y - spanWidgets.y) || "";
-            Ui.openDesktopMenu(root.outputName, mouse.x, mouse.y, shared || widgets.widgetAt(mouse.x, mouse.y), !!shared);
+            const shared = spanWidgets.item?.widgetAt(mouse.x - spanWidgets.x, mouse.y - spanWidgets.y);
+            const local = widgets.widgetAt(mouse.x, mouse.y);
+            const hit = shared && (!local || shared.z > local.z) ? shared : local;
+            Ui.openDesktopMenu(root.outputName, mouse.x, mouse.y, hit?.modelData || "", !!hit && hit === shared);
         }
     }
 

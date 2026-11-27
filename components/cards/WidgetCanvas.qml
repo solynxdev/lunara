@@ -16,6 +16,8 @@ Item {
     property string screenName: ""
     property string layoutOutput: screenName
     property string selection: ""
+    property Item stackParent: null
+    property point stackOffset: Qt.point(0, 0)
     signal chosen(string id)
     readonly property bool hasVisibleWidgets: {
         for (let index = 0; index < items.count; index++) {
@@ -89,7 +91,7 @@ Item {
             if (widget.contains(point))
                 hit = widget;
         }
-        return hit ? hit.modelData : "";
+        return hit;
     }
 
     readonly property size reference: SurfaceLayout.isSurface(scene) ? SurfaceLayout.size(scene) : Qt.size(1280, 720)
@@ -175,7 +177,10 @@ Item {
             x: Util.clamp(origin.x + dx, 0, Math.max(0, root.width - width))
             y: Util.clamp(origin.y + dy, 0, Math.max(0, root.height - height))
             rotation: layout.angle + (preview?.angle ?? item?.dragAngle ?? 0)
-            z: layout.layer + (root.editing && root.selection === modelData ? 100 : 0)
+            parent: root.stackParent || root
+            z: layout.layer + (root.stackParent && !root.shared ? 0.01 : 0)
+                + (root.editing && root.selection === modelData ? 100 : 0)
+            transform: Translate { x: root.stackOffset.x; y: root.stackOffset.y }
 
             sourceComponent: Item {
                 id: tile
@@ -231,6 +236,11 @@ Item {
                     cursorShape: Qt.PointingHandCursor
                     onClicked: root.activateWidget(object.definition.kind)
                     onKeyboardActivated: root.activateWidget(object.definition.kind)
+                }
+
+                HoverHandler {
+                    enabled: root.interactive && !action.enabled && !object.definition.surface
+                    cursorShape: Qt.PointingHandCursor
                 }
 
                 Loader {
