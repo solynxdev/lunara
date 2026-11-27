@@ -99,7 +99,6 @@ Item {
     MotionSpring {
         id: page
         target: Qt.vector4d(root.trackingPage ? root.pageDrag : root.pageTarget, 0, 0, 0)
-        tracking: root.trackingPage
         response: Motion.gestureResponse
         tolerance: 0.004
         onSettled: {
@@ -309,15 +308,19 @@ Item {
                     sampledAt = 0;
                     canceled = false;
                     root.trackingPage = true;
+                    page.tracking = true;
                 } else {
-                    root.trackingPage = false;
                     Qt.callLater(() => {
                         if (active)
                             return;
                         const velocity = !canceled && Date.now() - sampledAt < Motion.velocityTimeout ? speed : 0;
                         const projected = root.pageDrag + Util.clamp(velocity * Motion.flickTime, -0.18, 0.18);
-                        if (!canceled && projected * -root.direction > 0.24)
-                            root.changeMonth(root.direction);
+                        if (!canceled && projected * -root.direction > 0.24) {
+                            root.paging = true;
+                            root.pageTarget = -root.direction;
+                        }
+                        page.tracking = false;
+                        root.trackingPage = false;
                         page.carryVelocity(Qt.vector4d(Util.clamp(velocity, -5, 5), 0, 0, 0));
                     });
                 }

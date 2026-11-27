@@ -9,6 +9,7 @@ GridLayout {
     required property string start
     required property string mode
     required property string daySelection
+    required property string calendarMonth
     signal dayChosen(string day, bool addEvent)
     columns: 7
     columnSpacing: 3
@@ -67,7 +68,7 @@ GridLayout {
                     text: Number(cell.day.slice(8))
                     color: cell.selected ? Theme.m3OnPrimaryContainer : Theme.m3OnSurface
                     Behavior on color { ColorAnimation { duration: Motion.fast } }
-                    opacity: days.mode === "month" && cell.day.slice(0, 7) !== days.daySelection.slice(0, 7) ? 0.62 : 1
+                    opacity: days.mode === "month" && cell.day.slice(0, 7) !== days.calendarMonth ? 0.62 : 1
                 }
 
                 Repeater {

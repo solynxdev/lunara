@@ -10,8 +10,9 @@ Item {
     property string screenName: ""
     readonly property int preferredWidth: 900
     readonly property int preferredHeight: 595
-    property string selectedDay: Ui.calendarDate || CalendarEvents.today()
+    property string selectedDay: CalendarEvents.today()
     property string viewMode: "month"
+    property string visibleDay: CalendarEvents.today()
     property bool editing: false
     property bool confirmDelete: false
     property string repeatMode: ""
@@ -19,65 +20,81 @@ Item {
     property string errorText: ""
     property var previousPage: null
     property var queuedPage: null
-    property int pageDirection: 0
+    property int pageDirection: 1
+    property bool verticalPage: false
 
     readonly property date selectedDate: CalendarEvents.dateFromKey(selectedDay)
-    readonly property string gridStart: firstDay(selectedDay, viewMode)
+    readonly property var currentPage: makePage(visibleDay, viewMode)
     readonly property var agenda: CalendarEvents.eventsOn(selectedDay)
 
-    function firstDay(day, mode) {
+    function makePage(day, mode) {
         const date = CalendarEvents.dateFromKey(day);
         const first = mode === "week" ? date : new Date(date.getFullYear(), date.getMonth(), 1, 12);
-        return CalendarEvents.addDays(CalendarEvents.dateKey(first), -((first.getDay() + 6) % 7));
+        const start = CalendarEvents.addDays(CalendarEvents.dateKey(first), -((first.getDay() + 6) % 7));
+        return { anchor: day, mode, start, month: day.slice(0, 7) };
+    }
+
+    function titleFor(page) {
+        if (page.mode === "month")
+            return Qt.formatDate(CalendarEvents.dateFromKey(page.anchor), "MMMM yyyy");
+        return Qt.formatDate(CalendarEvents.dateFromKey(page.start), "d MMM") + " – "
+            + Qt.formatDate(CalendarEvents.dateFromKey(CalendarEvents.addDays(page.start, 6)), "d MMM yyyy");
     }
 
     function choose(day) {
+        selectedDay = day;
+        editing = false;
         navigate(day, viewMode);
     }
 
     function navigate(day, mode) {
-        const start = firstDay(day, mode);
-        const changingPage = start !== gridStart || mode !== viewMode;
-        editing = false;
-        if (changingPage && previousPage) {
-            queuedPage = { day, mode };
+        const next = makePage(day, mode);
+        if (previousPage) {
+            queuedPage = next;
             return;
         }
-        queuedPage = null;
-        if (changingPage) {
-            pageDirection = mode !== viewMode ? 0 : (start < gridStart ? -1 : 1);
+        const before = currentPage;
+        if (before.start !== next.start || mode !== viewMode) {
+            verticalPage = mode !== viewMode;
+            pageDirection = verticalPage ? (mode === "week" ? 1 : -1) : (next.start < before.start ? -1 : 1);
             pageMotion.target = Qt.vector4d(0, 0, 0, 0);
             pageMotion.snap();
-            previousPage = { start: gridStart, day: selectedDay, mode: viewMode };
+            previousPage = before;
         }
-        selectedDay = day;
+        visibleDay = day;
         viewMode = mode;
-        if (changingPage)
+        if (previousPage)
             pageMotion.target = Qt.vector4d(1, 0, 0, 0);
     }
 
+    function switchMode() {
+        const page = queuedPage || currentPage;
+        const mode = page.mode === "month" ? "week" : "month";
+        const includesSelection = page.mode === "month" ? selectedDay.slice(0, 7) === page.month
+            : selectedDay >= page.start && selectedDay <= CalendarEvents.addDays(page.start, 6);
+        navigate(includesSelection ? selectedDay : page.anchor, mode);
+    }
+
     function step(direction) {
-        const mode = queuedPage ? queuedPage.mode : viewMode;
-        const day = queuedPage ? queuedPage.day : selectedDay;
-        const date = CalendarEvents.dateFromKey(day);
-        if (mode === "week") {
-            navigate(CalendarEvents.addDays(day, 7 * direction), mode);
-        } else {
-            navigate(CalendarEvents.dateKey(new Date(date.getFullYear(), date.getMonth() + direction, 1, 12)), mode);
-        }
+        const page = queuedPage || currentPage;
+        const date = CalendarEvents.dateFromKey(page.anchor);
+        if (page.mode === "week")
+            navigate(CalendarEvents.addDays(page.anchor, 7 * direction), page.mode);
+        else
+            navigate(CalendarEvents.dateKey(new Date(date.getFullYear(), date.getMonth() + direction, 1, 12)), page.mode);
     }
 
     MotionSpring {
         id: pageMotion
         target: Qt.vector4d(1, 0, 0, 0)
         response: Motion.gestureResponse
-        tolerance: 0.006
+        tolerance: 0.004
         onSettled: {
-            root.previousPage = null;
             const next = root.queuedPage;
+            root.previousPage = null;
             root.queuedPage = null;
             if (next)
-                Qt.callLater(root.navigate, next.day, next.mode);
+                root.navigate(next.anchor, next.mode);
         }
     }
 
@@ -123,6 +140,7 @@ Item {
             pageMotion.target = Qt.vector4d(1, 0, 0, 0);
             pageMotion.snap();
             selectedDay = Ui.calendarDate;
+            visibleDay = Ui.calendarDate;
             editing = false;
         }
     }
@@ -150,19 +168,35 @@ Item {
             Layout.fillWidth: true
 
             CanvasButton { text: "Dashboard"; onClicked: Ui.openDashboard(root.screenName) }
-            Label {
-                text: root.viewMode === "month" ? Qt.formatDate(root.selectedDate, "MMMM yyyy")
-                    : Qt.formatDate(CalendarEvents.dateFromKey(root.gridStart), "d MMM")
-                        + " – " + Qt.formatDate(CalendarEvents.dateFromKey(CalendarEvents.addDays(root.gridStart, 6)), "d MMM yyyy")
-                font.pixelSize: Theme.titleSize
-                font.weight: Theme.weightSemibold
+            Item {
+                id: periodTitle
                 Layout.fillWidth: true
-                opacity: root.previousPage ? 0.45 + 0.55 * pageMotion.position.x : 1
+                Layout.preferredHeight: Theme.controlHeight
+                clip: true
+
+                Repeater {
+                    model: 2
+                    Label {
+                        required property int index
+                        readonly property bool outgoing: index === 0
+                        readonly property real shift: !root.previousPage ? 0 : root.pageDirection
+                            * ((outgoing ? 0 : 1) - pageMotion.position.x)
+                        visible: !outgoing || !!root.previousPage
+                        width: periodTitle.width
+                        height: periodTitle.height
+                        x: root.verticalPage ? 0 : shift * width
+                        y: root.verticalPage ? shift * height : 0
+                        verticalAlignment: Text.AlignVCenter
+                        text: root.titleFor(outgoing && root.previousPage ? root.previousPage : root.currentPage)
+                        font.pixelSize: Theme.titleSize
+                        font.weight: Theme.weightSemibold
+                    }
+                }
             }
             CanvasButton { text: "Today"; onClicked: root.choose(CalendarEvents.today()) }
             CanvasButton {
                 text: root.viewMode === "month" ? "Week view" : "Month view"
-                onClicked: root.navigate(root.selectedDay, root.viewMode === "month" ? "week" : "month")
+                onClicked: root.switchMode()
             }
             CanvasButton { glyph: "\uf060"; Accessible.name: "Previous " + root.viewMode; onClicked: root.step(-1) }
             CanvasButton { glyph: "\uf061"; Accessible.name: "Next " + root.viewMode; onClicked: root.step(1) }
@@ -193,25 +227,31 @@ Item {
                     clip: true
 
                     Loader {
-                        active: root.previousPage !== null
-                        anchors.fill: parent
+                        active: !!root.previousPage
+                        width: monthViewport.width
+                        height: monthViewport.height
+                        x: root.verticalPage ? 0 : -root.pageDirection * width * pageMotion.position.x
+                        y: root.verticalPage ? -root.pageDirection * height * pageMotion.position.x : 0
                         enabled: false
 
                         sourceComponent: CalendarDayGrid {
-                            start: root.previousPage?.start || root.gridStart
+                            start: root.previousPage?.start || root.currentPage.start
                             mode: root.previousPage?.mode || root.viewMode
-                            daySelection: root.previousPage?.day || root.selectedDay
-                            opacity: 1 - pageMotion.position.x
-                            transform: Translate {
-                                x: -root.pageDirection * monthViewport.width * 0.24 * pageMotion.position.x
-                            }
+                            calendarMonth: root.previousPage?.month || root.currentPage.month
+                            daySelection: root.selectedDay
                         }
                     }
 
                     CalendarDayGrid {
-                        anchors.fill: parent
-                        start: root.gridStart
+                        width: monthViewport.width
+                        height: monthViewport.height
+                        x: root.previousPage && !root.verticalPage
+                            ? root.pageDirection * width * (1 - pageMotion.position.x) : 0
+                        y: root.previousPage && root.verticalPage
+                            ? root.pageDirection * height * (1 - pageMotion.position.x) : 0
+                        start: root.currentPage.start
                         mode: root.viewMode
+                        calendarMonth: root.currentPage.month
                         daySelection: root.selectedDay
                         onDayChosen: (day, addEvent) => {
                             root.choose(day);
@@ -219,24 +259,8 @@ Item {
                                 root.begin(null);
                         }
                         enabled: !root.previousPage
-                        opacity: pageMotion.position.x
-                        transform: [
-                            Scale {
-                                origin.x: monthViewport.width / 2
-                                origin.y: monthViewport.height / 2
-                                xScale: root.pageDirection === 0 ? 0.98 + pageMotion.position.x * 0.02 : 1
-                                yScale: xScale
-                            },
-                            Translate {
-                                x: root.pageDirection * monthViewport.width * 0.24 * (1 - pageMotion.position.x)
-                            },
-                            MotionStretch {
-                                origin: Qt.point(monthViewport.width / 2, monthViewport.height / 2)
-                                velocity: Qt.point(root.pageDirection * pageMotion.velocity.x * monthViewport.width * 0.24, 0)
-                                amount: Motion.panelStretch
-                            }
-                        ]
                     }
+
                 }
             }
 
@@ -260,10 +284,9 @@ Item {
 
                     ColumnLayout {
                         anchors.fill: parent
-                        opacity: 1 - editorMotion.position.x
-                        visible: opacity > 0 || !root.editing
+                        visible: editorMotion.position.x < 1 || !root.editing
                         enabled: !root.editing
-                        transform: Translate { x: -Theme.spaceMedium * editorMotion.position.x }
+                        transform: Translate { x: -parent.width * editorMotion.position.x }
                         spacing: Theme.gap
 
                         CanvasButton { text: "Add event"; glyph: "\uf067"; onClicked: root.begin(null) }
@@ -277,20 +300,23 @@ Item {
                             model: root.agenda
                             Controls.ScrollBar.vertical: EdgeScrollbar {}
                             populate: Transition {
-                                NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Motion.contentIn }
+                                NumberAnimation { property: "entryOffset"; from: Theme.spaceSmall; to: 0; duration: Motion.contentIn; easing.type: Motion.easeOut }
                             }
                             add: Transition {
-                                NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Motion.contentIn }
+                                NumberAnimation { property: "entryOffset"; from: Theme.spaceSmall; to: 0; duration: Motion.contentIn; easing.type: Motion.easeOut }
                             }
                             remove: Transition {
-                                NumberAnimation { property: "opacity"; to: 0; duration: Motion.contentOut }
+                                NumberAnimation { property: "entryOffset"; to: -Theme.spaceSmall; duration: Motion.contentOut; easing.type: Motion.easeIn }
                             }
                             displaced: Transition {
                                 NumberAnimation { properties: "x,y"; duration: Motion.normal; easing.type: Motion.easeOut }
                             }
 
                             delegate: Column {
+                                id: eventRow
                                 required property var modelData
+                                property real entryOffset: 0
+                                transform: Translate { y: eventRow.entryOffset }
                                 width: agendaList.width - Theme.gap
                                 spacing: 3
 
@@ -327,11 +353,10 @@ Item {
 
                     ColumnLayout {
                         anchors.fill: parent
-                        opacity: editorMotion.position.x
-                        visible: opacity > 0 || root.editing
+                        visible: editorMotion.position.x > 0 || root.editing
                         enabled: root.editing
                         spacing: Theme.spaceXSmall
-                        transform: Translate { x: Theme.spaceMedium * (1 - editorMotion.position.x) }
+                        transform: Translate { x: parent.width * (1 - editorMotion.position.x) }
 
                         Flickable {
                             Layout.fillWidth: true
