@@ -214,7 +214,16 @@ Item {
     Component {
         id: notificationsPanel
         DashboardPanel {
+            id: notices
+            verticalPadding: Math.min(Theme.spaceSmall, height * 0.1)
+            rowSpacing: Theme.spaceXSmall
+            readonly property int lineHeight: Theme.labelSize + Theme.spaceXSmall
+            readonly property int rowCount: Math.max(0, Math.min(2,
+                Math.floor((height - 2 * verticalPadding - noticeHeader.implicitHeight)
+                    / (lineHeight + rowSpacing))))
+
             RowLayout {
+                id: noticeHeader
                 Layout.fillWidth: true
                 Text {
                     Layout.fillWidth: true
@@ -225,15 +234,18 @@ Item {
                     elide: Text.ElideRight
                 }
                 CanvasButton {
+                    implicitHeight: Theme.spaceXLarge
                     text: "View all"
                     onClicked: Ui.openNotifications(root.screenName)
                 }
             }
             Repeater {
-                model: Notif.history.slice(0, 2)
+                model: Notif.history.slice(0, notices.rowCount)
                 delegate: Text {
                     required property var modelData
                     Layout.fillWidth: true
+                    Layout.preferredHeight: notices.lineHeight
+                    verticalAlignment: Text.AlignVCenter
                     text: (modelData.appName || "Notification") + " · " + modelData.summary
                     textFormat: Text.PlainText
                     elide: Text.ElideRight

@@ -1628,7 +1628,7 @@ PanelWindow {
         signal clicked()
 
         implicitWidth: 30
-        implicitHeight: Math.min(30, Theme.barHeight - 4)
+        implicitHeight: Math.max(1, Math.min(28, Theme.barHeight - 2 * Theme.spaceXSmall))
         opacity: enabled ? 1 : 0.35
 
         Rectangle {

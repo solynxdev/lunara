@@ -67,6 +67,8 @@ Item {
             Loader {
                 id: face
                 anchors.fill: parent
+                anchors.topMargin: root.scene === "expanded" ? Math.min(6, chip.height / 6) : 0
+                anchors.bottomMargin: anchors.topMargin
                 active: chip.visible
                 transform: DragWobble {
                     subject: face
@@ -82,8 +84,7 @@ Item {
             }
 
             Rectangle {
-                anchors.fill: parent
-                anchors.margins: Theme.spaceXSmall
+                anchors.fill: face
                 radius: height / 2
                 visible: !!root.editor && (root.selection === chip.modelData || hover.hovered)
                 color: chip.moving ? Theme.glassPanelHover : "transparent"
