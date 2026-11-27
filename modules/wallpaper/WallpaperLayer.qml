@@ -15,7 +15,7 @@ PanelWindow {
     readonly property var editor: Ui.desktopEditor?.screenName === outputName ? Ui.desktopEditor : null
     readonly property var spanEditor: Ui.desktopEditor?.spanning ? Ui.desktopEditor : null
     readonly property bool editorStage: !!editor || !!spanEditor || Ui.wallpaperStageScreen === outputName
-    readonly property string shownPath: (editor || spanEditor)?.value("wallpaper") || Wallpaper.current
+    readonly property string shownPath: Wallpaper.visiblePath
     readonly property rect widgetBounds: Wallpaper.desktopBounds
     readonly property bool spanEnabled: Config.desktopSpanWidgets && !!monitor
         && !monitor.lastIpcObject?.disabled && (!monitor.lastIpcObject?.mirrorOf || monitor.lastIpcObject.mirrorOf === "none")
@@ -56,7 +56,7 @@ PanelWindow {
     WallpaperStill {
         id: still
         anchors.fill: parent
-        job: root.editor ? null : Wallpaper.revealJob
+        job: Wallpaper.revealJob
         imageUrl: job ? job.url : Wallpaper.stillUrl(root.shownPath)
         output: root.modelData.name
         desktopOrigin: root.desktopOrigin
@@ -65,13 +65,23 @@ PanelWindow {
     }
 
     WallpaperMotion {
+        id: desktopVideo
         anchors.fill: parent
         path: root.shownPath
         enabledForVideo: root.videoEnabled && root.outputAwake && !Lock.active
             && (!Ui.wallpaperOpen || root.editorStage)
-        mayPlay: root.outputAwake && (Config.wallpaperPlayFullscreen || !root.outputFullscreen)
-            && (still.settled || still.failed || Wallpaper.posters[root.shownPath] === "")
+        mayPlay: root.outputAwake && !(root.editorStage && Ui.wallpaperPreviewPaused)
+            && (root.editorStage || Config.wallpaperPlayFullscreen || !root.outputFullscreen)
+            && (Wallpaper.posters[root.shownPath] === ""
+                || (Wallpaper.revealJob.url === Wallpaper.stillUrl(root.shownPath) && (still.settled || still.failed)))
         loop: (root.editor ? root.editor.value("wallpaperMotion") : Config.wallpaperMotion) === "loop"
+    }
+
+    Binding {
+        target: Ui
+        property: "wallpaperPreviewFailed"
+        when: Ui.wallpaperOpen && Ui.wallpaperStageScreen === root.outputName
+        value: desktopVideo.failed
     }
 
     // This background surface only receives input where no application window
@@ -132,7 +142,7 @@ PanelWindow {
     Loader {
         id: widgetPalette
         anchors.fill: parent
-        active: !root.editorStage && !Lock.active && Config.theme === "matugen"
+        active: !root.editor && !root.spanEditor && !Lock.active && Config.theme === "matugen"
             && GraphicsInfo.api !== GraphicsInfo.Software && (widgets.hasVisibleWidgets || (spanWidgets.item?.hasVisibleWidgets ?? false))
         sourceComponent: WallpaperWidgetPalette {
             subject: composition

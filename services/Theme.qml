@@ -445,7 +445,7 @@ Singleton {
 
     function exportPalette() {
         const p = targetPalette;
-        if (!p)
+        if (!p || Wallpaper.previewPath)
             return;
         const payload = JSON.stringify({
             theme_id: activeId,
@@ -655,6 +655,10 @@ Singleton {
                 Wallpaper.spatialPalette = true;
                 root.applyTheme(palette);
             }
+        }
+        function onPreviewPathChanged() {
+            if (!Wallpaper.previewPath)
+                root.scheduleExport();
         }
         function onPalettePathChanged() {
             if (root.isMatugen || root.wallpaperPaletteRequested)

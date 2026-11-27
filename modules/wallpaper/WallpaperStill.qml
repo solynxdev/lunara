@@ -30,9 +30,17 @@ Item {
             }
             return;
         }
-        const current = front === 0 ? first : front === 1 ? second : null;
+        const superseded = frontImage?.syncJob && frontImage.syncJob !== job && job?.previousProgress === 0;
+        if (superseded)
+            front = 1 - front;
+
+        const current = frontImage;
         const incoming = front === 0 ? second : first;
         if (current && current.source.toString() === imageUrl) {
+            if (superseded) {
+                incoming.resetReveal();
+                incoming.source = "";
+            }
             if (job)
                 Wallpaper.readyToReveal(job, output);
             return;

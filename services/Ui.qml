@@ -19,6 +19,8 @@ Singleton {
     property bool editorSpanning: false
     property var desktopEditor: null
     property string wallpaperStageScreen: ""
+    property bool wallpaperPreviewPaused: false
+    property bool wallpaperPreviewFailed: false
     property string wallpaperMotionScreen: ""
     property string wallpaperReturnTab: ""
     property string wallpaperReturnScreen: ""

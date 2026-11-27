@@ -49,7 +49,7 @@ OverlayWindow {
         && editSession.value("lockBackground") === "custom")))
     readonly property string initialImage: lockEditor
         ? (editSession.value("lockWallpaper") || Wallpaper.current)
-        : (editSession.value("wallpaper") || Wallpaper.current)
+        : Wallpaper.current
 
     CanvasEditSession {
         id: editSession
@@ -84,9 +84,14 @@ OverlayWindow {
     Binding {
         target: Ui
         property: "wallpaperStageScreen"
-        value: root.phase !== "closed" && (root.shellEditor || (root.browsing && !root.lockEditor
-            && (root.usingDesktopStill || !pickerStill.settled)))
+        value: root.phase !== "closed" && (root.shellEditor || root.wallpaperBrowsing)
             ? root.windowOutput : ""
+    }
+
+    Binding {
+        target: Ui
+        property: "wallpaperPreviewPaused"
+        value: root.open && root.wallpaperBrowsing && root.previewPaused
     }
 
     function syncDesktopSelection() {
@@ -121,6 +126,8 @@ OverlayWindow {
     readonly property var transitionPool: Wallpaper.enabledTransitions(editSession.value("wallpaperTransitions"),
         Config.wallpaperTransition)
     readonly property bool browsing: showReel && section === "background"
+    readonly property bool wallpaperBrowsing: browsing && !lockEditor
+    readonly property bool transactional: lockEditor || shellEditor || liveDesktop
     readonly property bool reelKeys: open && browsing && !searchBox.activeFocus && !optionsOpen
     property string colorFilter: ""
     property var displayColors: ({})
@@ -160,10 +167,7 @@ OverlayWindow {
     readonly property real dragStep: Math.max(1, reelArc.step)
     readonly property int releaseIndex: root.results.length > 0
         ? Util.clamp(Math.round(dragCenter), 0, root.results.length - 1) : -1
-    readonly property string displayedPath: dragTracking && releaseIndex >= 0 ? root.results[releaseIndex] : selectedPath
-    readonly property bool canApply: editSession.dirty
-    readonly property bool usingDesktopStill: !lockEditor && displayedPath === Wallpaper.current
-        && !Wallpaper.isVideo(displayedPath)
+    readonly property bool canApply: transactional && editSession.dirty
     property bool thumbnailsReady: false
 
     SystemClock {
@@ -188,13 +192,36 @@ OverlayWindow {
         onTriggered: if (root.open) Wallpaper.indexColors()
     }
 
+    Timer {
+        id: dragPreview
+        interval: Motion.instant
+        onTriggered: {
+            if (root.open && root.wallpaperBrowsing && root.dragTracking && !root.dragCanceled && root.releaseIndex >= 0)
+                Wallpaper.preview(root.results[root.releaseIndex]);
+        }
+    }
+
+    onReleaseIndexChanged: {
+        if (wallpaperBrowsing && dragTracking && !dragCanceled)
+            dragPreview.restart();
+    }
+
+    function clearPreview() {
+        dragPreview.stop();
+        if (Wallpaper.previewPath)
+            Wallpaper.previewPath = "";
+    }
+
     function select(index) {
         if (root.results.length === 0)
             return;
         const path = root.results[Util.clamp(index, 0, root.results.length - 1)];
-        if (path !== selectedPath) {
+        if (lockEditor) {
             selectedPath = path;
-            editSession.change(lockEditor ? "lockWallpaper" : "wallpaper", path);
+            editSession.change("lockWallpaper", path);
+        } else {
+            dragPreview.stop();
+            Wallpaper.setPath(path);
         }
     }
 
@@ -225,8 +252,19 @@ OverlayWindow {
         if (open)
             Wallpaper.requestPoster(selectedPath, true);
     }
-    onSectionChanged: optionsOpen = false
-    onDisplayedPathChanged: if (open && dragTracking) Wallpaper.requestPoster(displayedPath, true)
+    onSectionChanged: {
+        optionsOpen = false;
+        if (section !== "background")
+            clearPreview();
+    }
+
+    Connections {
+        target: root
+        function onOpenChanged() {
+            if (!root.open)
+                root.clearPreview();
+        }
+    }
 
     function apply() {
         canvas.forceActiveFocus();
@@ -269,10 +307,10 @@ OverlayWindow {
     Shortcut { sequence: "Right"; enabled: root.reelKeys; onActivated: root.select(root.selectedIndex < 0 ? 0 : root.selectedIndex + 1) }
     Shortcut { sequence: "Home"; enabled: root.reelKeys; onActivated: root.select(0) }
     Shortcut { sequence: "End"; enabled: root.reelKeys; onActivated: root.select(root.results.length - 1) }
-    Shortcut { sequence: "Return"; enabled: root.open && !root.inspectorOpen && root.canApply; onActivated: root.apply() }
-    Shortcut { sequence: "Ctrl+Return"; enabled: root.open; onActivated: root.apply() }
-    Shortcut { sequence: "Ctrl+Z"; enabled: root.open; onActivated: editSession.undo() }
-    Shortcut { sequence: "Ctrl+Shift+Z"; enabled: root.open; onActivated: editSession.redo() }
+    Shortcut { sequence: "Return"; enabled: root.reelKeys && root.wallpaperBrowsing; onActivated: Ui.closeWallpaper() }
+    Shortcut { sequence: "Ctrl+Return"; enabled: root.open && root.transactional; onActivated: root.apply() }
+    Shortcut { sequence: "Ctrl+Z"; enabled: root.open && root.transactional; onActivated: editSession.undo() }
+    Shortcut { sequence: "Ctrl+Shift+Z"; enabled: root.open && root.transactional; onActivated: editSession.redo() }
 
     component ToolbarSection: Item {
         required property bool shown
@@ -298,31 +336,6 @@ OverlayWindow {
         id: canvas
         anchors.fill: parent
 
-        WallpaperStill {
-            id: pickerStill
-            anchors.fill: parent
-            visible: !root.lockEditor
-            imageUrl: root.phase !== "closed" && !root.lockEditor && !root.liveDesktop && !root.shellEditor
-                && !root.usingDesktopStill ? Wallpaper.stillUrl(root.displayedPath) : ""
-            instantFirstImage: false
-            keepOnEmpty: root.open && !root.usingDesktopStill && (root.dragTracking || root.videoSelected)
-            opacity: Motion.reveal(root.progress, 0.12, 0.8)
-            duration: root.dragTracking ? Motion.fast : Motion.slower
-            pool: root.dragTracking ? ["fade"] : root.transitionPool
-            reducedMotion: root.reducedMotion
-        }
-
-        WallpaperMotion {
-            id: previewVideo
-            anchors.fill: parent
-            z: 1
-            path: root.displayedPath
-            enabledForVideo: root.showMotionControls && !root.reducedMotion && !drag.active
-            mayPlay: !root.previewPaused && (pickerStill.settled || pickerStill.failed
-                || Wallpaper.posters[root.displayedPath] === "")
-            loop: editSession.value("wallpaperMotion") === "loop"
-        }
-
         Text {
             anchors.centerIn: parent
             z: 2
@@ -331,18 +344,6 @@ OverlayWindow {
             color: Theme.m3OnSurface
             font.family: Theme.font
             font.pixelSize: Theme.titleSize
-        }
-
-        Loader {
-            anchors.fill: parent
-            z: 2
-            active: !root.inspectorOpen && pickerStill.hasFrame
-            opacity: pickerStill.opacity
-            sourceComponent: WidgetCanvas {
-                scene: "desktop"
-                screenName: root.windowOutput
-                layoutDraft: editSession.scene === scene ? editSession.draftFor(screenName) : null
-            }
         }
 
         Rectangle {
@@ -471,8 +472,10 @@ OverlayWindow {
                                 return;
                             const velocity = !root.dragCanceled && Date.now() - root.dragSampleAt < Motion.velocityTimeout
                                 ? root.dragVelocity / root.dragStep : 0;
-                            if (root.open && !root.dragCanceled && destination >= 0)
+                            if (root.open && root.browsing && !root.dragCanceled && destination >= 0)
                                 root.select(destination);
+                            else
+                                root.clearPreview();
                             const delta = destination - root.dragCenter;
                             const limit = Math.min(8, Math.abs(delta) * 2 * Math.PI / Motion.gestureResponse);
                             root.dragTracking = false;
@@ -652,10 +655,10 @@ OverlayWindow {
                         text: "Reset layout"
                         onClicked: editSession.replace({}, editSession.options)
                     }
-                    CanvasButton { text: "Undo"; quiet: true; enabled: editSession.past.length > 0; onClicked: editSession.undo() }
-                    CanvasButton { text: "Redo"; quiet: true; enabled: editSession.future.length > 0; onClicked: editSession.redo() }
-                    CanvasButton { text: "Cancel"; onClicked: Ui.closeWallpaper() }
-                    CanvasButton { text: "Apply"; primary: true; enabled: root.canApply; onClicked: root.apply() }
+                    CanvasButton { visible: root.transactional; text: "Undo"; quiet: true; enabled: editSession.past.length > 0; onClicked: editSession.undo() }
+                    CanvasButton { visible: root.transactional; text: "Redo"; quiet: true; enabled: editSession.future.length > 0; onClicked: editSession.redo() }
+                    CanvasButton { text: root.transactional ? "Cancel" : "Done"; onClicked: Ui.closeWallpaper() }
+                    CanvasButton { visible: root.transactional; text: "Apply"; primary: true; enabled: root.canApply; onClicked: root.apply() }
                 }
 
                 ToolbarSection {
@@ -812,7 +815,7 @@ OverlayWindow {
                         anchors.right: parent.right
                         anchors.verticalCenter: parent.verticalCenter
                         checked: editSession.value("wallpaperMotion") === "loop"
-                        onToggled: editSession.change("wallpaperMotion", checked ? "reveal" : "loop")
+                        onToggled: Config.setValue("wallpaperMotion", checked ? "reveal" : "loop")
                     }
                 }
                 SettingRow {
@@ -823,19 +826,19 @@ OverlayWindow {
                         anchors.right: parent.right
                         anchors.verticalCenter: parent.verticalCenter
                         checked: editSession.value("wallpaperPlayFullscreen")
-                        onToggled: editSession.change("wallpaperPlayFullscreen", !checked)
+                        onToggled: Config.setValue("wallpaperPlayFullscreen", !checked)
                     }
                 }
 
                 CanvasButton {
-                    visible: root.showMotionControls && !Wallpaper.videoBackendMissing && !previewVideo.failed && !root.reducedMotion
+                    visible: root.showMotionControls && !Wallpaper.videoBackendMissing && !Ui.wallpaperPreviewFailed && !root.reducedMotion
                     text: root.previewPaused ? "Play preview" : "Pause preview"
                     onClicked: root.previewPaused = !root.previewPaused
                 }
                 Text {
-                    visible: root.showMotionControls && (Wallpaper.videoBackendMissing || previewVideo.failed || root.reducedMotion)
+                    visible: root.showMotionControls && (Wallpaper.videoBackendMissing || Ui.wallpaperPreviewFailed || root.reducedMotion)
                     text: Wallpaper.videoBackendMissing ? "Video requires Qt Multimedia"
-                        : previewVideo.failed ? "Video could not play" : "Reduced motion is on"
+                        : Ui.wallpaperPreviewFailed ? "Video could not play" : "Reduced motion is on"
                     font.family: Theme.font
                     font.pixelSize: Theme.labelSize
                     color: Theme.m3OnSurfaceVariant
@@ -861,7 +864,7 @@ OverlayWindow {
                                 const next = root.transitionPool.includes(modelData[0])
                                     ? root.transitionPool.filter(id => id !== modelData[0])
                                     : [...root.transitionPool, modelData[0]];
-                                editSession.change("wallpaperTransitions", next);
+                                Config.setValue("wallpaperTransitions", next);
                             }
                         }
                     }

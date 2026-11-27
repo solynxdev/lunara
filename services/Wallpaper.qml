@@ -11,6 +11,8 @@ Singleton {
     readonly property string dir: Config.wallpaperDir
     property var files: []
     property string current: ""
+    property string previewPath: ""
+    readonly property string visiblePath: previewPath || current
     property bool scanning: false
     property var pending: []
     property string scanDir: ""
@@ -20,11 +22,12 @@ Singleton {
     property string posterJob: ""
     property bool videoBackendMissing: false
     readonly property bool videoCurrent: isVideo(current)
-    readonly property string paletteSelection: Config.wallpaper || current
+    readonly property string paletteSelection: previewPath || Config.wallpaper || current
     readonly property string palettePath: stillPath(paletteSelection)
 
     readonly property int index: files.indexOf(current)
     readonly property string currentUrl: stillUrl(current)
+    readonly property string visibleUrl: stillUrl(visiblePath)
     readonly property string currentName: current ? current.split("/").pop() : ""
     readonly property var colorGroups: [
         ["red", "Red", "#e55657"], ["orange", "Orange", "#f39749"],
@@ -116,9 +119,10 @@ Singleton {
 
     function prepareReveal() {
         revealDeadline.stop();
+        const previousProgress = revealProgress;
         desktopReveal.stop();
         const index = Config.wallpaperReducedMotion ? -1 : pickTransition(transitionPool);
-        const animate = !!currentUrl && !!revealJob.url && index >= 0;
+        const animate = !!visibleUrl && !!revealJob.url && index >= 0;
         readyScreens = [];
         spatialPalette = false;
         waitingForPalette = animate && Config.theme === "matugen";
@@ -136,7 +140,7 @@ Singleton {
         if (animate && positions.length > 1 && index > 0 && index !== 6 && index !== 10)
             lastSweepDirection = sweep.direction;
         revealJob = {
-            url: currentUrl, path: stillPath(current), index, seed: Math.random() * 100,
+            url: visibleUrl, path: stillPath(visiblePath), index, previousProgress, seed: Math.random() * 100,
             screens: outputs.map(screen => screen.name), direction: sweep.direction,
             origin: sweep.origin
         };
@@ -175,7 +179,10 @@ Singleton {
         }
     }
 
-    onCurrentUrlChanged: prepareReveal()
+    onVisibleUrlChanged: {
+        if (visibleUrl || !isVideo(visiblePath))
+            prepareReveal();
+    }
 
     Timer {
         id: revealDeadline
@@ -278,10 +285,20 @@ Singleton {
         }
     }
 
+    function preview(path) {
+        const target = path || "";
+        if (target === visiblePath)
+            return;
+        requestPoster(target, true);
+        previewPath = target === current ? "" : target;
+    }
+
     function setPath(path) {
         if (!path)
             return;
-        Config.setWallpaper(String(path));
+        if (path !== Config.wallpaper)
+            Config.setWallpaper(String(path));
+        previewPath = "";
     }
 
     function next() {

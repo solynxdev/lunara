@@ -13,7 +13,7 @@ Item {
     property var job: null
     readonly property alias maskItem: mask
     readonly property bool fading: Wallpaper.spatialPalette && job === Wallpaper.revealJob
-        && Wallpaper.revealProgress < 1 && snapshot !== null
+        && Wallpaper.revealProgress < 1 && snapshot !== null && oldWidgets.status === Image.Ready
     readonly property bool masking: fading && job.index > 0 && Wallpaper.revealProgress > 0
 
     Connections {
@@ -39,6 +39,7 @@ Item {
     }
 
     Image {
+        id: oldWidgets
         anchors.fill: parent
         source: root.snapshot ? root.snapshot.url : ""
         visible: root.fading
