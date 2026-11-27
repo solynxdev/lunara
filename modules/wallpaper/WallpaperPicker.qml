@@ -16,7 +16,9 @@ OverlayWindow {
     closingCurve: shellEditor ? Motion.quickOut : Motion.quickIn
     fullBleedColor: lockEditor ? Theme.base : "transparent"
     mask: Region {
-        item: root.open && !root.fullscreen ? root.inputSurface : null
+        item: root.open && !root.fullscreen && !root.liveDesktop ? root.inputSurface : null
+        Region { item: root.open && !root.fullscreen && root.liveDesktop ? header : null }
+        Region { item: root.open && !root.fullscreen && root.liveDesktop && inspector.enabled ? inspector : null }
     }
     BackgroundEffect.blurRegion: Config.blurSurfaces && !root.liveDesktop ? toolsBlur : null
     Region {
