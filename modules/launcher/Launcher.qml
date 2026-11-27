@@ -109,6 +109,7 @@ FocusScope {
             { tab: "power", name: "Power", desc: "Battery, lock and session actions" },
             { tab: "location", name: "Location & Units", desc: "Weather location, Celsius and Fahrenheit" },
             { tab: "keybinds", name: "Keybinds", desc: "Keyboard reference" },
+            { tab: "device", name: "Device", desc: "System and hardware overview" },
             { tab: "about", name: "About", desc: "Version, source, and credits" }
         ];
         return pages.filter((page) => !query || (page.name + " " + page.desc).toLowerCase().indexOf(query) >= 0)

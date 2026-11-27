@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import "../.."
+import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Io
 import QtQuick
@@ -27,7 +28,20 @@ Flickable {
             };
         });
     }
-    readonly property string unavailable: "Device details unavailable"
+    readonly property var host: specs.find(row => row.label === "PC")
+    readonly property var os: specs.find(row => row.label === "Operating system")
+    readonly property var kernel: specs.find(row => row.label === "Kernel")
+    readonly property var sections: [
+        { title: "Compute", glyph: "\uf2db", rows: specs.filter(row => row.label === "CPU" || row.label.startsWith("GPU") || row.label === "Memory") },
+        { title: "Storage", glyph: "\uf0a0", rows: drives.concat(specs.filter(row => row.label.startsWith("Storage at "))) },
+        { title: "Displays", glyph: "\uf108", rows: displays }
+    ]
+
+    function copySummary() {
+        const rows = specs.concat(drives, displays);
+        Quickshell.execDetached(["wl-copy", rows.map(row => row.label + ": " + row.value).join("\n")]);
+        Ui.showToast("Device details copied");
+    }
 
     clip: true
     contentWidth: Math.max(0, width - Theme.spaceSmall)
@@ -131,110 +145,184 @@ Flickable {
         width: root.contentWidth
         spacing: Theme.gap
 
-        Item {
-            id: artwork
-            Layout.alignment: Qt.AlignHCenter
+        GlassCard {
+            id: hero
             Layout.fillWidth: true
-            implicitHeight: mark.implicitHeight + 24
-            visible: root.logo !== ""
-            readonly property var rows: root.logo.split("\n")
-            readonly property int columns: Math.max(...rows.map(row => row.length))
-            readonly property real lineHeight: mark.implicitHeight / Math.max(1, rows.length)
-            readonly property bool moving: visible && !Config.reduceMotion
-            property real phase: 0
-            readonly property var glyphs: {
-                const items = [];
-                rows.forEach((row, y) => {
-                    for (let x = 0; x < row.length; ++x)
-                        if (row[x] !== " ")
-                            items.push({ text: row[x], x, y, seed: (7 * x + 11 * y) % 29 });
-                });
-                return items;
-            }
+            implicitHeight: heroContent.implicitHeight + 2 * Theme.spaceLarge
+            color: Theme.m3SecondaryContainer
+            radius: Theme.radiusPanel
 
-            NumberAnimation on phase {
-                running: artwork.moving
-                from: 0
-                to: 2 * Math.PI
-                duration: 32000
-                loops: Animation.Infinite
-            }
+            GridLayout {
+                id: heroContent
+                columns: width >= 480 ? 2 : 1
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.top: parent.top
+                anchors.margins: Theme.spaceLarge
+                columnSpacing: Theme.spaceLarge
+                rowSpacing: Theme.spaceMedium
 
-            Text {
-                id: mark
-                anchors.centerIn: parent
-                visible: !artwork.moving
-                text: root.logo
-                textFormat: Text.PlainText
-                font.family: Theme.monoFont
-                font.pixelSize: Math.min(17, Math.max(5, Math.floor((artwork.width - 24) / (artwork.columns * 0.62))))
-                color: Theme.m3Primary
-            }
+                Item {
+                    id: artwork
+                    Layout.alignment: Qt.AlignHCenter
+                    Layout.fillWidth: true
+                    Layout.preferredWidth: heroContent.columns === 2 ? heroContent.width * 0.46 : heroContent.width
+                    implicitHeight: mark.implicitHeight + 24
+                    visible: root.logo !== ""
+                    readonly property var rows: root.logo.split("\n")
+                    readonly property int columns: Math.max(...rows.map(row => row.length))
+                    readonly property real lineHeight: mark.implicitHeight / Math.max(1, rows.length)
+                    readonly property bool moving: visible && !Config.reduceMotion
+                    property real phase: 0
+                    readonly property var glyphs: {
+                        const items = [];
+                        rows.forEach((row, y) => {
+                            for (let x = 0; x < row.length; ++x)
+                                if (row[x] !== " ")
+                                    items.push({ text: row[x], x, y, seed: (7 * x + 11 * y) % 29 });
+                        });
+                        return items;
+                    }
 
-            TextMetrics { id: cell; font: mark.font; text: "M" }
+                    NumberAnimation on phase {
+                        running: artwork.moving
+                        from: 0
+                        to: 2 * Math.PI
+                        duration: 32000
+                        loops: Animation.Infinite
+                    }
 
-            Item {
-                anchors.centerIn: parent
-                width: artwork.columns * cell.advanceWidth
-                height: mark.implicitHeight
+                    Text {
+                        id: mark
+                        anchors.centerIn: parent
+                        visible: !artwork.moving
+                        text: root.logo
+                        textFormat: Text.PlainText
+                        font.family: Theme.monoFont
+                        font.pixelSize: Math.min(13, Math.max(5, Math.floor((artwork.width - 24) / (artwork.columns * 0.62))))
+                        color: Theme.m3Primary
+                    }
 
-                Repeater {
-                    model: artwork.moving ? artwork.glyphs : []
-                    delegate: Text {
-                        required property var modelData
-                        readonly property real angle: artwork.phase * (7 + modelData.seed % 4) + modelData.seed * 0.24
-                        x: modelData.x * cell.advanceWidth + 0.55 * Math.cos(angle)
-                        y: modelData.y * artwork.lineHeight + 0.85 * Math.sin(angle)
-                            + 1.25 * Math.sin(artwork.phase * 4 + modelData.y * 0.14)
-                        text: modelData.text
-                        font: mark.font
-                        color: Qt.darker(Theme.m3Primary, 1.04 + 0.04 * Math.sin(angle))
+                    TextMetrics { id: cell; font: mark.font; text: "M" }
+
+                    Item {
+                        anchors.centerIn: parent
+                        width: artwork.columns * cell.advanceWidth
+                        height: mark.implicitHeight
+
+                        Repeater {
+                            model: artwork.moving ? artwork.glyphs : []
+                            delegate: Text {
+                                required property var modelData
+                                readonly property real angle: artwork.phase * (7 + modelData.seed % 4) + modelData.seed * 0.24
+                                x: modelData.x * cell.advanceWidth + 0.55 * Math.cos(angle)
+                                y: modelData.y * artwork.lineHeight + 0.85 * Math.sin(angle)
+                                    + 1.25 * Math.sin(artwork.phase * 4 + modelData.y * 0.14)
+                                text: modelData.text
+                                font: mark.font
+                                color: Qt.darker(Theme.m3Primary, 1.04 + 0.04 * Math.sin(angle))
+                            }
+                        }
+                        Repeater {
+                            model: artwork.moving ? 18 : 0
+                            delegate: Rectangle {
+                                required property int index
+                                readonly property real angle: artwork.phase * (3 + index % 3) + index * 2.39996
+                                x: parent.width / 2 + parent.width * 0.51 * Math.cos(index * 2.39996) + 7 * Math.cos(angle)
+                                y: parent.height * (index + 1) / 19 + 5 * Math.sin(angle)
+                                width: 1.5 + 0.6 * Math.sin(angle)
+                                height: width
+                                radius: width / 2
+                                color: index % 3 === 0 ? Theme.m3Tertiary : Theme.m3Primary
+                                opacity: 0.5
+                            }
+                        }
                     }
                 }
-                Repeater {
-                    model: artwork.moving ? 18 : 0
-                    delegate: Rectangle {
-                        required property int index
-                        readonly property real angle: artwork.phase * (3 + index % 3) + index * 2.39996
-                        x: parent.width / 2 + parent.width * 0.51 * Math.cos(index * 2.39996) + 7 * Math.cos(angle)
-                        y: parent.height * (index + 1) / 19 + 5 * Math.sin(angle)
-                        width: 1.5 + 0.6 * Math.sin(angle)
-                        height: width
-                        radius: width / 2
-                        color: index % 3 === 0 ? Theme.m3Tertiary : Theme.m3Primary
-                        opacity: 0.5
+
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    Layout.alignment: Qt.AlignVCenter
+                    spacing: Theme.spaceSmall
+
+                    Text {
+                        Layout.fillWidth: true
+                        text: root.os?.value || "Device"
+                        color: Theme.m3OnSecondaryContainer
+                        font.family: Theme.font
+                        font.pixelSize: Theme.headlineSize
+                        font.weight: Theme.weightSemibold
+                        wrapMode: Text.Wrap
+                    }
+                    Text {
+                        Layout.fillWidth: true
+                        visible: !!root.host
+                        text: root.host?.value || ""
+                        color: Theme.m3OnSecondaryContainer
+                        font.family: Theme.font
+                        font.pixelSize: Theme.bodySize
+                        wrapMode: Text.Wrap
+                    }
+                    Text {
+                        Layout.fillWidth: true
+                        visible: !!root.kernel
+                        text: root.kernel?.value || ""
+                        color: Theme.m3OnSecondaryContainer
+                        opacity: 0.78
+                        font.family: Theme.monoFont
+                        font.pixelSize: Theme.labelSize
+                        wrapMode: Text.Wrap
+                    }
+                    CanvasButton {
+                        visible: root.specs.length > 0
+                        text: "Copy device details"
+                        glyph: "\uf0c5"
+                        onClicked: root.copySummary()
                     }
                 }
             }
         }
 
-        Repeater { model: root.specs; delegate: Specification {} }
+        Repeater {
+            model: root.sections.filter(section => section.rows.length > 0)
+            delegate: GlassCard {
+                id: sectionCard
+                required property var modelData
+                Layout.fillWidth: true
+                implicitHeight: sectionContent.implicitHeight + 2 * Theme.spaceMedium
+                borderWidth: 1
+                borderColor: Theme.m3OutlineVariant
+                color: Theme.m3SurfaceLow
+                radius: Theme.radiusLg
 
-        Text {
-            visible: root.drives.length > 0
-            text: "Physical disks"
-            color: Theme.m3Primary
-            font.family: Theme.font
-            font.weight: Theme.weightSemibold
-        }
-        Repeater { model: root.drives; delegate: Specification {} }
+                ColumnLayout {
+                    id: sectionContent
+                    anchors.top: parent.top
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.margins: Theme.spaceMedium
+                    spacing: Theme.spaceXSmall
 
-        Text {
-            visible: root.displays.length > 0
-            text: "Displays"
-            color: Theme.m3Primary
-            font.family: Theme.font
-            font.weight: Theme.weightSemibold
-        }
-        Repeater { model: root.displays; delegate: Specification {} }
-
-        Text {
-            Layout.alignment: Qt.AlignHCenter
-            visible: !root.specs.length && !root.drives.length && !root.displays.length
-            text: root.unavailable
-            color: Theme.m3OnSurfaceVariant
-            font.family: Theme.font
-            font.pixelSize: Theme.bodySize
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: Theme.gap
+                        Text {
+                            text: sectionCard.modelData.glyph
+                            font.family: Theme.iconFont
+                            font.pixelSize: Theme.bodySize
+                            color: Theme.m3Primary
+                        }
+                        Text {
+                            text: sectionCard.modelData.title
+                            font.family: Theme.font
+                            font.pixelSize: Theme.titleSize
+                            font.weight: Theme.weightSemibold
+                            color: Theme.m3OnSurface
+                        }
+                    }
+                    Repeater { model: sectionCard.modelData.rows; delegate: Specification {} }
+                }
+            }
         }
     }
 
