@@ -10,17 +10,8 @@ else
 fi
 
 case "${1:-}" in
-    start) exec "$quickshell" -n -d -p "$shell_path" ;;
-    stop) exec "$quickshell" kill -p "$shell_path" ;;
-    restart)
-        if "$quickshell" -p "$shell_path" ipc show >/dev/null 2>&1; then
-            "$quickshell" kill -p "$shell_path"
-            for ((attempt = 0; attempt < 40; attempt++)); do
-                "$quickshell" -p "$shell_path" ipc show >/dev/null 2>&1 || break
-                sleep 0.05
-            done
-        fi
-        exec "$quickshell" -n -d -p "$shell_path"
+    start|stop|restart)
+        exec python3 "$(dirname -- "$script")/lunara-instance.py" "$1" "$quickshell" "$shell_path"
         ;;
     settings) exec "$quickshell" -p "$shell_path" ipc call lunara settings "${2:-appearance}" ;;
     wallpaper) exec "$quickshell" -p "$shell_path" ipc call lunara wallpaperPicker ;;
