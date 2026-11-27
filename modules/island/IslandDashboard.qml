@@ -37,7 +37,7 @@ Item {
         }
         CanvasButton {
             text: "Edit layout"
-            glyph: "\uf303"
+            glyph: "\uf044"
             enabled: !root.editor
             onClicked: Ui.openEditor("dashboard", root.screenName, "objects")
         }

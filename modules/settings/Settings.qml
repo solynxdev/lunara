@@ -29,14 +29,18 @@ Item {
         bluetooth: 560,
         integrations: 640,
         keybinds: 620,
-        about: 500,
-        notifications: 540
+        about: 640,
+        device: 640,
+        notifications: 660,
+        sound: 640,
+        power: 640,
+        location: 640
     })
 
     readonly property real preferredWidth: 168 + 48 + root.pageContentWidth
     readonly property real chromeHeight: pageLoader.y + Theme.spaceLarge
-    readonly property real preferredHeight: Math.max(420,
-        Math.min(640, root.chromeHeight + Math.max(300, root.pageContentHeight)))
+    readonly property real preferredHeight: Math.max(["notifications", "notifications/popups", "sound", "power", "location", "about", "device"].includes(shownTab) ? 535 : 420,
+        Math.min(700, root.chromeHeight + Math.max(300, root.pageContentHeight)))
 
     // Caelestia's dashboard sizes itself to the current tab in both axes, so
     // switching pages changes the notch's footprint instead of leaving one
@@ -74,6 +78,7 @@ Item {
         { id: "wifi", label: "Wi-Fi", glyph: Util.wifiGlyph },
         { id: "bluetooth", label: "Bluetooth", glyph: "\uf293" },
         { id: "integrations", label: "Integrations", glyph: "\uf0c1", group: "Advanced" },
+        { id: "device", label: "Device", glyph: "\uf109" },
         { id: "about", label: "About", glyph: "\uf05a" }
     ]
 
@@ -648,28 +653,17 @@ Item {
                     case "integrations": return integrationsPage;
                     case "keybinds": return keybindsPage;
                     case "about": return aboutPage;
+                    case "device": return devicePage;
                     default: return appearancePage;
                     }
                 }
 
                 onItemChanged: {
-                    if (item) {
+                    if (item)
                         root.syncPageSize();
-                        pageFadeIn.restart();
-                    }
                 }
             }
         }
-    }
-
-    NumberAnimation {
-        id: pageFadeIn
-        target: pageLoader
-        property: "opacity"
-        from: 0.78
-        to: 1
-        duration: Motion.release
-        easing.type: Motion.easeOut
     }
 
     onShownTabChanged: {
@@ -1281,20 +1275,46 @@ Item {
                 SettingRow {
                     width: parent.width
                     title: "Slideshow"
+                    id: slideshow
+                    property var presets: [0, 5, 15, 30, 60]
+                    property bool showCustom: !presets.includes(Config.slideshowMinutes)
 
                     Segmented {
                         anchors.right: parent.right
                         anchors.verticalCenter: parent.verticalCenter
-                        width: 260
+                        width: 330
                         options: [
                             { value: 0, label: "Off" },
                             { value: 5, label: "5m" },
                             { value: 15, label: "15m" },
                             { value: 30, label: "30m" },
-                            { value: 60, label: "1h" }
+                            { value: 60, label: "1h" },
+                            { value: -1, label: "Custom" }
                         ]
-                        current: Config.slideshowMinutes
-                        onSelected: (value) => Config.setSlideshow(value)
+                        current: slideshow.showCustom ? -1 : Config.slideshowMinutes
+                        onSelected: (value) => {
+                            slideshow.showCustom = value === -1;
+                            if (value >= 0)
+                                Config.setSlideshow(value);
+                        }
+                    }
+                }
+
+                SettingRow {
+                    width: parent.width
+                    visible: slideshow.showCustom
+                    title: "Interval in minutes"
+                    SettingInput {
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: String(Config.slideshowMinutes || 10)
+                        onCommitted: (value) => {
+                            const minutes = Number(value);
+                            if (Number.isInteger(minutes) && minutes >= 1 && minutes <= 10080)
+                                Config.setSlideshow(minutes);
+                            else
+                                Ui.showToast("Enter 1–10080 minutes");
+                        }
                     }
                 }
 
@@ -1713,6 +1733,7 @@ Item {
         id: notificationSettingsPage
 
         Column {
+            property real preferredContentWidth: 660
             width: parent.width
             spacing: Theme.gap
 
@@ -1764,7 +1785,8 @@ Item {
 
             Column {
                 id: popupOptions
-                width: parent.width
+                property real preferredContentWidth: 660
+            width: parent.width
                 spacing: Theme.gap
 
                 SectionLabel { label: "Notifications" }
@@ -1857,7 +1879,7 @@ Item {
         Flickable {
 
             Controls.ScrollBar.vertical: EdgeScrollbar {}
-            property real preferredContentWidth: 560
+            property real preferredContentWidth: 660
             anchors.fill: parent
             contentWidth: Math.max(0, width - Theme.spaceSmall)
             contentHeight: systemColumn.height
@@ -1929,7 +1951,7 @@ Item {
         Flickable {
 
             Controls.ScrollBar.vertical: EdgeScrollbar {}
-            property real preferredContentWidth: 560
+            property real preferredContentWidth: 640
             anchors.fill: parent
             contentWidth: Math.max(0, width - Theme.spaceSmall)
             contentHeight: systemColumn.height
@@ -1988,7 +2010,7 @@ Item {
         Flickable {
 
             Controls.ScrollBar.vertical: EdgeScrollbar {}
-            property real preferredContentWidth: 560
+            property real preferredContentWidth: 640
             anchors.fill: parent
             contentWidth: Math.max(0, width - Theme.spaceSmall)
             contentHeight: systemColumn.height
@@ -2205,13 +2227,14 @@ Item {
                 }
             }
 
-            Row {
+            Flow {
                 id: keybindBody
                 width: parent.width
                 spacing: Theme.spaceMedium
+                readonly property bool stacked: width < 465
 
                 Column {
-                    width: parent.width - keybindDetail.width - 14
+                    width: keybindBody.stacked ? keybindBody.width : keybindBody.width - keybindDetail.width - keybindBody.spacing
                     spacing: 6
 
                     SectionLabel { label: "Shell" }
@@ -2222,7 +2245,7 @@ Item {
                     Item {
                         id: bindListHost
                         width: parent.width
-                        height: 458
+                        height: keybindBody.stacked ? 225 : 458
 
                         ListView {
                             id: bindList
@@ -2365,7 +2388,7 @@ Item {
 
                 Squircle {
                     id: keybindDetail
-                    width: 286
+                    width: keybindBody.stacked ? keybindBody.width : Math.min(286, keybindBody.width * 0.47)
                     height: detailColumn.implicitHeight + 32
                     radius: Theme.radiusCard
                     color: Theme.glassPanel
@@ -2405,18 +2428,18 @@ Item {
                         Rectangle { width: parent.width; height: 1; color: Theme.glassBorder }
 
                         Text {
-                            text: "SHORTCUT"
+                            text: keybindPage.recording ? "Listening for shortcut" : "Current shortcut"
                             color: Theme.m3OnSurfaceVariant
                             font.family: Theme.font
                             font.pixelSize: Theme.captionSize
-                            font.letterSpacing: 0.8
+                            font.weight: Theme.weightSemibold
                         }
 
                         Squircle {
                             width: parent.width
-                            height: 38
+                            height: Theme.controlHeight + Theme.spaceMedium
                             radius: Theme.radiusMenu
-                            color: Theme.glassInset
+                            color: keybindPage.recording ? Theme.m3PrimaryContainer : Theme.m3SurfaceHigh
                             borderWidth: 1
                             borderColor: keybindPage.recording
                                 ? (keybindPage.captureError !== "" ? Theme.m3Error : Theme.m3Primary)
@@ -2438,7 +2461,8 @@ Item {
                                     ? Theme.m3OnSurfaceVariant
                                     : (keybindPage.recording ? Theme.m3Primary : Theme.m3OnSurface)
                                 font.family: Theme.font
-                                font.pixelSize: Theme.captionSize
+                                font.pixelSize: Theme.bodySize
+                                font.weight: Theme.weightSemibold
                                 elide: Text.ElideRight
                             }
                         }
@@ -2931,11 +2955,13 @@ Item {
         }
     }
 
+    Component { id: devicePage; DeviceSettings {} }
+
     Component {
         id: aboutPage
 
         ColumnLayout {
-            property real preferredContentWidth: 500
+            property real preferredContentWidth: 640
             width: parent.width
             spacing: Theme.spaceMedium
 

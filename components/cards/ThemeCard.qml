@@ -22,7 +22,7 @@ Item {
         id: artwork
         anchors.fill: parent
         anchors.margins: Theme.spaceXSmall
-        anchors.leftMargin: Math.max(Theme.spaceXSmall, root.width * 0.02 + 2)
+        anchors.leftMargin: Math.max(Theme.spaceXSmall, root.width * 0.02 + 5)
         anchors.rightMargin: anchors.leftMargin
         transform: Translate {
             x: root.neighborDirection * 2

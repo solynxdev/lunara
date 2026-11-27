@@ -536,15 +536,19 @@ OverlayWindow {
         Component {
             id: lockPreview
             Squircle {
-                radius: Theme.radiusCard
+                radius: Theme.radiusPanel
+                borderWidth: 1
+                borderColor: Theme.glassBorder
                 clipContent: true
 
                 LockView {
+                    x: 1
+                    y: 1
                     width: root.previewWidth
                     height: root.previewHeight
-                    scale: previewSpace.fit
+                    scale: Math.max(0.01, previewSpace.fit - 2 / Math.min(width, height))
                     transformOrigin: Item.TopLeft
-                    widgetRenderScale: previewSpace.fit
+                    widgetRenderScale: scale
                     screenName: editSession.screenName
                     interactive: false
                     editing: root.section === "objects"
