@@ -27,7 +27,7 @@ FocusScope {
     property bool trackingDrag: false
     property bool wasPresenting: false
     readonly property int slotsPerGroup: 10
-    property int confirmedIndex: 0
+    property int confirmedIndex: Math.max(0, activeIndex)
     readonly property int displayIndex: queuedIndex >= 0 ? queuedIndex
         : pendingIndex >= 0 ? pendingIndex : confirmedIndex
     readonly property int groupStart: Math.floor(displayIndex / slotsPerGroup) * slotsPerGroup

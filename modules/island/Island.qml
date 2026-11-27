@@ -165,6 +165,12 @@ PanelWindow {
                     root.requestActivate();
             });
         } else if (root.lastSurface !== "") {
+            if (root.lastSurface === "dashboard") {
+                root.hoverSuppressed = true;
+                root.hoverIntent = false;
+                intentTimer.stop();
+                graceTimer.stop();
+            }
             root.surfaceClosing = true;
             surfaceCloseTimer.restart();
         }
@@ -257,10 +263,6 @@ PanelWindow {
         intentTimer.stop();
     }
 
-    function cyclePlayer() {
-        const index = mediaPlayers.indexOf(popupPlayer);
-        chosenPlayer = mediaPlayers[(index + 1) % mediaPlayers.length];
-    }
 
     function reportTrack() {
         if (workspaceArmed && focused && !fullscreen && !mediaExpanded)
@@ -925,9 +927,9 @@ PanelWindow {
             id: hoverHandler
             cursorShape: root.surfaceHere || root.mediaExpanded ? Qt.ArrowCursor : Qt.PointingHandCursor
             onHoveredChanged: {
-                if (hovered)
+                if (!hovered)
                     root.hoverSuppressed = false;
-                if (root.surfaceHere || root.launcherHere)
+                if (root.surfaceHere || root.launcherHere || root.hoverSuppressed)
                     return;
                 if (hovered) {
                     graceTimer.stop();
@@ -1129,7 +1131,7 @@ PanelWindow {
                 readonly property real reveal: Motion.reveal(cardContent.width, 164,
                     Math.max(165, (root.customExpanded ? root.expandedSize.width : 392) * 0.94))
                 enabled: showing && reveal >= 0.8
-                opacity: reveal
+                opacity: showing ? 1 : reveal
 
                 Row {
                     id: peekLeft
@@ -1137,7 +1139,7 @@ PanelWindow {
                     anchors.verticalCenter: parent.verticalCenter
                     spacing: Theme.gap
                     opacity: peekContent.showing ? 1 : 0
-                    Behavior on opacity { NumberAnimation { duration: peekContent.showing ? Motion.contentIn : Motion.contentOut; easing.type: Motion.easeOut } }
+                    Behavior on opacity { enabled: !peekContent.showing; NumberAnimation { duration: Motion.contentOut; easing.type: Motion.easeOut } }
 
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
@@ -1171,7 +1173,7 @@ PanelWindow {
                     spacing: 6
                     visible: Config.showMedia && root.player !== null
                     opacity: peekContent.showing ? 1 : 0
-                    Behavior on opacity { NumberAnimation { duration: peekContent.showing ? Motion.contentIn : Motion.contentOut; easing.type: Motion.easeOut } }
+                    Behavior on opacity { enabled: !peekContent.showing; NumberAnimation { duration: Motion.contentOut; easing.type: Motion.easeOut } }
 
                     Text {
                         Layout.fillWidth: true
@@ -1237,7 +1239,7 @@ PanelWindow {
                                 event.accepted = delta !== 0;
                             }
                         }
-                        Behavior on opacity { NumberAnimation { duration: peekContent.showing ? Motion.contentIn : Motion.contentOut; easing.type: Motion.easeOut } }
+                        Behavior on opacity { enabled: !peekContent.showing; NumberAnimation { duration: Motion.contentOut; easing.type: Motion.easeOut } }
                     }
 
                     GlyphButton {
@@ -1311,7 +1313,7 @@ PanelWindow {
                         tint: Notif.unread > 0 ? Theme.m3Primary : Theme.m3OnSurfaceVariant
                         badge: Notif.unread > 0
                         opacity: peekContent.showing ? 1 : 0
-                        Behavior on opacity { NumberAnimation { duration: peekContent.showing ? Motion.contentIn + 4 * Motion.stagger : Motion.contentOut; easing.type: Motion.easeOut } }
+                        Behavior on opacity { enabled: !peekContent.showing; NumberAnimation { duration: Motion.contentOut; easing.type: Motion.easeOut } }
                         onClicked: Ui.openNotifications(root.screenName)
                     }
                 }
@@ -1323,16 +1325,16 @@ PanelWindow {
                 player: visible ? root.popupPlayer : null
                 expanded: root.mediaExpanded
                 bottomEdge: root.bottomEdge
-                multiplePlayers: root.mediaPlayers.length > 1
+                players: root.mediaPlayers
                 enabled: root.mode === "media"
                 visible: opacity > 0 && !root.launcherHere
                 property real presence: enabled ? 1 : 0
-                opacity: presence * Motion.reveal(width, 174, 302)
+                opacity: presence
                 Behavior on presence {
                     NumberAnimation { duration: mediaContent.enabled ? Motion.contentIn : Motion.contentOut; easing.type: Motion.easeOut }
                 }
                 onToggleExpanded: root.toggleMedia()
-                onSwitchPlayer: root.cyclePlayer()
+                onPlayerSelected: (player) => root.chosenPlayer = player
             }
 
             NotificationBanner {
@@ -1348,7 +1350,7 @@ PanelWindow {
                 remaining: IslandState.notificationRatio
                 enabled: root.mode === "notification" || root.mode === "critical"
                 visible: opacity > 0 && !root.launcherHere
-                opacity: presence * Motion.reveal(width, 174, 354)
+                opacity: presence
                 Behavior on presence {
                     NumberAnimation { duration: notificationContent.enabled ? Motion.contentIn : Motion.contentOut; easing.type: Motion.easeOut }
                 }
@@ -1385,7 +1387,7 @@ PanelWindow {
                 opacity: enabled ? 1 : 0
                 scale: enabled ? 1 : 0.97
 
-                Behavior on opacity { NumberAnimation { duration: osdContent.enabled ? Motion.contentIn : Motion.contentOut; easing.type: Motion.easeOut } }
+                Behavior on opacity { enabled: !osdContent.enabled; NumberAnimation { duration: Motion.contentOut; easing.type: Motion.easeOut } }
                 Behavior on scale { NumberAnimation { duration: osdContent.enabled ? Motion.contentIn : Motion.contentOut; easing.type: Motion.easeOut } }
 
                 Text {
@@ -1438,7 +1440,8 @@ PanelWindow {
                 opacity: enabled ? 1 : 0
 
                 Behavior on opacity {
-                    NumberAnimation { duration: osdWorkspace.enabled ? Motion.contentIn : Motion.contentOut; easing.type: Motion.easeOut }
+                    enabled: !osdWorkspace.enabled
+                    NumberAnimation { duration: Motion.contentOut; easing.type: Motion.easeOut }
                 }
 
                 Text {
@@ -1458,7 +1461,7 @@ PanelWindow {
                 Text {
                     id: groupBadge
                     visible: !osdWorkspace.namedOnly
-                    x: (parent.width - osdWorkspace.preferredWidth + 2 * Theme.gap) / 2
+                    x: 0
                     anchors.verticalCenter: parent.verticalCenter
                     width: osdWorkspace.groupWidth
                     horizontalAlignment: Text.AlignHCenter
@@ -1472,10 +1475,10 @@ PanelWindow {
 
                 WorkspaceCarousel {
                     visible: !osdWorkspace.namedOnly
-                    anchors.left: groupBadge.right
-                    anchors.leftMargin: Theme.gap
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: Math.max(1, osdWorkspace.preferredWidth - osdWorkspace.groupWidth - 3 * Theme.gap)
+                    anchors.centerIn: parent
+                    anchors.horizontalCenterOffset: Math.min(osdWorkspace.groupWidth / 2 + Theme.gap,
+                        Math.max(0, (parent.width - 3 * Theme.controlHeight) / 2))
+                    width: Math.max(1, Math.min(parent.width, osdWorkspace.preferredWidth - osdWorkspace.groupWidth - 3 * Theme.gap))
                     height: Math.min(parent.height, implicitHeight)
                     activeIndex: osdWorkspace.activeIndex
                     totalSlots: osdWorkspace.numbered ? 100 : 10
@@ -1551,7 +1554,7 @@ PanelWindow {
                     sourceComponent: launcherComponent
                     z: 20
                     property real presence: root.launcherHere ? 1 : 0
-                    opacity: presence * Motion.reveal(cardContent.height - Theme.barHeight, Theme.spaceMedium, 146)
+                    opacity: presence
                     Behavior on presence {
                         enabled: !root.launcherHere
                         NumberAnimation { duration: Motion.contentOut; easing.type: Motion.easeOut }
@@ -1597,9 +1600,6 @@ PanelWindow {
                 Item {
                     id: surfaceBody
                     readonly property bool dashboard: root.surfaceKind === "dashboard"
-                    readonly property real dashboardReveal: Math.min(
-                        Motion.reveal(parent.width, width * 0.42, width * 0.97),
-                        Motion.reveal(parent.height, height * 0.50, height * 0.95))
                     anchors.horizontalCenter: parent.horizontalCenter
                     // Conditional opposing anchors can briefly be active together
                     // during an edge change and overwrite the loader's height.
@@ -1611,8 +1611,7 @@ PanelWindow {
                         : Math.max(Math.min(204, root.surfacePreferredHeight), parent.height)
                     z: 30
                     property real presence: root.surfaceHere ? 1 : 0
-                    opacity: presence * (dashboard ? dashboardReveal
-                        : Motion.reveal(cardContent.height - Theme.barHeight, Theme.spaceMedium, 116))
+                    opacity: presence
 
                     transform: Translate {
                         y: -root.inward * Theme.gap * (1 - surfaceBody.opacity)

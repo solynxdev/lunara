@@ -82,6 +82,25 @@ Item {
     }
 
     Repeater {
+        model: root.numbered && root.count > 0 ? 2 * root.visibleEachSide : 0
+        delegate: Rectangle {
+            required property int index
+            readonly property int slot: index < root.visibleEachSide ? index - root.visibleEachSide
+                : root.count + index - root.visibleEachSide
+            readonly property real distance: slot - root.center
+            width: root.chipDiameter * 0.40
+            height: width
+            radius: width / 2
+            x: (root.width - width) / 2 + root.trackDistance(distance) * root.step
+            y: (root.height - height) / 2
+                + (1 - Math.cos(distance * 0.16)) * root.bend / root.curvature
+            color: Theme.m3OutlineVariant
+            opacity: 0.42 * Util.clamp(root.visibleEachSide + 0.6 - Math.abs(distance), 0, 1)
+            visible: opacity > 0
+        }
+    }
+
+    Repeater {
         model: root.windowCount
 
         delegate: Item {

@@ -10,9 +10,10 @@ Item {
     property bool expanded: false
     property bool embedded: false
     property bool bottomEdge: false
-    property bool multiplePlayers: false
+    property var players: []
+    readonly property bool multiplePlayers: players.length > 1
     signal toggleExpanded()
-    signal switchPlayer()
+    signal playerSelected(var player)
 
     readonly property bool activePlayer: !!player
     readonly property bool playing: activePlayer && player.isPlaying
@@ -171,12 +172,16 @@ Item {
         height: Theme.controlHeight
         spacing: Theme.gap
 
-        CanvasButton {
+        Controls.ComboBox {
             visible: root.multiplePlayers
-            text: root.identity + "   ↻"
+            Layout.preferredWidth: 128
             Layout.maximumWidth: 128
-            Accessible.name: "Switch media player"
-            onClicked: root.switchPlayer()
+            model: root.players.map(player => player.identity || player.dbusName || "Media player")
+            currentIndex: root.players.indexOf(root.player)
+            font.family: Theme.font
+            font.pixelSize: Theme.labelSize
+            Accessible.name: "Media player"
+            onActivated: (index) => root.playerSelected(root.players[index])
         }
 
         Text {
@@ -204,7 +209,6 @@ Item {
             value: root.progress * root.duration
             step: 0
             keyboardStep: 5
-            live: false
             formatValue: (seconds) => Util.timeText(seconds)
             onMoved: (seconds) => root.player.position = seconds
         }

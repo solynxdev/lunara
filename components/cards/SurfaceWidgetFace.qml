@@ -57,9 +57,6 @@ Item {
         precision: Config.clockShowSeconds ? SystemClock.Seconds : SystemClock.Minutes
     }
 
-    function cyclePlayer() {
-        selectedPlayer = players[(players.indexOf(player) + 1) % players.length];
-    }
 
     function openCompact() {
         switch (kind) {
@@ -217,8 +214,8 @@ Item {
                 expanded: true
                 embedded: true
                 player: root.player
-                multiplePlayers: root.players.length > 1
-                onSwitchPlayer: root.cyclePlayer()
+                players: root.players
+                onPlayerSelected: (player) => root.selectedPlayer = player
             }
             ColumnLayout {
                 Layout.alignment: Qt.AlignHCenter | Qt.AlignVCenter

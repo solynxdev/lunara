@@ -25,7 +25,7 @@ Item {
 
     property real preview: 0
     property bool mouseFocus: false
-    readonly property real displayValue: !live && pointer.pressed ? preview : value
+    readonly property real displayValue: pointer.pressed ? preview : value
     readonly property string valueText: formatValue(displayValue)
     readonly property bool showValue: alwaysShowValue || pointer.containsMouse || pointer.pressed
         || (activeFocus && !mouseFocus)
@@ -191,8 +191,9 @@ Item {
             }
         }
         onReleased: (mouse) => {
-            if (!root.live)
-                root.moved(root.valueAt(mouse.x));
+            const finalValue = root.valueAt(mouse.x);
+            if (!root.live || finalValue !== root.preview)
+                root.moved(finalValue);
             root.gestureFinished(false);
         }
         onCanceled: root.gestureFinished(true)
