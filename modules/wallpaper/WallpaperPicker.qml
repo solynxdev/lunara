@@ -109,7 +109,11 @@ OverlayWindow {
     readonly property bool reelKeys: open && browsing && !searchBox.activeFocus && !optionsOpen
     property string colorFilter: ""
     property var displayColors: ({})
-    readonly property var colorRanks: Object.fromEntries(Wallpaper.colorGroups.map((group, i) => [group[0], i]))
+    readonly property var colorRanks: {
+        const ranks = {};
+        Wallpaper.colorGroups.forEach((group, index) => ranks[group[0]] = index);
+        return ranks;
+    }
     readonly property var results: {
         const query = search.trim().toLowerCase().split(/\s+/).filter(term => term);
         return Wallpaper.files.filter(path => (Wallpaper.isVideo(path) === (!lockEditor && mediaFilter === "live"))
