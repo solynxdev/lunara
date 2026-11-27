@@ -6,6 +6,8 @@ import "../../../"
 UsageFaceGraphBase {
     id: root
 
+    readonly property var blurBackdrop: usage.blurBackdrop
+
     readonly property var samples: root.track ? root.track.ramPercent : []
     readonly property var gbSamples: root.track ? root.track.ramGb : []
     property real rawRamGb: root.lastOf(root.gbSamples)
@@ -13,6 +15,7 @@ UsageFaceGraphBase {
     Behavior on ramUsedGb { enabled: root.visible; NumberAnimation { duration: 800; easing.type: Easing.OutQuint } }
 
     SystemUsageGraph {
+        id: usage
         anchors.fill: parent
         blurred: true
         bgOpacity: ThemeBackend.elementOpacity

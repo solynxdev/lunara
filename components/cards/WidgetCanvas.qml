@@ -186,24 +186,38 @@ Item {
             x: Util.clamp(origin.x + dx, 0, Math.max(0, root.width - width))
             y: Util.clamp(origin.y + dy, 0, Math.max(0, root.height - height))
             rotation: layout.angle + (preview?.angle ?? item?.dragAngle ?? 0)
-            readonly property bool hasBlurBackdrop: layout.visible && layout.opacity > 0
-                && !["visualizer", "text", "dateWidget"].includes(definition.kind)
-                && !(definition.kind === "clockWidget" && ["digital", "minimal", "lockscreen", "stretched"].includes(layout.style))
-                && !(definition.kind === "mediaWidget" && layout.style === "simpleLyrics")
+            readonly property var backdrop: item?.blurBackdrop ?? null
+            readonly property bool hasBlurBackdrop: layout.visible && layout.opacity > 0 && !!backdrop
+                && backdrop.visible && backdrop.color.a > 0 && backdrop.color.a < 1
+            readonly property real backdropScale: item?.faceScale ?? 1
+            readonly property real backdropAngle: rotation + (backdrop?.rotation ?? 0)
+            readonly property size blurSize: Qt.size((backdrop?.width ?? 0) * backdropScale,
+                (backdrop?.height ?? 0) * backdropScale)
+            readonly property real blurRadius: Math.min((backdrop?.radius ?? 0) * backdropScale,
+                blurSize.width / 2, blurSize.height / 2)
+            readonly property bool blurIsCircle: Math.abs(blurSize.width - blurSize.height) < 0.01
+                && Math.abs(blurSize.width / 2 - blurRadius) < 0.01
+            readonly property real blurRotation: blurIsCircle ? 0 : backdropAngle
             readonly property rect blurBounds: {
-                const angle = rotation * Math.PI / 180;
+                if (!hasBlurBackdrop)
+                    return Qt.rect(0, 0, 0, 0);
+                const angle = blurRotation * Math.PI / 180;
                 const cos = Math.abs(Math.cos(angle));
                 const sin = Math.abs(Math.sin(angle));
-                const across = sin > cos ? height : width;
-                const along = sin > cos ? width : height;
-                const fit = Math.min(width / Math.max(1, across * cos + along * sin),
-                    height / Math.max(1, across * sin + along * cos));
-                const glassWidth = across * fit;
-                const glassHeight = along * fit;
-                return Qt.rect(x + root.stackOffset.x + (width - glassWidth) / 2,
-                    y + root.stackOffset.y + (height - glassHeight) / 2, glassWidth, glassHeight);
+                const innerWidth = blurSize.width - 2 * blurRadius;
+                const innerHeight = blurSize.height - 2 * blurRadius;
+                const glassWidth = cos * innerWidth + sin * innerHeight + 2 * blurRadius;
+                const glassHeight = sin * innerWidth + cos * innerHeight + 2 * blurRadius;
+                const center = backdrop.mapToItem(object, backdrop.width / 2, backdrop.height / 2);
+                const offsetX = center.x - width / 2;
+                const offsetY = center.y - height / 2;
+                const radians = rotation * Math.PI / 180;
+                return Qt.rect(x + root.stackOffset.x + (width - glassWidth) / 2
+                        + offsetX * Math.cos(radians) - offsetY * Math.sin(radians),
+                    y + root.stackOffset.y + (height - glassHeight) / 2
+                        + offsetX * Math.sin(radians) + offsetY * Math.cos(radians),
+                    glassWidth, glassHeight);
             }
-            readonly property bool roundBackdrop: ["material", "analog", "materialAnalog", "circle", "round", "smooth", "lumen", "wave"].includes(layout.style)
 
             parent: root.stackParent || root
             z: layout.layer + (root.stackParent && !root.shared ? 0.01 : 0)
@@ -217,6 +231,8 @@ Item {
                 readonly property real dragAngle: handle.angleOffset
                 readonly property real dragWidth: handle.widthOffset
                 readonly property real dragHeight: handle.heightOffset
+                readonly property var blurBackdrop: face.item?.blurBackdrop ?? null
+                readonly property real faceScale: face.item?.faceScale ?? 1
                 readonly property bool wantsKeyboardFocus: !!face.item?.wantsKeyboardFocus
                 property real arrival: 0
                 readonly property var sharedPreview: root.shared && root.editor
@@ -306,6 +322,8 @@ Item {
                     id: ordinaryFace
 
                     Item {
+                        readonly property alias blurBackdrop: loadedFace.blurBackdrop
+                        readonly property alias faceScale: loadedFace.scale
                         readonly property alias faceLimits: loadedFace.faceLimits
                         readonly property alias wantsKeyboardFocus: loadedFace.wantsKeyboardFocus
 

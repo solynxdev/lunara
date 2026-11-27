@@ -5,6 +5,8 @@ import "../"
 Item {
     id: root
 
+    readonly property alias blurBackdrop: glassBacking
+
     property var history: []
     property var statsSource: history
     property var formatValue: function(v) { return Math.round(v) + "%"; }
@@ -94,6 +96,7 @@ Item {
     Component.onCompleted: uploadHistory()
 
     Rectangle {
+        id: glassBacking
         anchors.fill: parent
         radius: root.cardRadius
         color: cardGlass.active ? "transparent" : Qt.alpha(root.colorBase, root.bgOpacity)

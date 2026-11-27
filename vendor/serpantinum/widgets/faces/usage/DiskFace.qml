@@ -6,6 +6,8 @@ import "../../../"
 UsageFaceBase {
     id: root
 
+    readonly property var blurBackdrop: usage.blurBackdrop
+
     property real rawDisk: isNaN(SysData.diskPercent) ? 0.0 : SysData.diskPercent / 100.0
     property real diskUsagePercent: rawDisk
     Behavior on diskUsagePercent { enabled: root.visible; NumberAnimation { duration: 800; easing.type: Easing.OutQuint } }
@@ -14,6 +16,7 @@ UsageFaceBase {
     property string diskTotalText: SysData.diskTotalGb > 0 ? (SysData.diskTotalGb.toFixed(1) + "G") : ""
 
     SystemUsageCard {
+        id: usage
         anchors.fill: parent
         blurred: true
         bgOpacity: ThemeBackend.elementOpacity

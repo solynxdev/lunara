@@ -40,6 +40,7 @@ Item {
         : kind === "calendar" ? Theme.m3SurfaceHigh : Theme.m3TertiaryContainer
     readonly property color chipTone: Qt.alpha(foreground, 0.14)
     readonly property var faceLimits: upstreamLoader.item || faceLoader.item
+    readonly property var blurBackdrop: faceLimits?.blurBackdrop ?? null
     readonly property var faces: ({
         dateWidget: dateFace, calendar: calendarFace, mediaWidget: mediaFace, weather: weatherFace,
         notifications: notificationFace, resources: resourceFallback

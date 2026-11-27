@@ -9,6 +9,8 @@ import "../../../"
 
 Item {
     id: root
+
+    readonly property Rectangle blurBackdrop: artMaskedContainer.visible && bgArtImg.opacity >= 1 ? null : bgContainer
     anchors.fill: parent
     clip: true
 

@@ -7,6 +7,8 @@ import "../../../"
 
 Item {
     id: root
+
+    readonly property alias blurBackdrop: pillBackground
     anchors.fill: parent
     clip: true
 

@@ -7,6 +7,8 @@ import "../../../../.." as Lunara
 
 Item {
     id: root
+
+    readonly property alias blurBackdrop: glassBacking
     anchors.fill: parent
     clip: true
 
@@ -21,6 +23,7 @@ Item {
     property bool isRound: false
 
     Rectangle {
+        id: glassBacking
         anchors.fill: parent
         color: Qt.alpha(ThemeBackend.surface0, ThemeBackend.elementOpacity)
         radius: ThemeBackend.clampedBorderRadius

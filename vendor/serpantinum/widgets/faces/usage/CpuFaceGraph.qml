@@ -6,12 +6,15 @@ import "../../../"
 UsageFaceGraphBase {
     id: root
 
+    readonly property var blurBackdrop: usage.blurBackdrop
+
     readonly property var samples: root.track ? root.track.cpu : []
     property real rawCpu: root.lastOf(root.samples)
     property real cpuUsage: rawCpu
     Behavior on cpuUsage { enabled: root.visible; NumberAnimation { duration: 800; easing.type: Easing.OutQuint } }
 
     SystemUsageGraph {
+        id: usage
         anchors.fill: parent
         blurred: true
         bgOpacity: ThemeBackend.elementOpacity

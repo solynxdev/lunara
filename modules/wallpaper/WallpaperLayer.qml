@@ -4,6 +4,7 @@ import Quickshell.Wayland
 import Quickshell.Hyprland
 import QtQuick
 import QtQuick.Effects
+import "BlurFootprint.js" as BlurFootprint
 
 // One full-screen layer per monitor, below every window. This replaces a
 // separate wallpaper daemon and follows the same current image everywhere.
@@ -117,13 +118,34 @@ PanelWindow {
             WlrLayershell.namespace: "lunara-widgets"
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
 
-            BackgroundEffect.blurRegion: Region {
+            readonly property bool cardinal: Math.abs(modelData.blurRotation % 90) < 0.001
+            readonly property var bands: cardinal || !visible ? [] : BlurFootprint.bands(
+                footprint, modelData.blurSize, modelData.blurRadius, modelData.blurRotation,
+                leftEdge, topEdge, rightEdge, bottomEdge)
+
+            BackgroundEffect.blurRegion: cardinal ? roundedRegion : rotatedRegion
+
+            Region {
+                id: roundedRegion
                 x: Math.floor(widgetBlur.footprint.x) - widgetBlur.leftEdge
                 y: Math.floor(widgetBlur.footprint.y) - widgetBlur.topEdge
-                width: Math.ceil(widgetBlur.footprint.width)
-                height: Math.ceil(widgetBlur.footprint.height)
-                radius: Math.round(widgetBlur.modelData.roundBackdrop
-                    ? Math.min(width, height) / 2 : Math.min(Theme.radiusCard, Math.min(width, height) / 2))
+                width: Math.ceil(widgetBlur.footprint.x + widgetBlur.footprint.width) - Math.floor(widgetBlur.footprint.x)
+                height: Math.ceil(widgetBlur.footprint.y + widgetBlur.footprint.height) - Math.floor(widgetBlur.footprint.y)
+                radius: Math.round(Math.min(widgetBlur.modelData.blurRadius, width / 2, height / 2))
+            }
+
+            Region { id: rotatedRegion }
+
+            Instantiator {
+                model: widgetBlur.bands
+                delegate: Region {
+                    required property rect modelData
+                    x: modelData.x
+                    y: modelData.y
+                    width: modelData.width
+                    height: modelData.height
+                }
+                onObjectAdded: (_, band) => rotatedRegion.regions.push(band)
             }
         }
     }

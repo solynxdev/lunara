@@ -6,6 +6,8 @@ import "../"
 Item {
     id: root
 
+    readonly property alias blurBackdrop: glassBacking
+
     property real value: 0.0
     property color colorBase: ThemeBackend.surface0
     property color colorFill: ThemeBackend.mauve
@@ -121,6 +123,7 @@ Item {
     }
 
     Rectangle {
+        id: glassBacking
         anchors.fill: parent
         radius: root.cardRadius
         color: cardGlass.active ? "transparent" : Qt.alpha(root.colorBase, root.bgOpacity)

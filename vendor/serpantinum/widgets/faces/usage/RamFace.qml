@@ -6,6 +6,8 @@ import "../../../"
 UsageFaceBase {
     id: root
 
+    readonly property var blurBackdrop: usage.blurBackdrop
+
     property real rawRam: isNaN(SysData.ramPercent) ? 0.0 : SysData.ramPercent / 100.0
     property real ramUsage: rawRam
     Behavior on ramUsage { enabled: root.visible; NumberAnimation { duration: 800; easing.type: Easing.OutQuint } }
@@ -15,6 +17,7 @@ UsageFaceBase {
     Behavior on ramUsedGb { enabled: root.visible; NumberAnimation { duration: 800; easing.type: Easing.OutQuint } }
 
     SystemUsageCard {
+        id: usage
         anchors.fill: parent
         blurred: true
         bgOpacity: ThemeBackend.elementOpacity

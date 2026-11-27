@@ -44,3 +44,5 @@ Set `background` in the theme's `theme.conf.user` to a readable image path to us
 Appearance → Glass controls blur for shell surfaces and desktop widgets separately.
 For Hyprglass, enable layer effects in the plugin and whitelist `lunara-island`,
 `lunara-overlay`, `lunara-desktop-menu`, and `lunara-widgets` with `mask_mode = "region"`.
+Use a separate Hyprglass preset with `xray = true` for `lunara-island` to
+keep the notch sampling the wallpaper and background layers as apps move beneath it.

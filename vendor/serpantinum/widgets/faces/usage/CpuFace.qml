@@ -6,11 +6,14 @@ import "../../../"
 UsageFaceBase {
     id: root
 
+    readonly property var blurBackdrop: usage.blurBackdrop
+
     property real rawCpu: isNaN(SysData.cpu) ? 0.0 : SysData.cpu / 100.0
     property real cpuUsage: rawCpu
     Behavior on cpuUsage { enabled: root.visible; NumberAnimation { duration: 800; easing.type: Easing.OutQuint } }
 
     SystemUsageCard {
+        id: usage
         anchors.fill: parent
         blurred: true
         bgOpacity: ThemeBackend.elementOpacity

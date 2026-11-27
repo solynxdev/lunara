@@ -11,6 +11,8 @@ import "../../../"
 
 Item {
     id: root
+
+    readonly property alias blurBackdrop: bgContainer
     anchors.fill: parent
 
     property bool previewMode: false
