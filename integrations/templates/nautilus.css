@@ -1,14 +1,29 @@
 
 window.nautilus-window {
-  --window-bg-color: {{surface_rgba_gui}};
-  --window-fg-color: {{text}};
-  --view-bg-color: transparent;
-  --view-fg-color: {{text}};
-  --sidebar-bg-color: {{mantle_rgba_gui}};
-  --sidebar-backdrop-color: {{mantle_rgba_gui}};
-  --headerbar-bg-color: transparent;
-  --headerbar-backdrop-color: transparent;
-  --accent-bg-color: {{accent}};
-  --accent-fg-color: {{accentText}};
-  --accent-color: {{accent}};
+  --window-bg-color: {{nautilus_window}};
+  --window-fg-color: {{nautilus_text}};
+  --view-bg-color: {{nautilus_view}};
+  --view-fg-color: {{nautilus_text}};
+  --sidebar-bg-color: {{nautilus_sidebar}};
+  --sidebar-backdrop-color: {{nautilus_sidebar}};
+  --sidebar-fg-color: {{nautilus_text}};
+  --sidebar-border-color: {{nautilus_line}};
+  --secondary-sidebar-bg-color: {{nautilus_sidebar}};
+  --secondary-sidebar-backdrop-color: {{nautilus_sidebar}};
+  --secondary-sidebar-fg-color: {{nautilus_text}};
+  --headerbar-bg-color: {{nautilus_window}};
+  --headerbar-backdrop-color: {{nautilus_window}};
+  --headerbar-fg-color: {{nautilus_text}};
+  --headerbar-border-color: {{nautilus_line}};
+  --card-bg-color: {{nautilus_raised}};
+  --card-fg-color: {{nautilus_text}};
+  --dialog-bg-color: {{nautilus_raised}};
+  --dialog-fg-color: {{nautilus_text}};
+  --popover-bg-color: {{nautilus_raised}};
+  --popover-fg-color: {{nautilus_text}};
+  --accent-bg-color: {{nautilus_accent}};
+  --accent-fg-color: {{nautilus_on_accent}};
+  --accent-color: {{nautilus_accent}};
+  background-color: var(--window-bg-color);
+  color: var(--window-fg-color);
 }

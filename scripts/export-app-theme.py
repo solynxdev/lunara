@@ -283,7 +283,27 @@ def resolve_palette(config: dict) -> dict:
     faint = readable_foreground(pick("overlay1", "overlay0"), surface, 3.0)
     accent = readable_foreground(accent, surface, 3.0)
 
+    roles = theme.get("roles") or {}
+    material = {
+        prop: roles[key]
+        for prop, key in {
+            "m3Background": "surface",
+            "m3SurfaceLow": "surface_container_low",
+            "m3Surface": "surface_container",
+            "m3SurfaceHigh": "surface_container_high",
+            "m3OnSurface": "on_surface",
+            "m3OutlineVariant": "outline_variant",
+            "m3Primary": "primary",
+            "m3OnPrimary": "on_primary",
+        }.items()
+        if isinstance(roles.get(key), str)
+    }
+    if accent_override:
+        material["m3Primary"] = accent
+        material["m3OnPrimary"] = readable_foreground("#ffffff", accent)
+
     return {
+        **material,
         "theme_id": theme.get("id") or theme_id,
         "theme_name": theme.get("name") or theme_id,
         "dark": dark,
@@ -368,8 +388,17 @@ def toml_string(value: str) -> str:
 
 
 def placeholders(palette: dict, opts: dict, config: dict) -> dict:
+    out: dict[str, str] = {
+        "nautilus_window": token_color("m3Surface", palette, "mantle"),
+        "nautilus_view": token_color("m3Background", palette, "surface"),
+        "nautilus_sidebar": token_color("m3SurfaceLow", palette, "mantle"),
+        "nautilus_raised": token_color("m3SurfaceHigh", palette, "surface2"),
+        "nautilus_text": token_color("m3OnSurface", palette, "text"),
+        "nautilus_line": token_color("m3OutlineVariant", palette, "line"),
+        "nautilus_accent": token_color("m3Primary", palette, "accent"),
+        "nautilus_on_accent": token_color("m3OnPrimary", palette, "accentText"),
+    }
     palette = {**palette, "surface": palette["mantle"]}
-    out: dict[str, str] = {}
     tokens = [
         "base", "mantle", "surface", "surface2", "text", "muted", "faint",
         "line", "accent", "accentText", "red", "green", "yellow", "blue",

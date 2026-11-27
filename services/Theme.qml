@@ -89,6 +89,8 @@ Singleton {
     property color m3Surface: "#1e1e2e"
     property color m3SurfaceHigh: "#313244"
     property color m3SurfaceHighest: "#45475a"
+    property color m3Background: "#1e1e2e"
+    property color m3InverseSurface: "#cdd6f4"
     property color m3SurfaceBright: "#2a2a3c"
     property color m3OnSurface: "#cdd6f4"
     property color m3OnSurfaceVariant: "#a6adc8"
@@ -111,6 +113,8 @@ Singleton {
     Behavior on m3Surface { ColorAnimation { duration: Motion.slow; easing.type: Motion.easeInOut } }
     Behavior on m3SurfaceHigh { ColorAnimation { duration: Motion.slow; easing.type: Motion.easeInOut } }
     Behavior on m3SurfaceHighest { ColorAnimation { duration: Motion.slow; easing.type: Motion.easeInOut } }
+    Behavior on m3Background { ColorAnimation { duration: Motion.slow; easing.type: Motion.easeInOut } }
+    Behavior on m3InverseSurface { ColorAnimation { duration: Motion.slow; easing.type: Motion.easeInOut } }
     Behavior on m3SurfaceBright { ColorAnimation { duration: Motion.slow; easing.type: Motion.easeInOut } }
     Behavior on m3OnSurface { ColorAnimation { duration: Motion.slow; easing.type: Motion.easeInOut } }
     Behavior on m3OnSurfaceVariant { ColorAnimation { duration: Motion.slow; easing.type: Motion.easeInOut } }
@@ -359,6 +363,8 @@ Singleton {
                 || colors.surface0 || fallback.colors.surface0,
             m3SurfaceHighest: role("surface_container_highest")
                 || colors.surface1 || fallback.colors.surface1,
+            m3Background: role("surface") || surfaceBase,
+            m3InverseSurface: role("inverse_surface") || textColor,
             m3SurfaceBright: role("surface_bright")
                 || root.mixHex(surfaceBase, textColor, 0.10),
             m3OnSurface: role("on_surface") || textColor,
@@ -421,6 +427,8 @@ Singleton {
         m3Surface = palette.m3Surface;
         m3SurfaceHigh = palette.m3SurfaceHigh;
         m3SurfaceHighest = palette.m3SurfaceHighest;
+        m3Background = palette.m3Background;
+        m3InverseSurface = palette.m3InverseSurface;
         m3SurfaceBright = palette.m3SurfaceBright;
         m3OnSurface = palette.m3OnSurface;
         m3OnSurfaceVariant = palette.m3OnSurfaceVariant;
@@ -460,7 +468,11 @@ Singleton {
             pink: p.pink,
             green: p.green, yellow: p.yellow,
             blue: p.blue, mauve: p.mauve,
-            peach: p.peach, teal: p.teal
+            peach: p.peach, teal: p.teal,
+            m3Background: p.m3Background, m3SurfaceLow: p.m3SurfaceLow,
+            m3Surface: p.m3Surface, m3SurfaceHigh: p.m3SurfaceHigh,
+            m3OnSurface: p.m3OnSurface, m3OutlineVariant: p.m3OutlineVariant,
+            m3Primary: p.m3Primary, m3OnPrimary: p.m3OnPrimary
         });
         if (exportProcess.running) {
             exportQueued = payload !== exportPayload || requestedExport !== runningExport;

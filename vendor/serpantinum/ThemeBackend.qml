@@ -6,35 +6,45 @@ import "../.." as Lunara
 Singleton {
     readonly property var wallpaperRoles: Lunara.Wallpaper.spatialPalette ? Lunara.Theme.targetPalette : null
 
+    function role(name) {
+        return wallpaperRoles?.[name] ?? Lunara.Theme[name];
+    }
+
     readonly property string fontFamily: Lunara.Theme.font
-    readonly property color text: wallpaperRoles?.m3OnSurface || Lunara.Theme.m3OnSurface
+    readonly property string iconFont: Lunara.Theme.iconFont
+    readonly property color text: role("m3OnSurface")
     readonly property color onSurface: text
-    readonly property color primary: Lunara.Theme.m3Primary
-    readonly property color mauve: wallpaperRoles?.m3Tertiary || Lunara.Theme.m3Tertiary
-    readonly property color surface0: wallpaperRoles?.m3SurfaceHigh || Lunara.Theme.m3SurfaceHigh
-    readonly property color surface1: wallpaperRoles?.m3SurfaceHigh || Lunara.Theme.m3SurfaceHigh
-    readonly property color surface2: wallpaperRoles?.m3SurfaceHighest || Lunara.Theme.m3SurfaceHighest
-    readonly property color mantle: wallpaperRoles?.mantle || Lunara.Theme.mantle
-    readonly property color crust: wallpaperRoles?.base || Lunara.Theme.base
-    readonly property color base: wallpaperRoles?.base || Lunara.Theme.base
-    readonly property color overlay0: wallpaperRoles?.faint || Lunara.Theme.faint
-    readonly property color overlay1: wallpaperRoles?.m3Outline || Lunara.Theme.m3Outline
-    readonly property color overlay2: wallpaperRoles?.m3OnSurfaceVariant || Lunara.Theme.m3OnSurfaceVariant
-    readonly property color subtext0: wallpaperRoles?.m3OnSurfaceVariant || Lunara.Theme.m3OnSurfaceVariant
-    readonly property color subtext1: wallpaperRoles?.m3OnSurfaceVariant || Lunara.Theme.m3OnSurfaceVariant
-    readonly property color green: Lunara.Theme.green
-    readonly property color red: Lunara.Theme.red
-    readonly property color blue: Lunara.Theme.blue
-    readonly property color teal: Lunara.Theme.teal
-    readonly property color yellow: Lunara.Theme.yellow
-    readonly property color pink: Lunara.Theme.pink
-    readonly property color peach: Lunara.Theme.peach
-    readonly property color sapphire: Lunara.Theme.m3Secondary
+    readonly property color primary: role("m3Primary")
+    readonly property color mauve: primary
+    readonly property color blue: primary
+    readonly property color sapphire: role("m3PrimaryContainer")
+    readonly property color peach: role("m3Tertiary")
+    readonly property color pink: role("m3TertiaryContainer")
+    readonly property color green: role("m3Secondary")
+    readonly property color teal: green
+    readonly property color yellow: role("m3SecondaryContainer")
+    readonly property color red: role("m3Error")
+    readonly property color surface0: role("m3Surface")
+    readonly property color surface1: role("m3SurfaceHigh")
+    readonly property color surface2: role("m3SurfaceHighest")
+    readonly property color mantle: role("m3SurfaceLow")
+    readonly property color crust: role("m3Background")
+    readonly property color base: role("m3SurfaceLowest")
+    readonly property color overlay0: role("m3InverseSurface")
+    readonly property color overlay1: overlay0
+    readonly property color overlay2: overlay0
+    readonly property color subtext0: role("m3OnSurfaceVariant")
+    readonly property color subtext1: role("m3Outline")
     readonly property real borderRadius: Lunara.Theme.radiusCard
     readonly property real clampedBorderRadius: borderRadius
     readonly property real elementOpacity: Lunara.Theme.glassShell.a
     readonly property bool liquidGlass: false
-    readonly property var matugenColors: ({})
     readonly property var availableFontPaths: ({})
-    readonly property string iconFont: Lunara.Theme.iconFont
+    readonly property var matugenColors: ({
+        primary: String(primary),
+        primary_container: String(sapphire),
+        secondary: String(green),
+        tertiary: String(peach),
+        on_primary_container: String(role("m3OnPrimaryContainer"))
+    })
 }
