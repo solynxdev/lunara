@@ -198,7 +198,7 @@ Item {
             enabled: root.seekable
             alwaysShowValue: !root.seekable
             animatedProgress: true
-            wavePlaying: root.playing
+            wavePlaying: root.playing && !Config.reduceMotion
             Accessible.name: "Playback position"
             to: root.duration
             value: root.progress * root.duration

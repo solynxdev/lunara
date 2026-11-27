@@ -12,6 +12,7 @@ Item {
     id: root
 
     property string screenName: ""
+    Timer { id: clearConfirmation; interval: 4000 }
 
     readonly property real preferredWidth: 500
     property real listHeight: 96
@@ -84,11 +85,18 @@ Item {
                 onClicked: Notif.toggleDnd()
             }
             CanvasButton {
-                text: "Clear"
+                text: clearConfirmation.running ? "Clear all?" : "Clear"
                 quiet: true
                 enabled: Notif.history.length > 0
                 Accessible.name: "Clear notification history"
-                onClicked: Notif.clearAll()
+                onClicked: {
+                    if (clearConfirmation.running) {
+                        clearConfirmation.stop();
+                        Notif.clearAll();
+                    } else {
+                        clearConfirmation.start();
+                    }
+                }
             }
             CanvasButton {
                 glyph: "\uf00d"

@@ -10,6 +10,7 @@ Item {
     required property string glyph
     required property bool checked
     property string detail: ""
+    property string status: checked ? "On" : "Off"
     signal toggled()
     signal openDetails()
 
@@ -83,6 +84,7 @@ Item {
             leftPadding: Theme.spaceSmall
             rightPadding: Theme.spaceSmall
             Accessible.name: root.detail
+            Accessible.description: root.status
             onClicked: root.openDetails()
             HoverHandler { cursorShape: Qt.PointingHandCursor }
 
@@ -125,7 +127,8 @@ Item {
 
                     Text {
                         Layout.fillWidth: true
-                        text: root.checked ? "On" : "Off"
+                        text: root.status
+                        textFormat: Text.PlainText
                         color: root.checked ? Qt.alpha(Theme.m3OnPrimaryContainer, 0.78) : Theme.m3OnSurfaceVariant
                         font.family: Theme.font
                         font.pixelSize: Theme.captionSize
@@ -135,7 +138,7 @@ Item {
                 }
 
                 Text {
-                    visible: details.availableWidth >= 70
+                    visible: details.availableWidth >= 36
                     text: "\uf105"
                     color: root.checked ? Theme.m3OnPrimaryContainer : Theme.m3OnSurfaceVariant
                     font.family: Theme.iconFont

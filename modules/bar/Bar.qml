@@ -97,7 +97,6 @@ PanelWindow {
     function adjustVolume(delta) {
         if (!root.audio)
             return;
-        root.audio.muted = false;
         root.audio.volume = Util.clamp(root.audio.volume + delta, 0, 1);
     }
 

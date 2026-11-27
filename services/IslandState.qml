@@ -117,6 +117,21 @@ Singleton {
         dismissNotification();
     }
 
+    function replaceNotification(previous, updated) {
+        const wasCritical = previous.urgency === NotificationUrgency.Critical;
+        const isCritical = updated.urgency === NotificationUrgency.Critical;
+        if (wasCritical !== isCritical) {
+            removeNotification(updated.key);
+            pushNotification(updated);
+            return;
+        }
+        const replacement = entry => entry.key === updated.key ? updated : entry;
+        criticalQueue = criticalQueue.map(replacement);
+        notificationQueue = notificationQueue.map(replacement);
+        if (notification?.key === updated.key)
+            notification = updated;
+    }
+
     function removeNotification(key) {
         notificationQueue = notificationQueue.filter(entry => entry.key !== key);
         if (notification && notification.key === key)
@@ -195,7 +210,7 @@ Singleton {
 
     function showMedia(player, screen) {
         if (!player || (!player.isPlaying && !player.trackTitle) || !Config.mediaBanners || !Config.showMedia
-                || Lock.active || criticalActive || Ui.embeddedOpen || Ui.launcherOpen || Ui.wallpaperOpen)
+                || Lock.active || criticalActive || Ui.blocksFeedbackOn(screen))
             return;
         const signature = [player.dbusName || player.identity || "", player.uniqueId ?? "", player.trackTitle || "",
             player.trackArtist || "", player.trackAlbum || ""].join("\u001f");

@@ -21,18 +21,14 @@ Singleton {
         return Config.notificationSeconds * 1000;
     }
 
-    function add(notification) {
-        // Keeping the notification tracked stops the server from destroying it
-        // before the popup and history have copied what they need.
-        notification.tracked = true;
-
+    function snapshot(notification, state) {
         const actions = [];
         const source = notification.actions || [];
         for (let i = 0; i < source.length; i++)
             actions.push({ identifier: source[i].identifier, text: source[i].text });
 
-        const entry = {
-            key: String(Date.now()) + "-" + String(notification.id),
+        return {
+            key: state.key,
             id: notification.id,
             appName: notification.appName || "",
             appIcon: notification.appIcon || "",
@@ -42,18 +38,40 @@ Singleton {
             urgency: notification.urgency,
             actions: actions,
             notification: notification,
-            at: new Date(),
-            read: root.dnd && notification.urgency !== NotificationUrgency.Critical,
+            at: state.at,
+            read: state.read,
             timeout: timeoutFor(notification)
         };
 
+    }
+
+    function add(notification) {
+        notification.tracked = true;
+        if (history.some(entry => entry.notification === notification))
+            return;
+        const state = { key: String(Date.now()) + "-" + notification.id, at: new Date(), read: false };
+        const entry = snapshot(notification, state);
+        const refresh = () => {
+            const previous = root.history.find(item => item.notification === notification);
+            if (!previous)
+                return;
+            const updated = root.snapshot(notification, previous);
+            root.history = root.history.map(item => item === previous ? updated : item);
+            IslandState.replaceNotification(previous, updated);
+        };
+        const schedule = () => Qt.callLater(refresh);
+        notification.summaryChanged.connect(schedule);
+        notification.bodyChanged.connect(schedule);
+        notification.appNameChanged.connect(schedule);
+        notification.appIconChanged.connect(schedule);
+        notification.imageChanged.connect(schedule);
+        notification.actionsChanged.connect(schedule);
+        notification.urgencyChanged.connect(schedule);
+        notification.expireTimeoutChanged.connect(schedule);
         notification.closed.connect(() => {
-            entry.notification = null;
-            entry.image = "";
-            entry.actions = [];
-            if (root.history.includes(entry))
-                root.history = root.history.slice();
-            IslandState.removeNotification(entry.key);
+            root.history = root.history.map(item => item.key === state.key
+                ? Object.assign({}, item, { notification: null, image: "", actions: [] }) : item);
+            IslandState.removeNotification(state.key);
         });
 
         const oldest = history.length >= maxHistory ? history[maxHistory - 1] : null;

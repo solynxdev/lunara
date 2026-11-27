@@ -38,8 +38,7 @@ PanelWindow {
     readonly property bool fullscreen: monitor && monitor.activeWorkspace
         ? monitor.activeWorkspace.hasFullscreen
         : false
-    readonly property bool focused: Hyprland.focusedMonitor
-        && String(Hyprland.focusedMonitor.name) === screenName
+    readonly property bool focused: Ui.targetScreen("") === screenName
 
     // A switch is a compositor event with no user-visible feedback of its own.
     // Show the new workspace for about a second, on the focused monitor only,
@@ -385,6 +384,9 @@ PanelWindow {
     }
 
     readonly property bool criticalHere: IslandState.criticalActive && focused
+    readonly property bool criticalInPanel: criticalHere && (launcherHere || surfaceHere)
+    property real criticalInset: criticalInPanel ? Theme.controlHeight + Theme.gap : 0
+    Behavior on criticalInset { NumberAnimation { duration: Motion.contentIn; easing.type: Motion.easeOut } }
     readonly property bool notificationHere: IslandState.notificationActive && focused
     readonly property bool osdHere: IslandState.osd.visible
         && (IslandState.osd.screen === "" ? focused : IslandState.osd.screen === screenName)
@@ -455,9 +457,10 @@ PanelWindow {
     readonly property real targetHeight: {
         if (mode === "launcher")
             return Math.max(1, Math.min(600, root.screenHeight - Theme.spaceLarge,
-                Math.max(300, root.screenHeight * 0.64)));
+                Math.max(300, root.screenHeight * 0.64) + (criticalInPanel ? Theme.controlHeight + Theme.gap : 0)));
         if (mode === "surface")
-            return Math.min(root.surfacePreferredHeight, root.screenHeight - 24);
+            return Math.min(root.surfacePreferredHeight + (criticalInPanel ? Theme.controlHeight + Theme.gap : 0),
+                root.screenHeight - 24);
         if (mode === "critical" || mode === "notification")
             return notificationContent.implicitHeight;
         if (mode === "media")
@@ -1531,6 +1534,7 @@ PanelWindow {
                 id: launcherClip
                 anchors.fill: parent
                 anchors.margins: 1
+                anchors.bottomMargin: 1 + root.criticalInset
                 clip: root.launcherHere || root.launcherClosing
                 visible: clip
                 enabled: root.launcherHere
@@ -1562,10 +1566,31 @@ PanelWindow {
             // of this island, not windows. The loader keeps its final size while
             // the card springs around it, so the surface is revealed by the notch
             // rather than squeezed into it.
+            CanvasButton {
+                anchors.horizontalCenter: parent.horizontalCenter
+                anchors.bottom: parent.bottom
+                anchors.bottomMargin: Theme.spaceXSmall
+                z: 40
+                opacity: Motion.reveal(root.criticalInset, 0, Theme.controlHeight)
+                visible: opacity > 0
+                enabled: root.criticalInPanel
+                destructive: true
+                glyph: "\uf071"
+                text: IslandState.criticalQueue.length > 1
+                    ? IslandState.criticalQueue.length + " critical notifications" : "Critical notification"
+                onClicked: {
+                    if (root.surfaceKind === "notifications")
+                        Ui.closeNotifications();
+                    else
+                        Ui.openNotifications(root.screenName);
+                }
+            }
+
             Item {
                 id: surfaceClip
                 anchors.fill: parent
                 anchors.margins: 1
+                anchors.bottomMargin: 1 + root.criticalInset
                 clip: true
                 visible: root.surfaceMounted
 
@@ -1582,7 +1607,7 @@ PanelWindow {
                     // Keep the opening layout readable until the card clears its minimum.
                     width: dashboard ? Math.max(1, Math.min(root.surfacePreferredWidth, root.screenWidth - 48) - 2)
                         : Math.max(Math.min(548, root.surfacePreferredWidth, root.screenWidth - 48), parent.width)
-                    height: dashboard ? Math.max(1, Math.min(root.surfacePreferredHeight, root.screenHeight - 24) - 2)
+                    height: dashboard ? Math.max(1, Math.min(root.surfacePreferredHeight, root.screenHeight - 24 - root.criticalInset) - 2)
                         : Math.max(Math.min(204, root.surfacePreferredHeight), parent.height)
                     z: 30
                     property real presence: root.surfaceHere ? 1 : 0

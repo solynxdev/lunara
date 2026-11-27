@@ -24,6 +24,17 @@ Item {
         : players.find(item => item.isPlaying) || players[0] || null
     readonly property var audio: Pipewire.defaultAudioSink?.audio ?? null
     readonly property var bluetooth: Bluetooth.defaultAdapter
+    readonly property var wifiNetwork: {
+        for (const device of Networking.devices.values) {
+            if (device.type === DeviceType.Wifi) {
+                const connected = device.networks.values.find(network => network.connected);
+                if (connected)
+                    return connected;
+            }
+        }
+        return null;
+    }
+    readonly property var connectedBluetooth: bluetooth?.devices.values.filter(device => device.connected) || []
     readonly property var battery: UPower.displayDevice
     readonly property var monitor: screenName
         ? Hyprland.monitors.values.find(item => item.name === screenName) : Hyprland.focusedMonitor
@@ -148,7 +159,6 @@ Item {
                     value: (root.audio?.volume || 0) * 100
                     onMoved: (amount) => {
                         if (root.audio) {
-                            root.audio.muted = false;
                             root.audio.volume = amount / 100;
                         }
                     }
@@ -173,6 +183,7 @@ Item {
                     label: "Wi-Fi"
                     glyph: Util.wifiGlyph
                     detail: "Wi-Fi settings"
+                    status: !checked ? "Off" : root.wifiNetwork?.name || "Disconnected"
                     checked: Networking.wifiEnabled
                     onToggled: Networking.wifiEnabled = !Networking.wifiEnabled
                     onOpenDetails: Ui.openSettings("wifi", root.screenName)
@@ -186,6 +197,9 @@ Item {
                     label: "Bluetooth"
                     glyph: "\uf294"
                     detail: "Bluetooth settings"
+                    status: !checked ? "Off" : root.connectedBluetooth.length > 1
+                        ? root.connectedBluetooth.length + " connected"
+                        : root.connectedBluetooth[0]?.name || "Disconnected"
                     checked: root.bluetooth?.enabled ?? false
                     onToggled: if (root.bluetooth) root.bluetooth.enabled = !root.bluetooth.enabled
                     onOpenDetails: Ui.openSettings("bluetooth", root.screenName)
@@ -207,13 +221,31 @@ Item {
                 multiplePlayers: root.players.length > 1
                 onSwitchPlayer: root.cyclePlayer()
             }
-            Text {
-                Layout.fillWidth: true
+            ColumnLayout {
+                Layout.alignment: Qt.AlignHCenter | Qt.AlignVCenter
                 visible: !root.player
-                text: "Nothing playing"
-                font.family: Theme.font
-                font.pixelSize: Theme.bodySize
-                color: Theme.m3OnSurfaceVariant
+                spacing: Theme.spaceXSmall
+                Squircle {
+                    Layout.alignment: Qt.AlignHCenter
+                    implicitWidth: Theme.controlHeight
+                    implicitHeight: implicitWidth
+                    radius: Theme.radiusCard
+                    color: Theme.m3SurfaceHighest
+                    Text {
+                        anchors.centerIn: parent
+                        text: "\uf001"
+                        font.family: Theme.iconFont
+                        font.pixelSize: Theme.bodySize
+                        color: Theme.m3OnSurfaceVariant
+                    }
+                }
+                Text {
+                    Layout.alignment: Qt.AlignHCenter
+                    text: "Nothing playing"
+                    font.family: Theme.font
+                    font.pixelSize: Theme.labelSize
+                    color: Theme.m3OnSurfaceVariant
+                }
             }
         }
     }
@@ -284,6 +316,7 @@ Item {
                     Layout.preferredHeight: implicitHeight
                     activeIndex: root.workspace > 0 ? root.workspace - root.workspaceBase : -1
                     totalSlots: 100
+                    showLimitHints: true
                     screenName: root.screenName
                     draggable: true
                     occupied: index => Hyprland.workspaces.values.some(workspace => workspace.id === root.workspaceBase + index)

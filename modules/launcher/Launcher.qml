@@ -1,4 +1,5 @@
 import Quickshell
+import Quickshell.Io
 import "../.."
 import QtQuick
 import QtQuick.Controls as Controls
@@ -8,6 +9,7 @@ import QtQuick.Controls as Controls
 FocusScope {
     id: root
     focus: true
+    property string launchError: ""
 
     Keys.priority: Keys.BeforeItem
     Keys.onPressed: (event) => {
@@ -158,10 +160,7 @@ FocusScope {
         return scored;
     }
 
-    readonly property var gridResults: input.text.trim() === ""
-        ? apps
-        : results
-    readonly property var visibleResults: grid ? gridResults : results
+    readonly property var visibleResults: results
     readonly property string filterKey: (grid ? "grid:" : "list:") + input.text
     readonly property var visibleKeys: new Set(visibleResults.map(entry => entry.kind + ":" + entry.id))
     // Columns are derived from the grid's own width so the preview pane takes
@@ -222,25 +221,47 @@ FocusScope {
         return 0;
     }
 
+    function spawn(command, workingDirectory) {
+        launchError = "";
+        launcherProcess.launchArgs = [workingDirectory || "", ...command];
+        launcherProcess.running = true;
+    }
+
+    Process {
+        id: launcherProcess
+        property var launchArgs: []
+        command: ["python3", Quickshell.shellPath("scripts/launch-app.py"), ...launchArgs]
+        stderr: StdioCollector { id: launchOutput }
+        onExited: (code) => {
+            if (code === 0)
+                Ui.closeLauncher();
+            else
+                root.launchError = launchOutput.text.trim() || "Could not start the application.";
+        }
+    }
+
     function activate(index) {
-        if (index < 0 || index >= visibleResults.length)
+        if (launcherProcess.running || index < 0 || index >= visibleResults.length)
             return;
         const item = visibleResults[index];
-        Ui.closeLauncher();
+        if (item.kind !== "app" && item.kind !== "command")
+            Ui.closeLauncher();
 
         switch (item.kind) {
         case "command":
-            Quickshell.execDetached(["sh", "-c", item.command]);
+            spawn(["sh", "-c", item.command], "");
             break;
         case "app": {
             const entry = item.entry;
-            if (!entry)
+            if (!entry) {
+                launchError = "This application is no longer available.";
                 break;
+            }
 
             const command = entry.command;
 
             if (!command || command.length === 0) {
-                Ui.showToast("No command for " + item.name);
+                launchError = "No launch command for " + item.name;
                 break;
             }
 
@@ -252,10 +273,7 @@ FocusScope {
                 ? [Config.launcherTerminal, "--", ...args]
                 : args;
 
-            Quickshell.execDetached({
-                command: launchCommand,
-                workingDirectory: entry.workingDirectory
-            });
+            spawn(launchCommand, entry.workingDirectory);
 
             break;
         }
@@ -264,7 +282,7 @@ FocusScope {
             Theme.selectTheme(item.id);
             break;
         case "wallpaper":
-            Config.setWallpaper(item.path);
+            Wallpaper.setPath(item.path);
             break;
         case "settings":
             Ui.openSettings(item.tab);
@@ -291,6 +309,7 @@ FocusScope {
         function onLauncherOpenChanged() {
             if (Ui.launcherOpen) {
                 input.text = "";
+                root.launchError = "";
                 Ui.launcherIndex = 0;
                 Ui.launcherQuery = "";
                 Qt.callLater(() => input.forceActiveFocus());
@@ -326,7 +345,29 @@ FocusScope {
         Item {
             id: inputRow
             width: parent.width
-            height: Theme.controlHeight + 2 * Theme.spaceSmall
+            height: Theme.controlHeight + 2 * Theme.spaceSmall + errorSpace
+            property real errorSpace: root.launchError ? launchMessage.implicitHeight + Theme.gap : 0
+            Behavior on errorSpace { NumberAnimation { duration: Motion.contentIn; easing.type: Motion.easeOut } }
+
+            Text {
+                id: launchMessage
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.bottom: parent.bottom
+                anchors.leftMargin: Theme.spaceMedium
+                anchors.rightMargin: Theme.spaceMedium
+                text: root.launchError
+                textFormat: Text.PlainText
+                elide: Text.ElideRight
+                color: Theme.m3Error
+                font.family: Theme.font
+                font.pixelSize: Theme.labelSize
+                opacity: Motion.reveal(inputRow.errorSpace, 0, implicitHeight)
+                visible: opacity > 0
+                HoverHandler { id: launchMessageHover }
+                Controls.ToolTip.visible: launchMessageHover.hovered && launchMessage.truncated
+                Controls.ToolTip.text: root.launchError
+            }
 
             SurfaceInput {
                 id: input
@@ -335,7 +376,8 @@ FocusScope {
                     leftMargin: Theme.spaceMedium
                     right: modeChip.visible ? modeChip.left : parent.right
                     rightMargin: modeChip.visible ? Theme.gap : Theme.spaceMedium
-                    verticalCenter: parent.verticalCenter
+                    top: parent.top
+                    topMargin: Theme.spaceSmall
                 }
                 glyph: "\uf002"
                 placeholderText: "Search apps"
@@ -343,6 +385,7 @@ FocusScope {
 
                 onTextChanged: {
                     Ui.launcherQuery = text;
+                    root.launchError = "";
                     Ui.launcherIndex = 0;
                 }
 

@@ -9,6 +9,7 @@ FocusScope {
     property bool draggable: false
     property bool presenting: true
     property int entryIndex: -1
+    property bool showLimitHints: false
     property var occupied: (index) => false
     property string groupLabel: ""
     property string screenName: ""
@@ -148,6 +149,33 @@ FocusScope {
         trackingCenter: root.dragPosition
         tracking: root.trackingDrag
         onSelected: (index) => root.select(index)
+    }
+
+    Text {
+        anchors.left: parent.left
+        anchors.leftMargin: Theme.spaceSmall
+        anchors.verticalCenter: parent.verticalCenter
+        opacity: root.showLimitHints && root.displayIndex === 0 && width + Theme.gap < root.width / 3 ? 1 : 0
+        visible: opacity > 0
+        text: "Start"
+        color: Theme.m3OnSurfaceVariant
+        font.family: Theme.font
+        font.pixelSize: Theme.captionSize
+        Behavior on opacity { NumberAnimation { duration: Motion.fast } }
+    }
+
+    Text {
+        anchors.right: parent.right
+        anchors.rightMargin: Theme.spaceSmall
+        anchors.verticalCenter: parent.verticalCenter
+        opacity: root.showLimitHints && root.displayIndex === root.totalSlots - 1
+            && width + Theme.gap < root.width / 3 ? 1 : 0
+        visible: opacity > 0
+        text: "End"
+        color: Theme.m3OnSurfaceVariant
+        font.family: Theme.font
+        font.pixelSize: Theme.captionSize
+        Behavior on opacity { NumberAnimation { duration: Motion.fast } }
     }
 
     WheelHandler {
