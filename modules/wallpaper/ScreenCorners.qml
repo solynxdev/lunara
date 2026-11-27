@@ -40,7 +40,7 @@ PanelWindow {
             preferredRendererType: Shape.CurveRenderer
 
             ShapePath {
-                fillColor: Theme.base
+                fillColor: "#000000"
                 strokeWidth: -1
                 startX: 0
                 startY: 0
