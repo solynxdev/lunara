@@ -21,8 +21,8 @@ Singleton {
     property bool saveError: false
     property var pendingSave: []
     property var activeSave: null
-    property var pendingValues: null
-    property string persistedValues: ""
+    property var pendingValues: ({})
+    property var persistedValues: ({})
 
     function snapshot() {
         const values = {};
@@ -31,7 +31,7 @@ Singleton {
             if (key !== "objectName" && value !== undefined && typeof value !== "function")
                 values[key] = value;
         }
-        return JSON.stringify(values);
+        return values;
     }
 
     property string theme: adapter.theme || "catppuccin-mocha-mint"
@@ -44,6 +44,8 @@ Singleton {
     property int radiusPanel: Number(adapter.radiusPanel) || 0
     property int radiusCard: Number(adapter.radiusCard) || 0
     property int radiusMenu: Number(adapter.radiusMenu) || 0
+    readonly property bool blurSurfaces: adapter.blurSurfaces
+    readonly property bool blurDesktopWidgets: adapter.blurDesktopWidgets
     property bool showScreenCorners: adapter.showScreenCorners === true
     property int screenCornerRadius: root.number(adapter.screenCornerRadius, 24, 6, 64)
 
@@ -147,7 +149,7 @@ Singleton {
         return Math.round(Math.max(min, Math.min(max, n)));
     }
 
-    function save(callback) {
+    function save(callback, keys) {
         if (!file.loaded) {
             if (callback)
                 callback(false);
@@ -156,7 +158,13 @@ Singleton {
             return false;
         }
         pendingSave = pendingSave.concat([callback || null]);
-        pendingValues = snapshot();
+        const values = snapshot();
+        const changed = keys || Object.keys(values).filter(key =>
+            JSON.stringify(values[key]) !== JSON.stringify(persistedValues[key]));
+        const next = Object.assign({}, pendingValues);
+        for (const key of changed)
+            next[key] = values[key];
+        pendingValues = next;
         Qt.callLater(writePending);
         return true;
     }
@@ -164,13 +172,23 @@ Singleton {
     function writePending() {
         if (activeSave !== null || pendingSave.length === 0)
             return;
-        activeSave = { callbacks: pendingSave, values: pendingValues };
+        const before = {};
+        const values = {};
+        for (const key of Object.keys(pendingValues)) {
+            if (JSON.stringify(pendingValues[key]) === JSON.stringify(persistedValues[key]))
+                continue;
+            before[key] = persistedValues[key];
+            values[key] = pendingValues[key];
+        }
+        activeSave = { callbacks: pendingSave, values };
         pendingSave = [];
-        pendingValues = null;
-        if (activeSave.values === persistedValues)
+        pendingValues = {};
+        if (!Object.keys(values).length) {
             completeSave(true);
-        else
-            file.writeAdapter();
+        } else {
+            configWriter.payload = JSON.stringify({ before, values });
+            configWriter.running = true;
+        }
     }
 
     function completeSave(ok) {
@@ -179,12 +197,7 @@ Singleton {
         const finished = activeSave;
         activeSave = null;
         if (ok)
-            persistedValues = finished.values;
-        if (pendingValues !== null) {
-            const latest = JSON.parse(pendingValues);
-            for (const key of Object.keys(latest))
-                adapter[key] = latest[key];
-        }
+            persistedValues = Object.assign({}, persistedValues, finished.values);
         for (const callback of finished.callbacks) {
             if (callback)
                 callback(ok);
@@ -194,9 +207,9 @@ Singleton {
             saved();
         else
             saveFailed();
-        if (pendingSave.length)
-            pendingValues = snapshot();
         Qt.callLater(writePending);
+        if (ok && Object.keys(finished.values).length)
+            Qt.callLater(() => { if (!root.activeSave && !root.pendingSave.length) file.reload(); });
     }
 
     // Works for any key declared on the JsonAdapter below. QML QObject property
@@ -205,7 +218,7 @@ Singleton {
         if (adapter[key] === undefined)
             return false;
         adapter[key] = value;
-        return save(callback);
+        return save(callback, [key]);
     }
 
     function setEditorValues(values, callback) {
@@ -230,7 +243,7 @@ Singleton {
                     }
                 }
                 callback(ok);
-            } : null);
+            } : null, Object.keys(written));
         } else if (callback) {
             callback(true);
         }
@@ -267,6 +280,18 @@ Singleton {
         root.setSlideshow(steps[(i + 1) % steps.length]);
     }
 
+    Process {
+        id: configWriter
+        property string payload: ""
+        command: ["python3", Quickshell.shellPath("scripts/save-config.py"), root.configPath, root.stateDir, payload]
+        stderr: StdioCollector { id: writerError }
+        onExited: (code) => {
+            if (code !== 0)
+                console.warn("Lunara settings:", writerError.text.trim());
+            root.completeSave(code === 0);
+        }
+    }
+
     FileView {
         id: file
         path: root.configPath
@@ -275,16 +300,12 @@ Singleton {
         onFileChanged: if (root.activeSave === null && !root.pendingSave.length) reload()
         onLoaded: {
             root.persistedValues = root.snapshot();
-            if (root.pendingValues !== null) {
-                const latest = JSON.parse(root.pendingValues);
-                for (const key of Object.keys(latest))
-                    adapter[key] = latest[key];
-            }
+            const latest = Object.assign({}, root.activeSave?.values, root.pendingValues);
+            for (const key of Object.keys(latest))
+                adapter[key] = latest[key];
             root.migrate();
         }
         onLoadFailed: root.migrate()
-        onSaved: root.completeSave(true)
-        onSaveFailed: root.completeSave(false)
 
         JsonAdapter {
             id: adapter
@@ -297,6 +318,8 @@ Singleton {
             property int radiusPanel: 0
             property int radiusCard: 0
             property int radiusMenu: 0
+            property bool blurSurfaces: true
+            property bool blurDesktopWidgets: false
             property bool showScreenCorners: false
             property int screenCornerRadius: 24
 
