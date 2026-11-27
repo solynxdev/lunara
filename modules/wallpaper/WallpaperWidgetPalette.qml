@@ -22,7 +22,7 @@ Item {
             root.snapshot = null;
             const next = Wallpaper.revealJob;
             root.job = next;
-            if (Config.theme !== "matugen" || Wallpaper.revealProgress !== 0 || next.index < 0
+            if (Config.liveWidgetPalette || Config.theme !== "matugen" || Wallpaper.revealProgress !== 0 || next.index < 0
                     || root.subject.width < 1 || root.subject.height < 1)
                 return;
             const scale = Math.min(1, 2560 / Math.max(root.subject.width, root.subject.height));

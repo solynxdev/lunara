@@ -99,6 +99,13 @@ Singleton {
     property color m3Scrim: Qt.rgba(0.067, 0.067, 0.106, 0.72)
     property color m3Shadow: Qt.rgba(0.043, 0.043, 0.067, 0.55)
 
+    Behavior on m3OnPrimary { ColorAnimation { duration: Motion.slow; easing.type: Motion.easeInOut } }
+    Behavior on m3Secondary { ColorAnimation { duration: Motion.slow; easing.type: Motion.easeInOut } }
+    Behavior on m3OnSecondary { ColorAnimation { duration: Motion.slow; easing.type: Motion.easeInOut } }
+    Behavior on m3Tertiary { ColorAnimation { duration: Motion.slow; easing.type: Motion.easeInOut } }
+    Behavior on m3OnTertiary { ColorAnimation { duration: Motion.slow; easing.type: Motion.easeInOut } }
+    Behavior on m3Error { ColorAnimation { duration: Motion.slow; easing.type: Motion.easeInOut } }
+    Behavior on m3OnError { ColorAnimation { duration: Motion.slow; easing.type: Motion.easeInOut } }
     Behavior on m3Primary { ColorAnimation { duration: Motion.slow; easing.type: Motion.easeInOut } }
     Behavior on m3PrimaryContainer { ColorAnimation { duration: Motion.slow; easing.type: Motion.easeInOut } }
     Behavior on m3OnPrimaryContainer { ColorAnimation { duration: Motion.slow; easing.type: Motion.easeInOut } }
@@ -586,7 +593,7 @@ Singleton {
                 if (!Wallpaper.revealRunning && !Wallpaper.spatialPalette) {
                     queuedWallpaperPalette = parsed;
                 } else {
-                    Wallpaper.spatialPalette = true;
+                    Wallpaper.spatialPalette = !Config.liveWidgetPalette;
                     applyTheme(parsed);
                 }
                 Wallpaper.palettePrepared(cachedWallpaper);
@@ -665,7 +672,7 @@ Singleton {
             if (root.queuedWallpaperPalette && root.cachedWallpaper === path && root.isMatugen) {
                 const palette = root.queuedWallpaperPalette;
                 root.queuedWallpaperPalette = null;
-                Wallpaper.spatialPalette = true;
+                Wallpaper.spatialPalette = !Config.liveWidgetPalette;
                 root.applyTheme(palette);
             }
         }

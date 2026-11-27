@@ -224,7 +224,7 @@ PanelWindow {
         id: widgetPalette
         parent: composition.parent
         anchors.fill: parent
-        active: !root.editor && !root.spanEditor && !Lock.active && Config.theme === "matugen"
+        active: !Config.liveWidgetPalette && !root.editor && !root.spanEditor && !Lock.active && Config.theme === "matugen"
             && GraphicsInfo.api !== GraphicsInfo.Software && (widgets.hasVisibleWidgets || (spanWidgets.item?.hasVisibleWidgets ?? false))
         sourceComponent: WallpaperWidgetPalette {
             subject: composition

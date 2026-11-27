@@ -57,6 +57,7 @@ Singleton {
     property string wallpaperTransition: adapter.wallpaperTransition || "fade"
     readonly property var wallpaperTransitions: adapter.wallpaperTransitions
     readonly property bool reduceMotion: adapter.reduceMotion
+    readonly property bool liveWidgetPalette: adapter.liveWidgetPalette !== false
     property bool wallpaperReducedMotion: adapter.wallpaperReducedMotion === true
     property int slideshowMinutes: Number(adapter.slideshowMinutes) || 0
     // Matugen palette source. Light palettes are a different derivation, not
@@ -330,6 +331,7 @@ Singleton {
             property bool wallpaperPlayFullscreen: false
             property string wallpaperTransition: "fade"
             property var wallpaperTransitions: null
+            property bool liveWidgetPalette: true
             property bool wallpaperReducedMotion: false
             property bool reduceMotion: false
             property int slideshowMinutes: 0

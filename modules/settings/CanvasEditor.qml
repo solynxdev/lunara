@@ -260,7 +260,8 @@ Flickable {
                     columns: 2
                     spacing: Theme.spaceXSmall
                     Repeater {
-                        model: CanvasLayout.catalog(root.editor.scene).filter(widget => !widget.surface || !root.widgetEnabled(widget.id))
+                        model: CanvasLayout.catalog(root.editor.scene).filter(widget =>
+                            !["dateWidget", "notifications"].includes(widget.id) && (!widget.surface || !root.widgetEnabled(widget.id)))
                         GlassCard {
                             id: tile
                             required property var modelData
