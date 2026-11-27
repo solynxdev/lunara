@@ -32,3 +32,15 @@ Lunara looks for wallpapers in `~/Pictures/Wallpapers` by default. Qt Multimedia
 The **Integrations** page controls optional palette exports to desktop apps. Integration options live under `appTheme` in `config.json`. To link the Lunara theme into an Obsidian vault, set `appTheme.apps.obsidian.vault` to the vault's path.
 
 The bundled Serpantinum components include [source attribution and the upstream AGPL license](vendor/serpantinum/README.md).
+
+### SDDM theme
+
+Preview Lunara's greeter with `sddm-greeter-qt6 --test-mode --theme assets/sddm/lunara`.
+Run `bash scripts/install-sddm-theme.sh` to install it and select it for SDDM's next start.
+Set `background` in the theme's `theme.conf.user` to a readable image path to use your own backdrop.
+
+### Compositor glass
+
+Appearance → Glass controls blur for shell surfaces and desktop widgets separately.
+For Hyprglass, enable layer effects in the plugin and whitelist `lunara-island`,
+`lunara-overlay`, `lunara-desktop-menu`, and `lunara-widgets` with `mask_mode = "region"`.

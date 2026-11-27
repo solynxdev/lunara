@@ -1,0 +1,9 @@
+[SddmGreeterTheme]
+Name=Lunara
+Description=Smoked-glass sign-in theme
+Type=sddm-theme
+MainScript=Main.qml
+ConfigFile=theme.conf
+Theme-Id=lunara
+Theme-API=2.0
+QtVersion=6
