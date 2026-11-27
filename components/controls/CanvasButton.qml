@@ -1,4 +1,5 @@
 import "../.."
+import "../../vendor/serpantinum/reusables/display" as Effects
 import QtQuick
 import QtQuick.Controls as Controls
 import QtQuick.Layouts
@@ -16,7 +17,7 @@ Controls.Button {
     readonly property bool filled: primary || destructive || checked
     readonly property color foreground: destructive ? Theme.m3OnErrorContainer
         : primary ? Theme.m3OnPrimary : checked ? Theme.m3OnSecondaryContainer : Theme.m3OnSurface
-    property real pressDepth: down ? 1 : 0
+    property real pressDepth: holdConfirm.running ? -0.7 : down ? 1 : 0
     readonly property real pressScale: 1 + (Motion.pressedScale - 1) * pressDepth
     readonly property real spread: Motion.stretchFactor(pressDepth, 1, Motion.pressStretch)
 
@@ -34,7 +35,7 @@ Controls.Button {
     }
 
     onPressed: {
-        if (holdDuration > 0) {
+        if (holdDuration > 0 && !holdConfirm.running) {
             holdDrain.stop();
             holdMotion.progress = 0;
             holdMotion.armed = true;
@@ -42,11 +43,17 @@ Controls.Button {
         }
     }
     onReleased: clearHold()
-    onCanceled: clearHold()
-    onEnabledChanged: if (!enabled) clearHold()
+    onCanceled: cancelHold()
+    onEnabledChanged: if (!enabled) cancelHold()
+    onVisibleChanged: if (!visible) cancelHold()
+
+    function cancelHold() {
+        holdConfirm.stop();
+        clearHold();
+    }
 
     function clearHold() {
-        if (holdDuration <= 0)
+        if (holdDuration <= 0 || holdConfirm.running)
             return;
         holdMotion.armed = false;
         holdFill.stop();
@@ -62,8 +69,18 @@ Controls.Button {
         onFinished: {
             if (holdMotion.armed && button.down) {
                 holdMotion.armed = false;
-                button.held();
+                holdConfirm.start();
             }
+        }
+    }
+
+    Timer {
+        id: holdConfirm
+        interval: Motion.instant
+        onTriggered: {
+            holdDrain.restart();
+            if (button.enabled && button.visible)
+                button.held();
         }
     }
 
@@ -110,12 +127,39 @@ Controls.Button {
             Behavior on opacity { NumberAnimation { duration: Motion.fast } }
         }
 
-        Rectangle {
-            width: parent.width * button.holdProgress
-            height: parent.height
-            radius: height / 2
-            visible: button.holdDuration > 0 && width > 0
-            color: Qt.alpha(button.foreground, 0.22)
+        Loader {
+            anchors.fill: parent
+            active: button.holdDuration > 0 && button.holdProgress > 0
+            sourceComponent: GraphicsInfo.api === GraphicsInfo.Software ? solidFill : liquidFill
+        }
+
+        Component {
+            id: solidFill
+            Item {
+                Rectangle {
+                    width: parent.width * button.holdProgress
+                    height: parent.height
+                    radius: plate.radius
+                    color: Qt.alpha(Theme.m3Primary, holdConfirm.running ? 0.48 : 0.25)
+                }
+            }
+        }
+
+        Component {
+            id: liquidFill
+            Effects.FluidWave {
+                id: liquid
+                radius: plate.radius
+                vertical: 0
+                fillLevel: button.holdProgress
+                waveAmp: 22 * Math.sin(fillLevel * Math.PI)
+                color1: Qt.alpha(Theme.m3Primary, holdConfirm.running ? 0.48 : 0.22)
+                color2: Qt.alpha(Theme.m3Primary, holdConfirm.running ? 0.48 : 0.35)
+                FrameAnimation {
+                    running: liquid.fillLevel > 0 && liquid.fillLevel < 1
+                    onTriggered: liquid.phase = (liquid.phase + frameTime * 8) % (2 * Math.PI)
+                }
+            }
         }
     }
 
@@ -137,7 +181,7 @@ Controls.Button {
 
             Text {
                 visible: button.glyph !== ""
-                text: button.glyph
+                text: holdConfirm.running ? "\uf00c" : button.glyph
                 color: button.foreground
                 font.family: Theme.iconFont
                 font.pixelSize: Theme.labelSize
