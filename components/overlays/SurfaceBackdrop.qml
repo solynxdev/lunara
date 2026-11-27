@@ -1,6 +1,5 @@
 import Quickshell
 import "../.."
-import Quickshell.Hyprland
 import Quickshell.Wayland
 import QtQuick
 
@@ -14,17 +13,13 @@ PanelWindow {
     required property var modelData
 
     readonly property string screenName: modelData ? String(modelData.name) : ""
-    readonly property bool focused: Hyprland.focusedMonitor
-        && String(Hyprland.focusedMonitor.name) === screenName
-    readonly property bool fullscreen: Ui.isFullscreenOn(screenName)
-    readonly property bool active: (Ui.embeddedOpen
-        && (Ui.surfaceScreen === "" ? focused : Ui.surfaceScreen === screenName))
-        || (Ui.launcherOpen && (Ui.requestScreen === "" ? focused : Ui.requestScreen === screenName))
+    readonly property bool launcherHere: Ui.launcherFor(screenName)
+    readonly property bool active: launcherHere || (!Ui.isFullscreenOn(screenName) && Ui.surfaceFor(screenName) !== "")
 
     property real progress: active ? 1 : 0
 
     screen: modelData
-    visible: (active || progress > 0.01) && !fullscreen
+    visible: active || progress > 0.01
     color: "transparent"
     anchors {
         top: true
@@ -60,9 +55,15 @@ PanelWindow {
 
         MouseArea {
             anchors.fill: parent
+            enabled: root.active
             acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
             cursorShape: Qt.ArrowCursor
-            onClicked: Ui.closeAll()
+            onClicked: {
+                if (root.launcherHere)
+                    Ui.closeLauncher();
+                else if (Ui.surfaceFor(root.screenName) !== "")
+                    Ui.closeAll();
+            }
         }
     }
 }

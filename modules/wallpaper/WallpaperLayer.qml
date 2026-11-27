@@ -31,10 +31,13 @@ PanelWindow {
     }
     color: "transparent"
     exclusionMode: ExclusionMode.Ignore
+    readonly property bool editorSuspended: editorStage && Ui.launcherOpen
+    mask: editorSuspended ? noInput : null
+    Region { id: noInput }
     readonly property bool widgetFocus: widgets.wantsKeyboardFocus || (spanWidgets.item?.wantsKeyboardFocus ?? false)
     readonly property bool detachedWidgets: Config.blurDesktopWidgets && !editorStage && !Lock.active
         && (widgets.hasVisibleWidgets || (spanWidgets.item?.hasVisibleWidgets ?? false))
-    focusable: !detachedWidgets && widgetFocus
+    focusable: !editorSuspended && !detachedWidgets && widgetFocus
 
     WlrLayershell.layer: editorStage ? WlrLayer.Top : WlrLayer.Background
     WlrLayershell.namespace: "lunara-wallpaper"

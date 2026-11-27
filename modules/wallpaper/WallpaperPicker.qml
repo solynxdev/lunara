@@ -15,10 +15,11 @@ OverlayWindow {
     closingDuration: Motion.slower
     closingCurve: shellEditor ? Motion.quickOut : Motion.quickIn
     fullBleedColor: lockEditor ? Theme.base : "transparent"
+    inputSuspended: Ui.launcherOpen
     mask: Region {
-        item: root.open && !root.fullscreen && !root.liveDesktop ? root.inputSurface : null
-        Region { item: root.open && !root.fullscreen && root.liveDesktop ? header : null }
-        Region { item: root.open && !root.fullscreen && root.liveDesktop && inspector.enabled ? inspector : null }
+        item: root.acceptsInput && !root.liveDesktop ? root.inputSurface : null
+        Region { item: root.acceptsInput && root.liveDesktop ? header : null }
+        Region { item: root.acceptsInput && root.liveDesktop && inspector.enabled ? inspector : null }
     }
     BackgroundEffect.blurRegion: Config.blurSurfaces && !root.liveDesktop ? toolsBlur : null
     Region {
@@ -31,7 +32,7 @@ OverlayWindow {
     cardHeight: lockedScreen?.height || height
     cardRadius: 0
     scrimColor: "transparent"
-    shellLayer: WlrLayer.Overlay
+    shellLayer: Ui.launcherFor(windowOutput) ? WlrLayer.Top : WlrLayer.Overlay
 
     property string section: "background"
     property string selection: ""
@@ -125,7 +126,7 @@ OverlayWindow {
     onLiveDesktopChanged: syncDesktopSelection()
     Connections {
         target: Ui
-        function onDesktopWidgetChosen(id) { if (root.open && root.liveDesktop) root.selection = id; }
+        function onDesktopWidgetChosen(id) { if (root.acceptsInput && root.liveDesktop) root.selection = id; }
     }
 
     readonly property int selectedIndex: results.indexOf(selectedPath)
@@ -140,7 +141,7 @@ OverlayWindow {
     readonly property bool browsing: showReel && section === "background"
     readonly property bool wallpaperBrowsing: browsing && !lockEditor
     readonly property bool transactional: lockEditor || shellEditor || liveDesktop
-    readonly property bool reelKeys: open && browsing && !searchBox.activeFocus && !optionsOpen
+    readonly property bool reelKeys: acceptsInput && browsing && !searchBox.activeFocus && !optionsOpen
     property string colorFilter: ""
     property var displayColors: ({})
     readonly property var colorRanks: {
@@ -373,9 +374,9 @@ OverlayWindow {
     Shortcut { sequence: "Home"; enabled: root.reelKeys; onActivated: root.select(0) }
     Shortcut { sequence: "End"; enabled: root.reelKeys; onActivated: root.select(root.results.length - 1) }
     Shortcut { sequence: "Return"; enabled: root.reelKeys && root.wallpaperBrowsing; onActivated: Ui.closeWallpaper() }
-    Shortcut { sequence: "Ctrl+Return"; enabled: root.open && root.transactional; onActivated: root.apply() }
-    Shortcut { sequence: "Ctrl+Z"; enabled: root.open && root.transactional; onActivated: editSession.undo() }
-    Shortcut { sequence: "Ctrl+Shift+Z"; enabled: root.open && root.transactional; onActivated: editSession.redo() }
+    Shortcut { sequence: "Ctrl+Return"; enabled: root.acceptsInput && root.transactional; onActivated: root.apply() }
+    Shortcut { sequence: "Ctrl+Z"; enabled: root.acceptsInput && root.transactional; onActivated: editSession.undo() }
+    Shortcut { sequence: "Ctrl+Shift+Z"; enabled: root.acceptsInput && root.transactional; onActivated: editSession.redo() }
 
     component ToolbarSection: Item {
         required property bool shown

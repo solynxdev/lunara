@@ -11,6 +11,7 @@ Singleton {
     id: root
 
     property bool launcherOpen: false
+    property string launcherScreen: ""
     property bool wallpaperOpen: false
     property string editorScene: "desktop"
     property string editorStart: "background"
@@ -98,8 +99,6 @@ Singleton {
             return "calendar";
         return "";
     }
-    readonly property string embeddedSurface: transientSurface || (dashboardOpen ? "dashboard" : "")
-    readonly property bool embeddedOpen: embeddedSurface !== ""
 
     function surfaceFor(screenName) {
         if (transientSurface && (!surfaceScreen || surfaceScreen === screenName))
@@ -148,8 +147,12 @@ Singleton {
         return "appearance";
     }
 
+    function launcherFor(screenName) {
+        return launcherOpen && launcherScreen === screenName;
+    }
+
     function blocksFeedbackOn(screen) {
-        return surfaceFor(screen) !== "" || (requestScreen === screen && (launcherOpen || wallpaperOpen));
+        return launcherFor(screen) || surfaceFor(screen) !== "" || (wallpaperOpen && requestScreen === screen);
     }
 
     Connections {
@@ -160,8 +163,9 @@ Singleton {
                 root.closeDashboard();
             if (root.transientSurface && root.surfaceScreen && !names.includes(root.surfaceScreen))
                 root.dismissSurface(root.transientSurface);
-            if (root.requestScreen && !names.includes(root.requestScreen)) {
+            if (root.launcherOpen && !names.includes(root.launcherScreen))
                 root.closeLauncher();
+            if (root.requestScreen && !names.includes(root.requestScreen)) {
                 root.closeWallpaper();
                 root.requestScreen = "";
             }
@@ -189,6 +193,10 @@ Singleton {
         root.wallpaperReturnTab = "";
         root.launcherOpen = false;
         root.wallpaperOpen = false;
+        root.closeIslandSurfaces(keepDashboard);
+    }
+
+    function closeIslandSurfaces(keepDashboard) {
         root.powerOpen = false;
         root.settingsOpen = false;
         root.clipboardOpen = false;
@@ -214,7 +222,7 @@ Singleton {
     function finishWallpaperClose() {
         const returnTab = root.wallpaperReturnTab;
         root.wallpaperReturnTab = "";
-        if (returnTab && !root.wallpaperOpen && !Lock.active)
+        if (returnTab && !root.wallpaperOpen && !root.launcherOpen && !Lock.active)
             root.openSettings(returnTab, root.wallpaperReturnScreen);
     }
     function closePower() { root.powerOpen = false; }
@@ -224,16 +232,21 @@ Singleton {
     function closeDashboard() { root.dashboardOpen = false; }
 
     function openLauncher(screenName) {
-        if (root.isFullscreenOn(screenName))
+        if (Lock.active)
             return;
-        root.requestScreen = root.targetScreen(screenName);
-        root.closeAll(true);
+        const screen = root.targetScreen(screenName);
+        if (!screen || root.launcherFor(screen))
+            return;
+        root.wallpaperReturnTab = "";
+        root.closeIslandSurfaces(false);
+        root.launcherScreen = screen;
         root.launcherIndex = 0;
+        root.launcherQuery = "";
         root.launcherOpen = true;
     }
 
     function toggleLauncher(screenName) {
-        if (root.launcherOpen && root.requestScreen === root.targetScreen(screenName)) {
+        if (root.launcherFor(root.targetScreen(screenName))) {
             root.closeLauncher();
             return;
         }

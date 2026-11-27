@@ -11,6 +11,8 @@ PanelWindow {
     id: root
 
     property bool open: false
+    property bool inputSuspended: false
+    readonly property bool acceptsInput: open && !fullscreen && !inputSuspended
     property string screenHint: Ui.requestScreen
     property bool fullBleed: false
     property bool fadeOnOpen: true
@@ -66,15 +68,15 @@ PanelWindow {
     visible: phase !== "closed" && !root.fullscreen
     // Release keyboard and pointer focus as soon as close starts. Keep the
     // surface mapped only for its visual exit animation.
-    focusable: open && !root.fullscreen
+    focusable: root.acceptsInput
     exclusionMode: ExclusionMode.Ignore
     // Closed or closing overlays stay mapped only for animation; an empty
     // click mask lets pointer events pass through to desktop windows.
-    mask: Region { item: root.open && !root.fullscreen ? scrimInput : null }
+    mask: Region { item: root.acceptsInput ? scrimInput : null }
 
     WlrLayershell.layer: root.shellLayer
     WlrLayershell.namespace: "lunara-overlay"
-    WlrLayershell.keyboardFocus: open && !root.fullscreen
+    WlrLayershell.keyboardFocus: root.acceptsInput
         ? WlrKeyboardFocus.Exclusive
         : WlrKeyboardFocus.None
 
@@ -122,7 +124,7 @@ PanelWindow {
 
     Shortcut {
         sequence: "Escape"
-        enabled: root.phase !== "closed"
+        enabled: root.acceptsInput
         onActivated: root.dismiss()
     }
 
@@ -141,7 +143,7 @@ PanelWindow {
     MouseArea {
         id: scrimInput
         anchors.fill: parent
-        enabled: root.open
+        enabled: root.acceptsInput
         onClicked: root.dismiss()
     }
 
@@ -166,7 +168,7 @@ PanelWindow {
             amount: root.fullBleed ? 0 : Motion.panelStretch
             fullSpeed: Motion.controlStretchSpeed / 3
         }
-        enabled: root.open
+        enabled: root.acceptsInput
 
         MouseArea {
             anchors.fill: parent

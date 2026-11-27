@@ -136,8 +136,7 @@ PanelWindow {
                 IslandState.hideOsd();
         }
     }
-    readonly property bool launcherHere: Ui.launcherOpen
-        && (Ui.requestScreen !== "" ? Ui.requestScreen === screenName : focused)
+    readonly property bool launcherHere: Ui.launcherFor(screenName)
     readonly property string requestedSurface: Ui.surfaceFor(screenName)
     readonly property bool surfaceHere: requestedSurface !== ""
 
@@ -201,8 +200,7 @@ PanelWindow {
             root.launcherClosing = false;
             root.launcherHoldHeight = Math.max(root.launcherHoldHeight, root.targetHeight);
             Qt.callLater(() => {
-                if (root.launcherHere && !root.fullscreen
-                        && typeof root.requestActivate === "function")
+                if (root.launcherHere && typeof root.requestActivate === "function")
                     root.requestActivate();
             });
         } else if (root.launcherHoldHeight > 0) {
@@ -393,7 +391,8 @@ PanelWindow {
     readonly property bool mediaHere: Config.showMedia && root.popupPlayer !== null && !Lock.active
         && (root.mediaExpanded || (IslandState.mediaActive && IslandState.mediaPlayer === root.player
             && IslandState.mediaScreen === screenName))
-    readonly property bool takesKeyboard: root.launcherHere || (root.surfaceHere && root.surfaceKind !== "dashboard") || (root.mediaExpanded && root.mediaHere)
+    readonly property bool takesKeyboard: root.launcherHere || (!root.fullscreen
+        && ((root.surfaceHere && root.surfaceKind !== "dashboard") || (root.mediaExpanded && root.mediaHere)))
     readonly property bool bannerHover: root.mode === "notification" && hoverHandler.hovered
     readonly property bool mediaHover: root.mode === "media" && hoverHandler.hovered
     onBannerHoverChanged: IslandState.holdNotification(bannerHover)
@@ -586,7 +585,8 @@ PanelWindow {
     }
 
     screen: modelData
-    visible: (!root.fullscreen || root.workspaceDragHere) && !root.wallpaperEditorHere
+    visible: root.launcherHere || root.launcherClosing
+        || ((!root.fullscreen || root.workspaceDragHere) && !root.wallpaperEditorHere)
     anchors {
         top: !root.bottomEdge
         bottom: root.bottomEdge
@@ -624,7 +624,7 @@ PanelWindow {
         ? Math.ceil(root.customIsland ? root.islandSize.height : Theme.barHeight) + (Config.barFloating ? 0 : 2 * Config.barMargin)
         : 0
     exclusionMode: Config.barReserve ? ExclusionMode.Normal : ExclusionMode.Ignore
-    focusable: (root.takesKeyboard || (root.surfaceHere && root.surfaceKind === "dashboard")) && !root.fullscreen
+    focusable: root.takesKeyboard || (!root.fullscreen && root.surfaceHere && root.surfaceKind === "dashboard")
 
     // Above overlays so the island stays legible and clickable while a scrim
     // dims everything else.
@@ -638,15 +638,15 @@ PanelWindow {
     // the Hyprland focus-grab pattern used by Caelestia's drawers.
     HyprlandFocusGrab {
         id: launcherFocusGrab
-        active: root.takesKeyboard && !root.fullscreen
+        active: root.takesKeyboard
         windows: [root]
         onCleared: {
             if (root.changingEdge || !root.takesKeyboard)
                 return;
-            if (root.surfaceHere)
-                root.dismissSurfaces();
-            else if (root.launcherHere)
+            if (root.launcherHere)
                 Ui.closeLauncher();
+            else if (root.surfaceHere)
+                root.dismissSurfaces();
             else if (root.mediaExpanded)
                 root.closeMedia();
         }
@@ -654,7 +654,7 @@ PanelWindow {
 
     ShortcutInhibitor {
         window: root
-        enabled: root.takesKeyboard && !root.fullscreen
+        enabled: root.takesKeyboard
     }
 
     // The surface lives in this window, so Escape can be handled here even
@@ -1536,7 +1536,7 @@ PanelWindow {
                 anchors.margins: 1
                 anchors.bottomMargin: 1 + root.criticalInset
                 clip: root.launcherHere || root.launcherClosing
-                visible: clip
+                visible: clip && !root.surfaceHere
                 enabled: root.launcherHere
 
                 Loader {
@@ -1592,7 +1592,7 @@ PanelWindow {
                 anchors.margins: 1
                 anchors.bottomMargin: 1 + root.criticalInset
                 clip: true
-                visible: root.surfaceMounted
+                visible: root.surfaceMounted && !root.launcherHere
 
                 Item {
                     id: surfaceBody
