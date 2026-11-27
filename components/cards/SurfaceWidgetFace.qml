@@ -108,10 +108,9 @@ Item {
                 Layout.fillWidth: true
                 text: Qt.formatTime(clock.date, Config.clockFormat)
                 color: Theme.m3OnSurface
-                font.family: Theme.displayFont
+                font.family: Theme.font
                 font.pixelSize: Theme.headlineSize + Theme.gap
-                font.weight: Theme.displayWeight
-                font.variableAxes: Theme.displayAxes
+                font.weight: Theme.weightSemibold
                 elide: Text.ElideRight
             }
             Text {

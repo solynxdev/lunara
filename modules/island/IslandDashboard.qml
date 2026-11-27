@@ -30,10 +30,9 @@ Item {
             Layout.fillWidth: true
             text: "Dashboard"
             color: Theme.m3OnSurface
-            font.family: Theme.displayFont
+            font.family: Theme.font
             font.pixelSize: Theme.titleSize
-            font.weight: Theme.displayWeight
-            font.variableAxes: Theme.displayAxes
+            font.weight: Theme.weightSemibold
             elide: Text.ElideRight
         }
         CanvasButton {
