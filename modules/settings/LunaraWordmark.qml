@@ -7,18 +7,18 @@ Item {
     id: root
 
     implicitWidth: 500
-    implicitHeight: reference.implicitHeight + 22
+    implicitHeight: reference.implicitHeight + 42
     Accessible.role: Accessible.Graphic
     Accessible.name: "lunara"
 
     readonly property var columns: [0, 4, 14, 24, 34, 43, 53]
     readonly property var waves: [
-        { cycles: 7, phase: 0.11, lift: 3.2 },
-        { cycles: 9, phase: 0.28, lift: 2.8 },
-        { cycles: 6, phase: 0.46, lift: 4.1 },
-        { cycles: 8, phase: 0.61, lift: 3.5 },
-        { cycles: 10, phase: 0.77, lift: 2.9 },
-        { cycles: 11, phase: 0.93, lift: 3.7 }
+        { lane: -1.5, cycles: 7, phase: 0.11, lift: 1.12 },
+        { lane: -2.5, cycles: 9, phase: 0.28, lift: 0.94 },
+        { lane: -0.5, cycles: 6, phase: 0.46, lift: 1.18 },
+        { lane: 1.5, cycles: 8, phase: 0.61, lift: 1.04 },
+        { lane: 2.5, cycles: 10, phase: 0.77, lift: 0.96 },
+        { lane: 0.5, cycles: 11, phase: 0.93, lift: 1.10 }
     ]
     readonly property var points: [
         Qt.point(0.12, 0.29), Qt.point(0.81, 0.22), Qt.point(0.29, 0.58),
@@ -28,17 +28,29 @@ Item {
     readonly property bool moving: visible && !Config.reduceMotion
     property real phase: 0
 
-    function letterText(index) {
+    readonly property real motionScale: Math.max(0.45, reference.font.pixelSize / 15)
+    // Keep more than two logical pixels between letter baselines at the normal size.
+    readonly property real laneSpacing: 4.9 * motionScale
+    readonly property real lineHeight: reference.implicitHeight / reference.rows.length
+
+    function glyphsFor(index) {
         const begin = columns[index];
         const end = columns[index + 1];
         const seam = columns[5];
-        return reference.rows.map(row => {
+        const glyphs = [];
+        for (let row = 0; row < reference.rows.length; ++row) {
+            const line = reference.rows[row];
             // The r's closing stroke shares a column with the last a.
-            const sharedColumn = row[seam] === "|" ? 1 : 0;
+            const sharedColumn = line[seam] === "|" ? 1 : 0;
             const left = begin === seam ? sharedColumn : 0;
             const right = end === seam ? sharedColumn : 0;
-            return " ".repeat(left) + row.slice(begin + left, end + right);
-        }).join("\n");
+            for (let column = begin + left; column < Math.min(line.length, end + right); ++column) {
+                if (line[column] !== " ")
+                    glyphs.push({ glyph: line[column], column: column - begin, row: row,
+                        seed: (column * 7 + row * 11) % 29 });
+            }
+        }
+        return glyphs;
     }
 
     NumberAnimation on phase {
@@ -51,8 +63,10 @@ Item {
 
     Art.LunaraMark {
         id: reference
-        visible: false
+        visible: !root.moving
+        anchors.centerIn: parent
         availableWidth: Math.max(1, root.width - 12)
+        color: Theme.m3Primary
     }
 
     TextMetrics {
@@ -68,7 +82,7 @@ Item {
         height: reference.implicitHeight
 
         Repeater {
-            model: root.waves
+            model: root.moving ? root.waves : []
 
             delegate: Item {
                 id: letter
@@ -76,19 +90,19 @@ Item {
                 required property var modelData
 
                 readonly property real angle: root.turn * (root.phase * modelData.cycles + modelData.phase)
-                readonly property real elevation: root.moving ? Math.sin(angle) : 0
-                readonly property color ink: root.moving
-                    ? Qt.darker(Qt.tint(Theme.m3Primary, Qt.alpha(Theme.m3Tertiary, 0.07 + 0.07 * elevation)),
-                        1 + 0.08 * (1 - elevation))
-                    : Theme.m3Primary
+                readonly property real warmth: (1 + Math.sin(angle)) / 2
+                readonly property real depth: (y + 3 * root.laneSpacing) / (6 * root.laneSpacing)
+                readonly property color ink: Qt.darker(
+                    Qt.tint(Theme.m3Primary, Qt.alpha(Theme.m3Tertiary, 0.04 + 0.10 * warmth)),
+                    1 + 0.17 * depth)
 
-                x: root.columns[index] * metrics.advanceWidth + (root.moving ? Math.cos(angle) * 0.6 : 0)
-                y: -modelData.lift * elevation
+                x: root.columns[index] * metrics.advanceWidth + Math.cos(angle) * 0.6 * root.motionScale
+                y: modelData.lane * root.laneSpacing - modelData.lift * Math.sin(angle) * root.motionScale
                 width: (root.columns[index + 1] - root.columns[index]) * metrics.advanceWidth
                 height: lettering.height
 
                 Repeater {
-                    model: root.moving ? root.points : []
+                    model: root.points
 
                     delegate: Rectangle {
                         id: point
@@ -109,11 +123,23 @@ Item {
                     }
                 }
 
-                Text {
-                    text: root.letterText(letter.index)
-                    font: reference.font
-                    textFormat: Text.PlainText
-                    color: letter.ink
+                Repeater {
+                    model: root.glyphsFor(letter.index)
+
+                    delegate: Text {
+                        id: glyph
+                        required property var modelData
+
+                        readonly property real angle: root.turn * (root.phase * (13 + modelData.seed % 8) + modelData.seed / 29)
+                        readonly property real drift: (modelData.glyph === "$" ? 0.78 : 0.47) * root.motionScale
+
+                        x: modelData.column * metrics.advanceWidth + Math.cos(angle) * drift * 0.75
+                        y: modelData.row * root.lineHeight + Math.sin(angle) * drift
+                        text: modelData.glyph
+                        font: reference.font
+                        textFormat: Text.PlainText
+                        color: letter.ink
+                    }
                 }
             }
         }
