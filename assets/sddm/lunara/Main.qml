@@ -66,15 +66,6 @@ Rectangle {
                 color: root.accent
             }
 
-            Text {
-                Layout.alignment: Qt.AlignHCenter
-                text: "lunara"
-                color: root.foreground
-                font.family: "monospace"
-                font.pixelSize: 23
-                font.weight: Font.DemiBold
-            }
-
             LoginField {
                 id: username
                 Layout.fillWidth: true
