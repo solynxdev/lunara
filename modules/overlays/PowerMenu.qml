@@ -11,12 +11,15 @@ Item {
     readonly property real preferredHeight: body.implicitHeight + 2 * Theme.spaceMedium
 
     function run(action) {
-        Ui.closePower();
-        if (action.id === "lock")
+        if (action.id === "lock") {
+            Ui.closePower();
             Lock.lock();
-        else
-            Quickshell.execDetached(action.command);
+        } else {
+            Ui.runSessionAction(action.label.toLowerCase(), action.command, true);
+        }
     }
+
+    Component.onCompleted: if (!Ui.sessionBusy) Ui.sessionError = ""
 
     ColumnLayout {
         id: body
@@ -52,6 +55,17 @@ Item {
             font.pixelSize: Theme.labelSize
         }
 
+        Text {
+            Layout.fillWidth: true
+            visible: Ui.sessionError !== ""
+            text: Ui.sessionError
+            textFormat: Text.PlainText
+            wrapMode: Text.Wrap
+            color: Theme.m3Error
+            font.family: Theme.font
+            font.pixelSize: Theme.labelSize
+        }
+
         DashboardPanel {
             Layout.fillWidth: true
             Repeater {
@@ -68,6 +82,7 @@ Item {
                     text: modelData.label
                     glyph: modelData.glyph
                     holdDuration: modelData.hold
+                    enabled: !Ui.sessionBusy
                     Accessible.description: "Hold to confirm"
                     onHeld: root.run(modelData)
                 }

@@ -181,12 +181,41 @@ Item {
         root.bluetoothRows = rows;
     }
 
+    property string bluetoothStatus: ""
+    property string forgetDevice: ""
+
     function bluetoothAction(action, address) {
-        Quickshell.execDetached(["bluetoothctl", action, address]);
-        bluetoothRefreshTimer.restart();
+        if (bluetoothOperation.running || bluetoothPairProcess.running)
+            return;
+        forgetDevice = "";
+        bluetoothOperation.action = action;
+        bluetoothOperation.address = address;
+        bluetoothStatus = "Working…";
+        bluetoothOperation.running = true;
+    }
+
+    Process {
+        id: bluetoothOperation
+        property string action: ""
+        property string address: ""
+        command: ["sh", "-c", "exec bluetoothctl --timeout 15 \"$1\" \"$2\" 2>&1", "_", action, address]
+        stdout: StdioCollector { id: bluetoothOperationOutput }
+        onExited: (code) => {
+            const output = bluetoothOperationOutput.text.trim();
+            const failed = code !== 0 || /failed|not available|not connected|not ready|not found/i.test(output);
+            root.bluetoothStatus = failed ? output.split("\n").filter(Boolean).slice(-1)[0]
+                || "Bluetooth action failed." : ({ connect: "Device connected", disconnect: "Device disconnected",
+                    remove: "Device forgotten" })[action];
+            if (!bluetoothListProcess.running)
+                bluetoothListProcess.running = true;
+        }
     }
 
     function beginBluetoothPair(address) {
+        if (bluetoothOperation.running || bluetoothPairProcess.running)
+            return;
+        forgetDevice = "";
+        bluetoothStatus = "";
         root.bluetoothPairPrompt = "Waiting for Bluetooth confirmation…";
         root.bluetoothPairReply = "";
         bluetoothPairProcess.exec(["bluetoothctl", "--agent", "KeyboardDisplay", "--timeout", "60", "pair", address]);
@@ -247,6 +276,8 @@ Item {
             onRead: data => root.readBluetoothPairOutput(data)
         }
     }
+
+    Timer { id: forgetTimer; interval: 4500; onTriggered: root.forgetDevice = "" }
 
     Timer {
         id: bluetoothRefreshTimer
@@ -572,12 +603,31 @@ Item {
                 }
             }
 
+            Text {
+                id: writeWarning
+                anchors.top: pageHeader.bottom
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.margins: Theme.spaceLarge
+                height: Config.saveError ? implicitHeight : 0
+                opacity: Config.saveError ? 1 : 0
+                visible: opacity > 0
+                Behavior on height { NumberAnimation { duration: Motion.contentIn } }
+                Behavior on opacity { NumberAnimation { duration: Motion.fast } }
+                text: "Settings could not be saved. Check the configuration folder and try again."
+                color: Theme.m3Error
+                wrapMode: Text.Wrap
+                font.family: Theme.font
+                font.pixelSize: Theme.labelSize
+            }
+
             Loader {
                 id: pageLoader
                 anchors {
                     left: parent.left; right: parent.right
                     top: pageHeader.bottom; bottom: parent.bottom
                     margins: Theme.spaceLarge
+                    topMargin: Theme.spaceLarge + writeWarning.height + (writeWarning.height ? Theme.gap : 0)
                 }
                 opacity: 1
                 sourceComponent: {
@@ -723,6 +773,18 @@ Item {
                         value: Config.radius
                         suffix: " px"
                         onMoved: (value) => Config.setValue("radius", Math.round(value))
+                    }
+                }
+
+                SettingRow {
+                    width: parent.width
+                    title: "Reduce motion"
+                    description: "Shorten transitions and turn off wobble, stretch and live wallpapers."
+                    ToggleSwitch {
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+                        checked: Config.reduceMotion
+                        onToggled: Config.toggleValue("reduceMotion")
                     }
                 }
 
@@ -1461,6 +1523,7 @@ Item {
                                 spacing: 4
                                 SmallButton {
                                     label: bluetoothRow.connected ? "Disconnect" : (bluetoothRow.modelData.paired ? "Connect" : "Pair")
+                                    enabled: !bluetoothOperation.running && !bluetoothPairProcess.running
                                     onClicked: {
                                         if (bluetoothRow.connected)
                                             root.bluetoothAction("disconnect", bluetoothRow.address);
@@ -1472,8 +1535,17 @@ Item {
                                 }
                                 SmallButton {
                                     visible: !!bluetoothRow.modelData.paired && !bluetoothRow.connected
-                                    label: "Forget"
-                                    onClicked: root.bluetoothAction("remove", bluetoothRow.address)
+                                    label: root.forgetDevice === bluetoothRow.address ? "Forget?" : "Forget"
+                                    enabled: !bluetoothOperation.running && !bluetoothPairProcess.running
+                                    onClicked: {
+                                        if (root.forgetDevice === bluetoothRow.address) {
+                                            forgetTimer.stop();
+                                            root.bluetoothAction("remove", bluetoothRow.address);
+                                        } else {
+                                            root.forgetDevice = bluetoothRow.address;
+                                            forgetTimer.restart();
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -1490,6 +1562,17 @@ Item {
                             wrapMode: Text.WordWrap
                         }
                     }
+                }
+
+                Text {
+                    visible: root.bluetoothStatus !== ""
+                    width: parent.width
+                    text: root.bluetoothStatus
+                    textFormat: Text.PlainText
+                    wrapMode: Text.Wrap
+                    color: Theme.m3OnSurfaceVariant
+                    font.family: Theme.font
+                    font.pixelSize: Theme.labelSize
                 }
 
                 SettingRow {
@@ -1778,7 +1861,6 @@ Item {
                         suffix: "%"
                         onMoved: (value) => {
                             if (root.audio) {
-                                root.audio.muted = false;
                                 root.audio.volume = value / 100;
                             }
                         }
@@ -1839,15 +1921,20 @@ Item {
                     width: parent.width
                     spacing: 8
 
-                    SmallButton {
-                        label: "Lock"
+                    CanvasButton {
+                        text: "Lock"
                         glyph: "\uf023"
-                        onClicked: Lock.lock()
+                        holdDuration: 400
+                        Accessible.description: "Hold to confirm"
+                        onHeld: Lock.lock()
                     }
-                    SmallButton {
-                        label: "Suspend"
+                    CanvasButton {
+                        text: "Suspend"
                         glyph: "\uf186"
-                        onClicked: Quickshell.execDetached(["systemctl", "suspend"])
+                        holdDuration: 550
+                        Accessible.description: "Hold to confirm"
+                        enabled: !Ui.sessionBusy
+                        onHeld: Ui.runSessionAction("suspend", ["systemctl", "suspend"], false)
                     }
                     SmallButton {
                         label: "Power menu"
@@ -2531,6 +2618,7 @@ Item {
                     width: parent.width
                     visible: Integrations.status !== ""
                     text: Integrations.status
+                    textFormat: Text.PlainText
                     color: text.includes("failed") ? Theme.m3Error : Theme.m3OnSurfaceVariant
                     font.family: Theme.font
                     font.pixelSize: Theme.labelSize

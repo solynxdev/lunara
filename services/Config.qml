@@ -18,6 +18,9 @@ Singleton {
 
     signal saved()
     signal saveFailed()
+    property bool saveError: false
+    property var pendingSave: []
+    property var activeSave: null
 
     property string theme: adapter.theme || "catppuccin-mocha-mint"
     property string accentOverride: adapter.accentOverride || ""
@@ -39,6 +42,7 @@ Singleton {
     property bool wallpaperPlayFullscreen: adapter.wallpaperPlayFullscreen === true
     property string wallpaperTransition: adapter.wallpaperTransition || "fade"
     readonly property var wallpaperTransitions: adapter.wallpaperTransitions
+    readonly property bool reduceMotion: adapter.reduceMotion
     property bool wallpaperReducedMotion: adapter.wallpaperReducedMotion === true
     property int slideshowMinutes: Number(adapter.slideshowMinutes) || 0
     // Matugen palette source. Light palettes are a different derivation, not
@@ -131,35 +135,77 @@ Singleton {
         return Math.round(Math.max(min, Math.min(max, n)));
     }
 
-    function save() {
-        if (!file.loaded)
+    function save(callback) {
+        if (!file.loaded) {
+            if (callback)
+                callback(false);
+            saveError = true;
+            saveFailed();
             return false;
-        file.writeAdapter();
+        }
+        pendingSave = pendingSave.concat([callback || null]);
+        writePending();
         return true;
+    }
+
+    function writePending() {
+        if (activeSave !== null || pendingSave.length === 0)
+            return;
+        activeSave = pendingSave;
+        pendingSave = [];
+        file.writeAdapter();
+    }
+
+    function completeSave(ok) {
+        const callbacks = activeSave || [];
+        for (const callback of callbacks) {
+            if (callback)
+                callback(ok);
+        }
+        saveError = !ok;
+        if (ok)
+            saved();
+        else
+            saveFailed();
+        activeSave = null;
+        Qt.callLater(writePending);
     }
 
     // Works for any key declared on the JsonAdapter below. QML QObject property
     // access by name is supported (verified on 0.3.2).
-    function setValue(key, value) {
+    function setValue(key, value, callback) {
         if (adapter[key] === undefined)
             return false;
         adapter[key] = value;
-        return save();
+        return save(callback);
     }
 
-    function setEditorValues(values) {
+    function setEditorValues(values, callback) {
         const supported = ["canvasLayouts", "desktopSpanWidgets", "wallpaperMotion", "wallpaperPlayFullscreen", "wallpaperTransitions", "wallpaperReducedMotion", "wallpaper", "lockWallpaper", "lockBackground", "lockAlign",
             "lockBlur", "lockDim", "lockMinimal", "lockShowAvatar", "lockShowMedia", "lockShowPower", "lockShowSeconds",
             "weatherLocation", "weatherLabel", "shareSurfaceLayouts"];
-        let changed = false;
+        const before = {};
+        const written = {};
         for (const key of supported) {
             if (values[key] === undefined || adapter[key] === values[key])
                 continue;
-            adapter[key] = key === "wallpaper" || key === "lockWallpaper" ? root.expand(values[key]) : values[key];
-            changed = true;
+            before[key] = adapter[key];
+            written[key] = key === "wallpaper" || key === "lockWallpaper" ? root.expand(values[key]) : values[key];
+            adapter[key] = written[key];
         }
-        if (changed)
-            save();
+        if (Object.keys(before).length > 0) {
+            save(callback ? ok => {
+                if (!ok) {
+                    for (const key of Object.keys(before)) {
+                        if (adapter[key] === written[key])
+                            adapter[key] = before[key];
+                    }
+                }
+                callback(ok);
+            } : null);
+        } else if (callback) {
+            callback(true);
+        }
     }
 
     function toggleValue(key) {
@@ -198,11 +244,11 @@ Singleton {
         path: root.configPath
         watchChanges: true
         atomicWrites: true
-        onFileChanged: reload()
+        onFileChanged: if (root.activeSave === null && !root.pendingSave.length) reload()
         onLoaded: root.migrate()
         onLoadFailed: root.migrate()
-        onSaved: root.saved()
-        onSaveFailed: root.saveFailed()
+        onSaved: root.completeSave(true)
+        onSaveFailed: root.completeSave(false)
 
         JsonAdapter {
             id: adapter
@@ -226,6 +272,7 @@ Singleton {
             property string wallpaperTransition: "fade"
             property var wallpaperTransitions: null
             property bool wallpaperReducedMotion: false
+            property bool reduceMotion: false
             property int slideshowMinutes: 0
             property string matugenMode: "dark"
 

@@ -7,29 +7,33 @@ import QtQuick
 // magic number: they read Motion.* so the whole shell can be retuned at once.
 Singleton {
     readonly property int instant: 80
-    readonly property int fast: 120
-    readonly property int normal: 180
-    readonly property int slow: 240
+    readonly property int fast: duration(120)
+
+    function duration(milliseconds) {
+        return Config.reduceMotion ? Math.min(90, milliseconds) : milliseconds;
+    }
+    readonly property int normal: duration(180)
+    readonly property int slow: duration(240)
     readonly property int slower: 360
-    readonly property int overlay: 220
+    readonly property int overlay: duration(220)
 
     // Island-specific perceptual timings.
-    readonly property int press: 65
-    readonly property int release: 175
+    readonly property int press: duration(65)
+    readonly property int release: duration(175)
     readonly property real pressedScale: 0.975
     readonly property int hoverIntent: 110
     readonly property int hoverGrace: 160
     readonly property int islandMorph: 400
-    readonly property int edgeDeparture: 145
-    readonly property int edgeArrival: 265
+    readonly property int edgeDeparture: duration(145)
+    readonly property int edgeArrival: duration(265)
     readonly property int wallpaper: 900
     readonly property int wallpaperReveal: 4000
-    readonly property int dashboardOpen: 520
-    readonly property int dashboardClose: 280
-    readonly property int notificationIn: 280
-    readonly property int notificationOut: 185
-    readonly property int contentOut: 125
-    readonly property int contentIn: 165
+    readonly property int dashboardOpen: duration(520)
+    readonly property int dashboardClose: duration(280)
+    readonly property int notificationIn: duration(280)
+    readonly property int notificationOut: duration(185)
+    readonly property int contentOut: duration(125)
+    readonly property int contentIn: duration(165)
     readonly property int stagger: 10
     readonly property int osd: 1600
 
@@ -37,12 +41,12 @@ Singleton {
     // is a per-element settle (avatar, clock, date, field, media, power) rather
     // than one group fade. Unlock holds the surface while the content leaves.
     readonly property int lockStagger: 34
-    readonly property int lockClockIn: 300
-    readonly property int lockExit: 240
+    readonly property int lockClockIn: duration(300)
+    readonly property int lockExit: duration(240)
     readonly property int lockResultHold: 120
     readonly property int lockUnlock: lockResultHold + lockExit + 40
-    readonly property int lockFocus: 180
-    readonly property int lockMessage: 150
+    readonly property int lockFocus: duration(180)
+    readonly property int lockMessage: duration(150)
     readonly property int lockFlash: 700
     readonly property real lockRise: 7
     readonly property real lockRecedeOpacity: 0.5
@@ -58,10 +62,10 @@ Singleton {
     readonly property real controlDamping: 0.84
     readonly property int velocityTimeout: 85
     readonly property real flickTime: 0.12
-    readonly property real panelStretch: 0.055
-    readonly property real cardStretch: 0.08
-    readonly property real controlStretch: 0.13
-    readonly property real pressStretch: 0.035
+    readonly property real panelStretch: Config.reduceMotion ? 0 : 0.055
+    readonly property real cardStretch: Config.reduceMotion ? 0 : 0.08
+    readonly property real controlStretch: Config.reduceMotion ? 0 : 0.13
+    readonly property real pressStretch: Config.reduceMotion ? 0 : 0.035
     readonly property real panelStretchSpeed: 1750
     readonly property real controlStretchSpeed: 500
     readonly property real deformationResponse: 0.17

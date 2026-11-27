@@ -7,6 +7,24 @@ import QtQuick
 Scope {
     id: shell
 
+    property bool stopping: false
+    Timer {
+        id: stopTimer
+        interval: 80
+        onTriggered: Qt.quit()
+    }
+
+    Binding {
+        target: Quickshell
+        property: "watchFiles"
+        value: !Lock.active && !shell.stopping
+    }
+
+    Connections {
+        target: Config
+        function onSaveFailed() { Ui.showToast("Could not save settings"); }
+    }
+
     readonly property var outputAudio: Pipewire.defaultAudioSink?.audio ?? null
     property bool audioReady: false
 
@@ -29,14 +47,15 @@ Scope {
         interval: Motion.instant
         onTriggered: {
             const audio = shell.outputAudio;
-            if (!shell.audioReady || !audio || Ui.embeddedOpen || Ui.launcherOpen || Ui.wallpaperOpen)
+            const screen = Ui.targetScreen("");
+            if (!shell.audioReady || !audio || Ui.blocksFeedbackOn(screen))
                 return;
             const value = audio.muted ? 0 : audio.volume;
             const icon = Util.volumeIcon(audio.volume, audio.muted);
             const existing = IslandState.osd;
             if (!existing.visible || existing.kind !== "value" || existing.icon !== icon
                     || Math.abs(existing.value - value) > 0.001)
-                IslandState.showOsd(icon, audio.muted ? "Muted" : "Volume", value);
+                IslandState.showOsd(icon, audio.muted ? "Muted" : "Volume", value, screen);
         }
     }
 
@@ -102,7 +121,9 @@ Scope {
         target: Lock
 
         function onActiveChanged() {
-            if (Lock.active) {
+            if (Lock.active && shell.stopping) {
+                Lock.forceStop();
+            } else if (Lock.active) {
                 // Nothing may stay open behind the lock: the fields would keep
                 // focus and the island would keep consuming Escape.
                 Ui.closeAll();
@@ -117,6 +138,14 @@ Scope {
 
     IpcHandler {
         target: "lunara"
+
+        function requestStop(): string {
+            if (Lock.active || sessionLock.locked)
+                return "locked";
+            shell.stopping = true;
+            stopTimer.start();
+            return "stopping";
+        }
 
         function toggleLauncher() {
             Ui.toggleLauncher();
@@ -196,17 +225,14 @@ Scope {
 
         function wallpaperNext() {
             Wallpaper.next();
-            Ui.showToast("Wallpaper · " + Wallpaper.currentName);
         }
 
         function wallpaperPrev() {
             Wallpaper.previous();
-            Ui.showToast("Wallpaper · " + Wallpaper.currentName);
         }
 
         function wallpaperRandom() {
             Wallpaper.random();
-            Ui.showToast("Wallpaper · " + Wallpaper.currentName);
         }
 
         function wallpaperRefresh() {
@@ -214,8 +240,7 @@ Scope {
         }
 
         function setWallpaper(path: string) {
-            Config.setWallpaper(path);
-            Ui.showToast("Wallpaper set");
+            Wallpaper.setPath(path);
         }
 
         function themeNext() {
@@ -237,18 +262,16 @@ Scope {
             const sink = Pipewire.defaultAudioSink;
             if (!sink)
                 return;
-            sink.audio.muted = false;
             sink.audio.volume = Util.clamp(sink.audio.volume + 0.05, 0, 1);
-            IslandState.showOsd(Util.volumeIcon(sink.audio.volume, false), "Volume", sink.audio.volume);
+            IslandState.showOsd(Util.volumeIcon(sink.audio.volume, sink.audio.muted), sink.audio.muted ? "Muted" : "Volume", sink.audio.volume);
         }
 
         function volumeDown() {
             const sink = Pipewire.defaultAudioSink;
             if (!sink)
                 return;
-            sink.audio.muted = false;
             sink.audio.volume = Util.clamp(sink.audio.volume - 0.05, 0, 1);
-            IslandState.showOsd(Util.volumeIcon(sink.audio.volume, false), "Volume", sink.audio.volume);
+            IslandState.showOsd(Util.volumeIcon(sink.audio.volume, sink.audio.muted), sink.audio.muted ? "Muted" : "Volume", sink.audio.volume);
         }
 
         function mute() {
@@ -261,13 +284,14 @@ Scope {
         }
 
         function lock() {
-            Lock.lock();
+            if (!shell.stopping)
+                Lock.lock();
         }
 
         function reload() {
             // A reload while locked would destroy the only lock surface and
             // leave the compositor locked with no way to authenticate.
-            if (Lock.active)
+            if (Lock.active || shell.stopping)
                 return;
             Quickshell.reload(false);
         }

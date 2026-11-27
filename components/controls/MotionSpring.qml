@@ -9,6 +9,8 @@ QtObject {
     property real dampingRatio: 1
     property real tolerance: 0.25
     property bool tracking: false
+    readonly property bool reducedMotion: Config.reduceMotion
+    onReducedMotionChanged: updateTarget()
 
     property vector4d position
     property vector4d velocity
@@ -40,6 +42,11 @@ QtObject {
     function updateTarget() {
         if (!ready)
             return;
+        if (reducedMotion && !tracking) {
+            snap();
+            settled();
+            return;
+        }
         if (tracking)
             position = target;
         const displacement = tracking ? position.minus(lastSample) : position.minus(target);
@@ -48,6 +55,8 @@ QtObject {
     }
 
     function carryVelocity(value) {
+        if (reducedMotion && !tracking)
+            return;
         velocity = value;
         if (!tracking && !moving)
             clock.start();

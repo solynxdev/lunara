@@ -5,7 +5,6 @@ from pathlib import Path
 import select
 import shlex
 import shutil
-import signal
 import subprocess
 import sys
 import time
@@ -50,7 +49,7 @@ def registered_instances(quickshell: str, shell_path: str, runtime: Path) -> set
     return pids
 
 
-def stop_instances(pids: set[int]) -> None:
+def stop_instances(pids: set[int], quickshell: str, shell_path: str) -> None:
     polling = select.poll()
     handles: dict[int, int] = {}
     try:
@@ -61,10 +60,17 @@ def stop_instances(pids: set[int]) -> None:
                 continue
             handles[descriptor] = pid
             polling.register(descriptor, select.POLLIN)
-            try:
-                signal.pidfd_send_signal(descriptor, signal.SIGTERM)
-            except ProcessLookupError:
-                pass
+            result = subprocess.run(
+                [quickshell, "--no-color", "-p", shell_path, "ipc", "--pid", str(pid),
+                 "call", "lunara", "requestStop"],
+                capture_output=True, text=True, timeout=3
+            )
+            if result.stdout.strip() != "stopping":
+                if polling.poll(0):
+                    continue
+                if result.stdout.strip() == "locked":
+                    raise RuntimeError("Unlock the session before stopping or restarting Lunara.")
+                raise RuntimeError("Lunara did not confirm it can stop safely.")
 
         waiting = set(handles)
         deadline = time.monotonic() + 10
@@ -97,7 +103,7 @@ def manage(action: str, quickshell: str, shell_path: str, runtime: Path) -> None
                 raise RuntimeError("Start Lunara from your Hyprland session so PAM can authenticate.")
             subprocess.run(["hyprctl", "version"], check=True, stdout=subprocess.DEVNULL, timeout=5)
         if action in ("stop", "restart"):
-            stop_instances(pids)
+            stop_instances(pids, quickshell, shell_path)
         if action == "stop":
             return
         command = [quickshell, "-n", "-d", "-p", shell_path]

@@ -48,6 +48,7 @@ Singleton {
         if (root.active)
             return;
         root.reset();
+        Ui.sessionError = "";
         root.active = true;
         root.refreshCaps();
     }
@@ -67,9 +68,7 @@ Singleton {
             pam.abort();
     }
 
-    // Quickshell exposes no caps-lock state, so ask Hyprland once when the
-    // lock appears and then follow the key event. The first keyboard is the
-    // one that reports it in `hyprctl -j devices`.
+
     function refreshCaps() {
         if (capsProcess.running)
             return;
@@ -79,7 +78,8 @@ Singleton {
     function parseCaps(text) {
         try {
             const data = JSON.parse(text);
-            const keyboard = data && data.keyboards ? data.keyboards[0] : null;
+            const keyboards = data?.keyboards || [];
+            const keyboard = keyboards.find(device => device.main) || keyboards[0];
             if (keyboard)
                 root.capsLock = keyboard.capsLock === true;
         } catch (error) {
@@ -87,9 +87,20 @@ Singleton {
         }
     }
 
+    Timer {
+        id: capsRefresh
+        interval: Motion.instant
+        onTriggered: {
+            if (capsProcess.running)
+                restart();
+            else
+                root.refreshCaps();
+        }
+    }
+
     function noteKey(key) {
         if (key === Qt.Key_CapsLock)
-            root.capsLock = !root.capsLock;
+            capsRefresh.restart();
     }
 
     // The compositor released the lock without our success path (session end,

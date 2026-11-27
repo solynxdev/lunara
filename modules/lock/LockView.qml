@@ -160,7 +160,8 @@ Item {
     function runPower(action) {
         pendingPower = "";
         const command = action === "shutdown" ? "poweroff" : action;
-        Quickshell.execDetached(["systemctl", command]);
+        const label = ({ poweroff: "shut down", reboot: "restart", suspend: "suspend" })[command];
+        Ui.runSessionAction(label, ["systemctl", command], false);
     }
 
     Timer { id: powerConfirmation; interval: 4000; onTriggered: root.pendingPower = "" }
@@ -182,6 +183,8 @@ Item {
             return "Checking…";
         if (Lock.failed)
             return Lock.message !== "" ? Lock.message : "Incorrect password. Try again.";
+        if (Ui.sessionError && !Lock.password.length)
+            return Ui.sessionError;
         if (root.capsHint)
             return "Caps Lock is on";
         return "Password";
@@ -993,7 +996,7 @@ Item {
                     property bool syncing: false
 
                     Keys.onPressed: (event) => {
-                        if (event.key === Qt.Key_CapsLock) {
+                        if (event.key === Qt.Key_CapsLock && !event.isAutoRepeat) {
                             Lock.noteKey(event.key);
                             event.accepted = false;
                         }

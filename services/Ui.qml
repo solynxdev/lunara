@@ -1,5 +1,6 @@
 pragma Singleton
 import Quickshell
+import Quickshell.Io
 import ".."
 import Quickshell.Hyprland
 import QtQuick
@@ -10,7 +11,6 @@ Singleton {
     id: root
 
     property bool launcherOpen: false
-    property bool controlOpen: false
     property bool wallpaperOpen: false
     property string editorScene: "desktop"
     property string editorStart: "background"
@@ -38,6 +38,35 @@ Singleton {
     property string desktopMenuWidget: ""
     property bool desktopMenuSpanning: false
     property bool powerOpen: false
+    readonly property bool sessionBusy: sessionProcess.running
+    property string sessionError: ""
+
+    function runSessionAction(action, command, closeMenu) {
+        if (sessionProcess.running)
+            return;
+        sessionError = "";
+        sessionProcess.action = action;
+        sessionProcess.closeMenu = closeMenu;
+        sessionProcess.exec(command);
+    }
+
+    Process {
+        id: sessionProcess
+        property string action: ""
+        property bool closeMenu: false
+        stderr: StdioCollector { id: sessionDiagnostics }
+        stdout: StdioCollector { id: sessionOutput }
+        onExited: (code) => {
+            const output = (sessionDiagnostics.text.trim() || sessionOutput.text.trim()).split("\n").pop();
+            if (code !== 0 || (action === "log out" && output !== "ok")) {
+                root.sessionError = "Could not " + action + (output ? " · " + output : "");
+                if (!Lock.active && !root.powerOpen)
+                    root.showToast(root.sessionError);
+            } else if (closeMenu) {
+                root.closePower();
+            }
+        }
+    }
     property bool settingsOpen: false
     property bool clipboardOpen: false
     property bool notificationsOpen: false
@@ -100,12 +129,46 @@ Singleton {
     function targetScreen(screenName) {
         return screenName
             ? String(screenName)
-            : (Hyprland.focusedMonitor ? String(Hyprland.focusedMonitor.name) : "");
+            : (Hyprland.focusedMonitor?.name || Quickshell.screens[0]?.name || "");
     }
 
     property int launcherIndex: 0
     property string launcherQuery: ""
-    readonly property string settingsTab: Config.lastSettingsTab
+    readonly property string settingsTab: validSettingsTab(Config.lastSettingsTab)
+    readonly property var settingsPages: [
+        "appearance", "bar", "launcher", "wallpaper", "wifi", "bluetooth", "lock", "notifications",
+        "notifications/popups", "sound", "power", "location", "keybinds", "integrations", "about"
+    ]
+
+    function validSettingsTab(tab) {
+        if (settingsPages.includes(tab))
+            return tab;
+        if (tab.startsWith("integrations/"))
+            return Integrations.appList.some(app => tab === "integrations/" + app.id) ? tab : "integrations";
+        return "appearance";
+    }
+
+    function blocksFeedbackOn(screen) {
+        return surfaceFor(screen) !== "" || (requestScreen === screen && (launcherOpen || wallpaperOpen));
+    }
+
+    Connections {
+        target: Quickshell
+        function onScreensChanged() {
+            const names = Quickshell.screens.map(screen => screen.name);
+            if (root.dashboardOpen && !names.includes(root.dashboardScreen))
+                root.closeDashboard();
+            if (root.transientSurface && root.surfaceScreen && !names.includes(root.surfaceScreen))
+                root.dismissSurface(root.transientSurface);
+            if (root.requestScreen && !names.includes(root.requestScreen)) {
+                root.closeLauncher();
+                root.closeWallpaper();
+                root.requestScreen = "";
+            }
+            if (root.desktopMenuOpen && !names.includes(root.desktopMenuScreen))
+                root.closeDesktopMenu();
+        }
+    }
 
     function isFullscreenOn(screenName) {
         const wanted = screenName
@@ -125,7 +188,6 @@ Singleton {
     function closeAll(keepDashboard) {
         root.wallpaperReturnTab = "";
         root.launcherOpen = false;
-        root.controlOpen = false;
         root.wallpaperOpen = false;
         root.powerOpen = false;
         root.settingsOpen = false;
@@ -138,7 +200,6 @@ Singleton {
     }
 
     function closeLauncher() { root.launcherOpen = false; }
-    function closeControl() { root.controlOpen = false; }
     function closeWallpaper() {
         if (!root.wallpaperOpen)
             return;
@@ -165,38 +226,23 @@ Singleton {
     function openLauncher(screenName) {
         if (root.isFullscreenOn(screenName))
             return;
-        root.requestScreen = screenName
-            ? String(screenName)
-            : (Hyprland.focusedMonitor ? String(Hyprland.focusedMonitor.name) : "");
+        root.requestScreen = root.targetScreen(screenName);
         root.closeAll(true);
         root.launcherIndex = 0;
         root.launcherOpen = true;
     }
 
     function toggleLauncher(screenName) {
-        if (root.launcherOpen) {
+        if (root.launcherOpen && root.requestScreen === root.targetScreen(screenName)) {
             root.closeLauncher();
             return;
         }
         root.openLauncher(screenName);
     }
 
-    function openControl(screenName) {
-        if (root.isFullscreenOn(screenName))
-            return;
-        if (screenName)
-            root.requestScreen = screenName;
-        root.closeAll(true);
-        root.controlOpen = true;
-    }
+    function openControl(screenName) { root.openDashboard(screenName); }
 
-    function toggleControl(screenName) {
-        if (root.controlOpen) {
-            root.closeControl();
-            return;
-        }
-        root.openControl(screenName);
-    }
+    function toggleControl(screenName) { root.toggleDashboard(screenName); }
 
     function openEditor(scene, screenName, tab, returnTab, widgetId, spanning) {
         if (Lock.active || root.isFullscreenOn(screenName))
@@ -259,8 +305,9 @@ Singleton {
     }
 
     function selectSettingsTab(tab) {
-        if (tab && tab !== root.settingsTab)
-            Config.setValue("lastSettingsTab", tab);
+        const route = root.validSettingsTab(tab || "");
+        if (route !== Config.lastSettingsTab)
+            Config.setValue("lastSettingsTab", route);
     }
 
     function openSettings(tab, screenName) {
@@ -286,6 +333,8 @@ Singleton {
                 && !Integrations.appList.some(app => "integrations/" + app.id === route)
                 ? "integrations" : route);
         }
+        if (!tab && Config.lastSettingsTab !== root.settingsTab)
+            root.selectSettingsTab(root.settingsTab);
         if (root.settingsOpen && root.surfaceScreen === name)
             return;
         root.closeAll(true);
@@ -355,9 +404,7 @@ Singleton {
     }
 
     function openDashboard(screenName) {
-        const name = screenName
-            ? String(screenName)
-            : (Hyprland.focusedMonitor ? String(Hyprland.focusedMonitor.name) : "");
+        const name = root.targetScreen(screenName);
         if (root.isFullscreenOn(name))
             return;
         if (root.dashboardOpen && root.dashboardScreen === name)
@@ -368,7 +415,7 @@ Singleton {
     }
 
     function toggleDashboard(screenName) {
-        if (root.dashboardOpen) {
+        if (root.dashboardOpen && root.dashboardScreen === root.targetScreen(screenName)) {
             root.closeDashboard();
             return;
         }
