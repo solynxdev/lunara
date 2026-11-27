@@ -271,7 +271,7 @@ FocusScope {
             break;
         case "action":
             switch (item.id) {
-            case "settings": Ui.openSettings("appearance"); break;
+            case "settings": Ui.openSettings(); break;
             case "wallpapers": Ui.openWallpaper(); break;
             case "control": Ui.openControl(); break;
             case "clipboard": Ui.openClipboard(); break;

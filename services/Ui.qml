@@ -92,7 +92,7 @@ Singleton {
 
     property int launcherIndex: 0
     property string launcherQuery: ""
-    property string settingsTab: "appearance"
+    readonly property string settingsTab: Config.lastSettingsTab
 
     function isFullscreenOn(screenName) {
         const wanted = screenName
@@ -233,6 +233,11 @@ Singleton {
         root.openPower(screenName);
     }
 
+    function selectSettingsTab(tab) {
+        if (tab && tab !== root.settingsTab)
+            Config.setValue("lastSettingsTab", tab);
+    }
+
     function openSettings(tab, screenName) {
         if (root.isFullscreenOn(screenName))
             return;
@@ -251,10 +256,10 @@ Singleton {
                 root.openEditor(isLock ? "lock" : "desktop", name, "objects", isLock ? "lock" : "wallpaper");
                 return;
             }
-            root.settingsTab = route === "system" ? "sound" : route === "temperature" ? "location"
+            root.selectSettingsTab(route === "system" ? "sound" : route === "temperature" ? "location"
                 : route.startsWith("integrations/")
                 && !Integrations.appList.some(app => "integrations/" + app.id === route)
-                ? "integrations" : route;
+                ? "integrations" : route);
         }
         if (root.settingsOpen && root.surfaceScreen === name)
             return;
@@ -268,7 +273,7 @@ Singleton {
             root.closeSettings();
             return;
         }
-        root.openSettings(root.settingsTab, screenName);
+        root.openSettings("", screenName);
     }
 
     function openClipboard(screenName) {

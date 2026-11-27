@@ -502,11 +502,11 @@ Item {
                                     Controls.ToolTip.visible: root.sidebarWidth <= 100 && navHover.containsMouse
                                     Controls.ToolTip.delay: Motion.dashboardOpen
                                     Controls.ToolTip.text: modelData.label
-                                    onKeyboardActivated: Ui.settingsTab = modelData.id
+                                    onKeyboardActivated: Ui.selectSettingsTab(modelData.id)
                                     anchors.fill: parent
                                     hoverEnabled: true
                                     cursorShape: Qt.PointingHandCursor
-                                    onClicked: Ui.settingsTab = modelData.id
+                                    onClicked: Ui.selectSettingsTab(modelData.id)
                                 }
                             }
                         }
@@ -536,7 +536,7 @@ Item {
                     visible: root.shownTab.includes("/")
                     label: "Back"
                     glyph: "\uf060"
-                    onClicked: Ui.settingsTab = root.parentTab(root.shownTab)
+                    onClicked: Ui.selectSettingsTab(root.parentTab(root.shownTab))
                 }
 
                 Text {
@@ -648,18 +648,30 @@ Item {
                 SectionLabel { label: "Theme" }
 
                 Grid {
+                    id: themeGrid
                     width: parent.width
-                    columns: 3
-                    spacing: Theme.spaceSmall
+                    columns: width >= 440 ? 3 : width >= 280 ? 2 : 1
+                    spacing: Theme.spaceXSmall
+                    property int hoveredIndex: -1
 
                     Repeater {
                         model: Theme.themes
 
                         delegate: ThemeCard {
                             required property var modelData
-                            width: (appearanceColumn.width - 20) / 3
+                            required property int index
+                            width: (themeGrid.width - (themeGrid.columns - 1) * themeGrid.spacing) / themeGrid.columns
                             themeData: modelData
                             selected: Theme.activeId === modelData.id
+                            neighborDirection: themeGrid.hoveredIndex < 0 || themeGrid.hoveredIndex === index ? 0
+                                : Math.sign(index % themeGrid.columns - themeGrid.hoveredIndex % themeGrid.columns)
+                            deEmphasized: themeGrid.hoveredIndex >= 0 && themeGrid.hoveredIndex !== index
+                            onHoveredChanged: {
+                                if (hovered)
+                                    themeGrid.hoveredIndex = index;
+                                else if (themeGrid.hoveredIndex === index)
+                                    themeGrid.hoveredIndex = -1;
+                            }
                             onPicked: (id) => {
                                 Config.setTheme(id);
                                 Theme.selectTheme(id);
@@ -1604,7 +1616,7 @@ Item {
                     anchors.right: parent.right
                     anchors.verticalCenter: parent.verticalCenter
                     label: "Open"
-                    onClicked: Ui.settingsTab = "notifications/popups"
+                    onClicked: Ui.selectSettingsTab("notifications/popups")
                 }
             }
 
@@ -2395,7 +2407,7 @@ Item {
                         height: Theme.controlHeight + Theme.gap
                         leftPadding: Theme.spaceMedium
                         rightPadding: Theme.spaceMedium
-                        onClicked: Ui.settingsTab = "integrations/" + modelData.id
+                        onClicked: Ui.selectSettingsTab("integrations/" + modelData.id)
                         Accessible.name: modelData.label + " integration"
 
                         background: Rectangle {

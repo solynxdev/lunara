@@ -21,6 +21,7 @@ Singleton {
 
     property string theme: adapter.theme || "catppuccin-mocha-mint"
     property string accentOverride: adapter.accentOverride || ""
+    readonly property string lastSettingsTab: adapter.lastSettingsTab || "appearance"
     property string fontFamily: adapter.fontFamily || ""
     property int radius: Number(adapter.radius) || 0
     // Per-role rounding. 0 means "derive from radius" so a single control still
@@ -207,6 +208,7 @@ Singleton {
             property var appTheme: ({ enabled: false })
             property string theme: "catppuccin-mocha-mint"
             property string accentOverride: ""
+            property string lastSettingsTab: "appearance"
             property string fontFamily: ""
             property int radius: 0
             property int radiusPanel: 0

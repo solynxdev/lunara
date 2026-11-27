@@ -638,7 +638,7 @@ PanelWindow {
             if (root.mediaExpanded)
                 root.closeMedia();
             else if (root.surfaceKind === "settings" && Ui.settingsTab.includes("/"))
-                Ui.settingsTab = Ui.settingsTab.split("/")[0];
+                Ui.selectSettingsTab(Ui.settingsTab.split("/")[0]);
             else
                 root.dismissSurfaces();
         }

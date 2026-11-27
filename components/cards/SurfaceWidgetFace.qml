@@ -295,7 +295,7 @@ Item {
         id: sessionPanel
         RowLayout {
             Item { Layout.fillWidth: true }
-            CanvasButton { text: "Settings"; onClicked: Ui.openSettings("appearance", root.screenName) }
+            CanvasButton { text: "Settings"; onClicked: Ui.openSettings("", root.screenName) }
             CanvasButton { text: "Session"; visible: Config.showPower; onClicked: Ui.openPower(root.screenName) }
         }
     }
