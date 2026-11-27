@@ -292,7 +292,8 @@ FocusScope {
                 focusTimer.restart();
                 focusRetry.restart();
             } else {
-                input.text = "";
+                focusTimer.stop();
+                focusRetry.stop();
             }
         }
     }
@@ -445,10 +446,14 @@ FocusScope {
                     }
                 }
                 remove: Transition {
-                    ParallelAnimation {
-                        NumberAnimation { property: "opacity"; to: 0; duration: Motion.contentOut; easing.type: Motion.easeOut }
-                        NumberAnimation { property: "scale"; to: 0.96; duration: Motion.contentOut; easing.type: Motion.easeOut }
-                        NumberAnimation { property: "motionOffset"; to: -6; duration: Motion.contentOut; easing.type: Motion.easeOut }
+                    SequentialAnimation {
+                        PropertyAction { property: "leaving"; value: true }
+                        ParallelAnimation {
+                            NumberAnimation { property: "opacity"; to: 0; duration: Motion.fast; easing.type: Easing.OutCubic }
+                            NumberAnimation { property: "scale"; to: 0.96; duration: Motion.contentOut; easing.type: Motion.easeOut }
+                            NumberAnimation { property: "motionOffset"; to: -6; duration: Motion.contentOut; easing.type: Motion.easeOut }
+                        }
+                        PropertyAction { property: "visible"; value: false }
                     }
                 }
                 displaced: Transition {
@@ -460,6 +465,7 @@ FocusScope {
 
                 highlight: Squircle {
                     id: selectedRow
+                    visible: list.count > 0 && list.currentIndex >= 0
                     width: list.width
                     height: 48
                     radius: Theme.radiusCard
@@ -477,8 +483,12 @@ FocusScope {
                     required property int index
                     readonly property var modelData: result
                     property real motionOffset: 0
+                    property bool leaving: false
+                    enabled: !leaving && index >= 0
                     transform: Translate { y: row.motionOffset }
                     ListView.onReused: {
+                        leaving = false;
+                        visible = true;
                         opacity = 1;
                         scale = 1;
                         motionOffset = 0;
@@ -612,10 +622,14 @@ FocusScope {
                     }
                 }
                 remove: Transition {
-                    ParallelAnimation {
-                        NumberAnimation { property: "opacity"; to: 0; duration: Motion.contentOut; easing.type: Motion.easeOut }
-                        NumberAnimation { property: "scale"; to: 0.96; duration: Motion.contentOut; easing.type: Motion.easeOut }
-                        NumberAnimation { property: "motionOffset"; to: -6; duration: Motion.contentOut; easing.type: Motion.easeOut }
+                    SequentialAnimation {
+                        PropertyAction { property: "leaving"; value: true }
+                        ParallelAnimation {
+                            NumberAnimation { property: "opacity"; to: 0; duration: Motion.fast; easing.type: Easing.OutCubic }
+                            NumberAnimation { property: "scale"; to: 0.96; duration: Motion.contentOut; easing.type: Motion.easeOut }
+                            NumberAnimation { property: "motionOffset"; to: -6; duration: Motion.contentOut; easing.type: Motion.easeOut }
+                        }
+                        PropertyAction { property: "visible"; value: false }
                     }
                 }
                 displaced: Transition {
@@ -633,8 +647,12 @@ FocusScope {
                     required property int index
                     readonly property var modelData: result
                     property real motionOffset: 0
+                    property bool leaving: false
+                    enabled: !leaving && index >= 0
                     transform: Translate { y: tile.motionOffset }
                     GridView.onReused: {
+                        leaving = false;
+                        visible = true;
                         opacity = 1;
                         scale = 1;
                         motionOffset = 0;
