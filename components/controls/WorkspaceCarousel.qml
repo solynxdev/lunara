@@ -11,12 +11,17 @@ FocusScope {
     property int entryIndex: -1
     property var occupied: (index) => false
     property string groupLabel: ""
+    property string screenName: ""
     signal selected(int index)
 
     property int pendingIndex: -1
     property int queuedIndex: -1
     property real dragPosition: 0
     property real grabPosition: 0
+    property real grabX: 0
+    property bool nativeDrag: false
+    readonly property bool useNativeDrag: Qt.platform.pluginName.startsWith("wayland")
+    readonly property string workspaceDragFormat: "application/x-lunara-workspace-drag"
     property bool canceledDrag: false
     property bool trackingDrag: false
     property bool wasPresenting: false
@@ -52,6 +57,17 @@ FocusScope {
         pendingIndex = next;
         confirmation.restart();
         selected(next);
+    }
+
+    onTrackingDragChanged: {
+        if (trackingDrag && screenName)
+            Ui.workspaceDragOwner = root;
+        else if (Ui.workspaceDragOwner === root)
+            Ui.workspaceDragOwner = null;
+    }
+    Component.onDestruction: {
+        if (Ui.workspaceDragOwner === root)
+            Ui.workspaceDragOwner = null;
     }
 
     Component.onCompleted: syncTimer.restart()
@@ -145,6 +161,50 @@ FocusScope {
         }
     }
 
+    function moveDrag(delta) {
+        const position = grabPosition - delta / Math.max(1, arc.step);
+        const bounded = Util.clamp(position, 0, totalSlots - 1);
+        dragPosition = bounded + Motion.rubberBand(position - bounded, 0.55);
+        select(releaseIndex);
+    }
+
+    Item {
+        Drag.active: root.nativeDrag
+        Drag.dragType: Drag.Automatic
+
+        Drag.mimeData: ({ [root.workspaceDragFormat]: "workspace" })
+        Drag.keys: [root.workspaceDragFormat]
+        Drag.supportedActions: Qt.MoveAction
+        Drag.onDragFinished: {
+            root.nativeDrag = false;
+            root.trackingDrag = false;
+        }
+    }
+
+    DropArea {
+        id: dropSurface
+
+        parent: root.Window.window?.contentItem ?? root
+        anchors.fill: parent
+        enabled: root.nativeDrag
+        keys: [root.workspaceDragFormat]
+
+        function updateDrag(event) {
+            const position = mapToItem(root, event.x, event.y);
+            root.moveDrag(position.x - root.grabX);
+        }
+
+        onEntered: (event) => {
+            event.acceptProposedAction();
+            updateDrag(event);
+        }
+        onPositionChanged: (event) => updateDrag(event)
+        onDropped: (event) => {
+            updateDrag(event);
+            event.acceptProposedAction();
+        }
+    }
+
     DragHandler {
         id: drag
         enabled: root.draggable
@@ -160,11 +220,20 @@ FocusScope {
                 root.dragPosition = root.grabPosition;
                 root.trackingDrag = true;
                 root.forceActiveFocus(Qt.MouseFocusReason);
-            } else {
+                if (root.useNativeDrag) {
+                    root.grabX = root.mapFromItem(null, centroid.scenePosition).x;
+                    Qt.callLater(() => {
+                        if (!active)
+                            return;
+                        // Hyprland releases held buttons on a workspace switch unless a Wayland drag is active.
+                        root.nativeDrag = true;
+                    });
+                }
+            } else if (!root.nativeDrag) {
                 Qt.callLater(() => {
-                    if (active)
+                    if (active || root.nativeDrag)
                         return;
-                    if (!root.canceledDrag)
+                    if (!root.canceledDrag && !root.useNativeDrag)
                         root.select(root.releaseIndex);
                     root.trackingDrag = false;
                 });
@@ -174,12 +243,8 @@ FocusScope {
         onCanceled: root.canceledDrag = true
 
         onActiveTranslationChanged: {
-            if (!active || root.canceledDrag)
-                return;
-            const position = root.grabPosition - activeTranslation.x / Math.max(1, arc.step);
-            const bounded = Util.clamp(position, 0, root.totalSlots - 1);
-            root.dragPosition = bounded + Motion.rubberBand(position - bounded, 0.55);
-            root.select(root.releaseIndex);
+            if (active && !root.useNativeDrag && !root.canceledDrag)
+                root.moveDrag(activeTranslation.x);
         }
     }
 }

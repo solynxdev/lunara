@@ -31,6 +31,7 @@ PanelWindow {
     readonly property int inward: bottomEdge ? -1 : 1
 
     readonly property string screenName: modelData ? String(modelData.name) : ""
+    readonly property bool workspaceDragHere: Ui.workspaceDragOwner?.screenName === screenName
     readonly property bool wallpaperEditorHere: (Ui.wallpaperOpen && Ui.requestScreen === screenName)
         || Ui.wallpaperMotionScreen === screenName
     readonly property var monitor: Hyprland.monitorFor(modelData)
@@ -97,7 +98,7 @@ PanelWindow {
         IslandState.showWorkspace(slot, detail, root.screenName, base, group + 1, "", previousLocal);
     }
     function canShowWorkspace() {
-        return root.workspaceArmed && Config.showWorkspaces && root.focused && !root.surfaceHere
+        return root.workspaceArmed && Config.showWorkspaces && root.focused && !root.surfaceHere && !root.workspaceDragHere
             && !root.launcherHere && !root.criticalHere && !root.fullscreen && !Lock.active;
     }
 
@@ -412,6 +413,8 @@ PanelWindow {
             return "surface";
         if (criticalHere)
             return "critical";
+        if (workspaceDragHere)
+            return "peek";
         if (mediaHere && mediaExpanded)
             return "media";
         if (osdHere)
@@ -580,7 +583,7 @@ PanelWindow {
     }
 
     screen: modelData
-    visible: !root.fullscreen && !root.wallpaperEditorHere
+    visible: (!root.fullscreen || root.workspaceDragHere) && !root.wallpaperEditorHere
     anchors {
         top: !root.bottomEdge
         bottom: root.bottomEdge

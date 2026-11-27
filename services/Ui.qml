@@ -40,6 +40,7 @@ Singleton {
     property bool clipboardOpen: false
     property bool notificationsOpen: false
     property bool dashboardOpen: false
+    property var workspaceDragOwner: null
     property bool calendarOpen: false
     property string calendarDate: ""
     property string dashboardScreen: ""

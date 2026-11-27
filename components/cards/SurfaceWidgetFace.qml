@@ -284,6 +284,7 @@ Item {
                     Layout.preferredHeight: implicitHeight
                     activeIndex: root.workspace > 0 ? root.workspace - root.workspaceBase : -1
                     totalSlots: 100
+                    screenName: root.screenName
                     draggable: true
                     occupied: index => Hyprland.workspaces.values.some(workspace => workspace.id === root.workspaceBase + index)
                     onSelected: index => {
