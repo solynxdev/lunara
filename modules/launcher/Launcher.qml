@@ -160,6 +160,8 @@ FocusScope {
         ? apps
         : results
     readonly property var visibleResults: grid ? gridResults : results
+    readonly property string filterKey: (grid ? "grid:" : "list:") + input.text
+    readonly property var visibleKeys: new Set(visibleResults.map(entry => entry.kind + ":" + entry.id))
     // Columns are derived from the grid's own width so the preview pane takes
     // its space instead of squeezing tiles off the edge.
     readonly property int gridColumns: gridView.columns
@@ -190,11 +192,12 @@ FocusScope {
             while (from < launchResults.count && launchResults.get(from).resultKey !== key)
                 from++;
             if (from === launchResults.count) {
-                launchResults.insert(index, { resultKey: key, result: desired[index] });
+                launchResults.insert(index, { resultKey: key, result: desired[index], matchFilter: filterKey });
             } else {
                 if (from !== index)
                     launchResults.move(from, index, 1);
                 launchResults.setProperty(index, "result", desired[index]);
+                launchResults.setProperty(index, "matchFilter", filterKey);
             }
         }
     }
@@ -479,12 +482,15 @@ FocusScope {
                 delegate: Item {
                     id: row
                     required property var result
+                    required property string resultKey
+                    required property string matchFilter
                     required property int index
                     readonly property var modelData: result
                     property real motionOffset: 0
                     property bool leaving: false
-                    enabled: !leaving && index >= 0
-                    visible: index >= 0 || leaving
+                    readonly property bool stillMatches: root.visibleKeys.has(resultKey)
+                    enabled: !leaving && stillMatches && index >= 0
+                    visible: (index >= 0 && stillMatches) || (leaving && matchFilter === root.filterKey)
                     transform: Translate { y: row.motionOffset }
                     ListView.onRemove: {
                         const point = row.mapToItem(list, 0, 0);
@@ -646,12 +652,15 @@ FocusScope {
                 delegate: Item {
                     id: tile
                     required property var result
+                    required property string resultKey
+                    required property string matchFilter
                     required property int index
                     readonly property var modelData: result
                     property real motionOffset: 0
                     property bool leaving: false
-                    enabled: !leaving && index >= 0
-                    visible: index >= 0 || leaving
+                    readonly property bool stillMatches: root.visibleKeys.has(resultKey)
+                    enabled: !leaving && stillMatches && index >= 0
+                    visible: (index >= 0 && stillMatches) || (leaving && matchFilter === root.filterKey)
                     transform: Translate { y: tile.motionOffset }
                     GridView.onRemove: {
                         const point = tile.mapToItem(gridView, 0, 0);
