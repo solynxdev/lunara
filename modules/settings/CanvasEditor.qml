@@ -18,7 +18,7 @@ Flickable {
     readonly property var surfaceState: CanvasLayout.state(editor.scene, "@surface", editor.draft)
     readonly property bool lock: editor.scene === "lock"
     readonly property bool minimal: lock && editor.value("lockMinimal")
-    readonly property var objectState: CanvasLayout.state(editor.scene, selection, editor.draft)
+    readonly property var objectState: CanvasLayout.state(editor.scene, selection, editor.draft, editor.layoutOutput)
     readonly property var selectedWidget: CanvasLayout.definition(selection, editor.scene)
     readonly property bool stretchable: CanvasLayout.flexible(selectedWidget, objectState.style)
     readonly property int selectedPosition: placedWidgets.findIndex(widget => widget.id === selection)
@@ -42,7 +42,7 @@ Flickable {
         if (minimal)
             return [];
         const ids = strip ? SurfaceLayout.order(editor.scene, editor.screenName, editor.draft)
-            : CanvasLayout.instanceKey(editor.scene, editor.draft).split("|").filter(id => root.widgetEnabled(id));
+            : CanvasLayout.instanceKey(editor.scene, editor.draft, editor.layoutOutput).split("|").filter(id => root.widgetEnabled(id));
         const placed = ids.map(id => CanvasLayout.definition(id, editor.scene));
         const counts = {};
         return placed.map(widget => {
@@ -68,7 +68,7 @@ Flickable {
     }
 
     function widgetEnabled(id) {
-        return CanvasLayout.state(editor.scene, id, editor.draft).visible;
+        return CanvasLayout.state(editor.scene, id, editor.draft, editor.layoutOutput).visible;
     }
 
     function addWidget(id) {
@@ -136,10 +136,20 @@ Flickable {
                     delegate: CanvasButton {
                         required property var modelData
                         text: modelData.name
-                        checked: root.editor.screenName === modelData.name
+                        checked: !root.editor.spanning && root.editor.screenName === modelData.name
                         Accessible.name: "Edit widgets on " + modelData.name
-                        onClicked: root.editor.screenName = modelData.name
+                        onClicked: {
+                            root.editor.spanning = false;
+                            root.editor.screenName = modelData.name;
+                        }
                     }
+                }
+
+                CanvasButton {
+                    visible: root.editor.scene === "desktop" && Config.desktopSpanWidgets
+                    text: "Across displays"
+                    checked: root.editor.spanning
+                    onClicked: root.editor.spanning = true
                 }
             }
 
@@ -476,7 +486,7 @@ Flickable {
 
             CanvasButton {
                 text: root.lock ? "Copy desktop widgets" : "Copy lock widgets"
-                visible: !root.minimal && !root.surface
+                visible: !root.minimal && !root.surface && !root.editor.spanning
                 enabled: CanvasLayout.instanceKey(root.lock ? "desktop" : "lock", null, root.editor.screenName).split("|")
                     .some(id => CanvasLayout.state(root.lock ? "desktop" : "lock", id, null, root.editor.screenName).visible)
                 onClicked: root.editor.copyWidgets(root.lock ? "desktop" : "lock")

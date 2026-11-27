@@ -53,6 +53,7 @@ OverlayWindow {
 
     CanvasEditSession {
         id: editSession
+        onSpanningChanged: root.selection = ""
         onScreenNameChanged: {
             root.selection = scene === "lock" ? "clock" : "";
             if (root.liveDesktop || root.shellEditor) {
@@ -90,7 +91,7 @@ OverlayWindow {
             Ui.desktopSelection = root.selection;
             const widget = CanvasLayout.definition(root.selection);
             if (widget) {
-                const state = CanvasLayout.state("desktop", root.selection, editSession.draft);
+                const state = CanvasLayout.state("desktop", root.selection, editSession.draft, editSession.layoutOutput);
                 const x = widget.x + state.x;
                 if (x > 0.68 || x < 0.22)
                     root.toolsOnLeft = x > 0.68;
@@ -230,7 +231,7 @@ OverlayWindow {
     }
 
     onDidOpen: {
-        editSession.begin(Ui.editorScene, root.windowOutput);
+        editSession.begin(Ui.editorScene, root.windowOutput, Ui.editorSpanning);
         section = Ui.editorStart;
         search = "";
         colorFilter = "";

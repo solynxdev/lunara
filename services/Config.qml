@@ -35,6 +35,7 @@ Singleton {
     property string wallpaperDir: cleanDir(expand(adapter.wallpaperDir ? adapter.wallpaperDir : "~/Pictures/Wallpapers"))
     property string wallpaper: expand(adapter.wallpaper || "")
     property string wallpaperMotion: adapter.wallpaperMotion === "loop" ? "loop" : "reveal"
+    readonly property bool desktopSpanWidgets: adapter.desktopSpanWidgets === true
     property bool wallpaperPlayFullscreen: adapter.wallpaperPlayFullscreen === true
     property string wallpaperTransition: adapter.wallpaperTransition || "fade"
     readonly property var wallpaperTransitions: adapter.wallpaperTransitions
@@ -147,7 +148,7 @@ Singleton {
     }
 
     function setEditorValues(values) {
-        const supported = ["canvasLayouts", "wallpaperMotion", "wallpaperPlayFullscreen", "wallpaperTransitions", "wallpaperReducedMotion", "wallpaper", "lockWallpaper", "lockBackground", "lockAlign",
+        const supported = ["canvasLayouts", "desktopSpanWidgets", "wallpaperMotion", "wallpaperPlayFullscreen", "wallpaperTransitions", "wallpaperReducedMotion", "wallpaper", "lockWallpaper", "lockBackground", "lockAlign",
             "lockBlur", "lockDim", "lockMinimal", "lockShowAvatar", "lockShowMedia", "lockShowPower", "lockShowSeconds",
             "weatherLocation", "weatherLabel", "shareSurfaceLayouts"];
         let changed = false;
@@ -220,6 +221,7 @@ Singleton {
             property string wallpaperDir: ""
             property string wallpaper: ""
             property string wallpaperMotion: "reveal"
+            property bool desktopSpanWidgets: false
             property bool wallpaperPlayFullscreen: false
             property string wallpaperTransition: "fade"
             property var wallpaperTransitions: null

@@ -206,11 +206,15 @@ Singleton {
         }
     }
 
+    readonly property string spanningOutput: "@all"
+
     function sharesLayout(scene) {
         return Config.shareSurfaceLayouts && SurfaceLayout.isSurface(scene);
     }
 
     function layoutFor(scene, screenName) {
+        if (scene === "desktop" && screenName === spanningOutput)
+            return layouts.spanning || {};
         const output = screenName ? layouts.outputs?.[screenName] : null;
         const source = sharesLayout(scene) ? layouts.sharedSurfaces : output;
         const layout = source?.[scene] || layouts[scene] || {};
@@ -234,6 +238,10 @@ Singleton {
 
     function withLayout(data, scene, screenName, layout) {
         const next = Object.assign({}, data);
+        if (scene === "desktop" && screenName === spanningOutput) {
+            next.spanning = layout;
+            return next;
+        }
         if (scene === "dashboard") {
             layout = Object.assign({}, layout, {
                 "@surface": Object.assign({}, layout["@surface"], { clockCalendarSplit: true })
@@ -275,7 +283,7 @@ Singleton {
             options: value.options || {},
             angle: Number.isFinite(value.angle) ? Util.clamp(value.angle, -180, 180) : 0,
             layer: Number.isFinite(value.layer) ? Util.clamp(value.layer, -20, 20) : 0,
-            visible: typeof value.visible === "boolean" ? value.visible : !!widget?.defaultVisible && id === widget.kind
+            visible: typeof value.visible === "boolean" ? value.visible : screenName !== spanningOutput && !!widget?.defaultVisible && id === widget.kind
         };
     }
 

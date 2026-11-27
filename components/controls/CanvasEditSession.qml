@@ -6,6 +6,8 @@ QtObject {
 
     property string scene: "desktop"
     property string screenName: ""
+    property bool spanning: false
+    readonly property string layoutOutput: draftKey(screenName)
     property bool gridEnabled: false
     property bool snapEnabled: true
     property var geometrySource: null
@@ -16,8 +18,9 @@ QtObject {
     property var future: []
     readonly property bool dirty: past.length > 0
 
-    function begin(which, output) {
+    function begin(which, output, span) {
         scene = which;
+        spanning = which === "desktop" && !!span && Config.desktopSpanWidgets;
         screenName = output || "";
         outputDrafts = {};
         options = {};
@@ -25,12 +28,14 @@ QtObject {
         future = [];
     }
 
-    function draftKey(output) {
-        return CanvasLayout.sharesLayout(scene) ? "" : output;
+    function draftKey(output, span = spanning) {
+        return span && scene === "desktop" ? CanvasLayout.spanningOutput
+            : CanvasLayout.sharesLayout(scene) ? "" : output;
     }
 
-    function draftFor(output) {
-        return outputDrafts[draftKey(output)] || CanvasLayout.layoutFor(scene, output);
+    function draftFor(output, span = spanning) {
+        const key = draftKey(output, span);
+        return outputDrafts[key] || CanvasLayout.layoutFor(scene, key);
     }
 
     function replace(newDraft, newOptions) {
@@ -95,11 +100,11 @@ QtObject {
             replace(next, options);
             return id;
         }
-        const placed = bounds(widget, CanvasLayout.state(scene, id, next));
+        const placed = bounds(widget, CanvasLayout.state(scene, id, next, layoutOutput));
         const occupied = [];
         for (const key of Object.keys(draft)) {
             const definition = CanvasLayout.definition(key, scene);
-            const state = CanvasLayout.state(scene, key, draft);
+            const state = CanvasLayout.state(scene, key, draft, layoutOutput);
             if (definition && state.visible)
                 occupied.push(bounds(definition, state));
         }
@@ -155,20 +160,21 @@ QtObject {
     }
 
     function snapshot() {
-        return { layouts: outputDrafts, values: options, screen: screenName };
+        return { layouts: outputDrafts, values: options, screen: screenName, spanning };
     }
 
     function restore(state) {
         outputDrafts = state.layouts;
         options = state.values;
         screenName = state.screen;
+        spanning = state.spanning;
     }
 
     function undo() {
         if (past.length === 0)
             return;
         const prior = past[past.length - 1];
-        future = [Object.assign(snapshot(), { screen: prior.screen })].concat(future);
+        future = [Object.assign(snapshot(), { screen: prior.screen, spanning: prior.spanning })].concat(future);
         past = past.slice(0, -1);
         restore(prior);
     }
@@ -177,7 +183,7 @@ QtObject {
         if (future.length === 0)
             return;
         const next = future[0];
-        past = past.concat([Object.assign(snapshot(), { screen: next.screen })]);
+        past = past.concat([Object.assign(snapshot(), { screen: next.screen, spanning: next.spanning })]);
         future = future.slice(1);
         restore(next);
     }

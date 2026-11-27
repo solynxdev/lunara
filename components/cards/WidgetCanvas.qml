@@ -12,6 +12,7 @@ Item {
     property var editor: null
     property bool interactive: false
     property string screenName: ""
+    property string layoutOutput: screenName
     property string selection: ""
     signal chosen(string id)
     readonly property bool hasVisibleWidgets: {
@@ -92,7 +93,7 @@ Item {
     readonly property size reference: SurfaceLayout.isSurface(scene) ? SurfaceLayout.size(scene) : Qt.size(1280, 720)
     readonly property real fit: Math.min(width / reference.width, height / reference.height)
     property var layoutDraft: editor ? editor.draft : null
-    readonly property string instances: CanvasLayout.instanceKey(scene, layoutDraft, screenName)
+    readonly property string instances: CanvasLayout.instanceKey(scene, layoutDraft, layoutOutput)
     readonly property var player: {
         const players = Mpris.players.values || [];
         return players.find(player => player.isPlaying) || players[0] || null;
@@ -101,7 +102,7 @@ Item {
     SystemClock {
         id: clock
         enabled: root.visible && root.instances.split("|").some(id => {
-            const state = CanvasLayout.state(root.scene, id, root.layoutDraft, root.screenName);
+            const state = CanvasLayout.state(root.scene, id, root.layoutDraft, root.layoutOutput);
             const kind = CanvasLayout.definition(id, root.scene).kind;
             return state.visible && kind === "dateWidget";
         })
@@ -126,7 +127,7 @@ Item {
             required property string modelData
             readonly property var definition: CanvasLayout.definition(modelData, root.scene)
             readonly property size dimensions: CanvasLayout.dimensions(definition, layout.style)
-            readonly property var layout: CanvasLayout.state(root.scene, modelData, root.layoutDraft, root.screenName)
+            readonly property var layout: CanvasLayout.state(root.scene, modelData, root.layoutDraft, root.layoutOutput)
             readonly property bool stretchable: CanvasLayout.flexible(definition, layout.style)
             readonly property real nominalWidth: dimensions.width * root.fit
             readonly property real nominalHeight: dimensions.height * root.fit

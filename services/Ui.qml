@@ -16,6 +16,7 @@ Singleton {
     property string editorStart: "background"
     property string editorReturn: ""
     property string editorSelection: ""
+    property bool editorSpanning: false
     property var desktopEditor: null
     property string wallpaperStageScreen: ""
     property string wallpaperMotionScreen: ""
@@ -33,6 +34,7 @@ Singleton {
     property real desktopMenuX: 0
     property real desktopMenuY: 0
     property string desktopMenuWidget: ""
+    property bool desktopMenuSpanning: false
     property bool powerOpen: false
     property bool settingsOpen: false
     property bool clipboardOpen: false
@@ -193,7 +195,7 @@ Singleton {
         root.openControl(screenName);
     }
 
-    function openEditor(scene, screenName, tab, returnTab, widgetId) {
+    function openEditor(scene, screenName, tab, returnTab, widgetId, spanning) {
         if (Lock.active || root.isFullscreenOn(screenName))
             return;
         root.editorReturn = returnTab || (root.settingsOpen ? root.settingsTab : "");
@@ -202,6 +204,7 @@ Singleton {
         root.editorScene = scene;
         root.editorStart = tab || (scene === "lock" ? "objects" : "background");
         root.editorSelection = widgetId || "";
+        root.editorSpanning = !!spanning;
         root.wallpaperOpen = true;
     }
 
@@ -209,11 +212,12 @@ Singleton {
         root.openEditor("desktop", screenName);
     }
 
-    function openDesktopMenu(screenName, x, y, widgetId) {
+    function openDesktopMenu(screenName, x, y, widgetId, spanning) {
         root.desktopMenuScreen = String(screenName || "");
         root.desktopMenuX = x;
         root.desktopMenuY = y;
         root.desktopMenuWidget = widgetId || "";
+        root.desktopMenuSpanning = !!spanning;
         root.desktopMenuOpen = true;
     }
 

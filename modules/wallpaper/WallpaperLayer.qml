@@ -11,9 +11,15 @@ PanelWindow {
     id: root
 
     required property var modelData
-    readonly property var editor: Ui.desktopEditor?.screenName === widgets.screenName ? Ui.desktopEditor : null
-    readonly property bool editorStage: !!editor || (Ui.wallpaperStageScreen !== "" && Ui.wallpaperStageScreen === widgets.screenName)
-    readonly property string shownPath: editor ? (editor.value("wallpaper") || Wallpaper.current) : Wallpaper.current
+    readonly property string outputName: modelData?.name || ""
+    readonly property var editor: Ui.desktopEditor?.screenName === outputName ? Ui.desktopEditor : null
+    readonly property var spanEditor: Ui.desktopEditor?.spanning ? Ui.desktopEditor : null
+    readonly property bool editorStage: !!editor || !!spanEditor || Ui.wallpaperStageScreen === outputName
+    readonly property string shownPath: (editor || spanEditor)?.value("wallpaper") || Wallpaper.current
+    readonly property rect widgetBounds: Wallpaper.desktopBounds
+    readonly property bool spanEnabled: Config.desktopSpanWidgets && !!monitor
+        && !monitor.lastIpcObject?.disabled && (!monitor.lastIpcObject?.mirrorOf || monitor.lastIpcObject.mirrorOf === "none")
+        && widgetBounds.width > 0 && widgetBounds.height > 0
 
     screen: modelData
     anchors {
@@ -24,7 +30,7 @@ PanelWindow {
     }
     color: "transparent"
     exclusionMode: ExclusionMode.Ignore
-    focusable: widgets.wantsKeyboardFocus
+    focusable: widgets.wantsKeyboardFocus || (spanWidgets.item?.wantsKeyboardFocus ?? false)
 
     WlrLayershell.layer: editorStage ? WlrLayer.Top : WlrLayer.Background
     WlrLayershell.namespace: "lunara-wallpaper"
@@ -75,10 +81,9 @@ PanelWindow {
         acceptedButtons: Qt.LeftButton
         onClicked: if (Ui.desktopMenuOpen) Ui.closeDesktopMenu()
     }
-    WidgetCanvas {
-        id: widgets
+    Item {
+        id: composition
         anchors.fill: parent
-        scene: "desktop"
         opacity: widgetPalette.item?.fading && Wallpaper.revealProgress === 0 ? 0 : 1
         layer.enabled: widgetPalette.item?.masking ?? false
         layer.effect: MultiEffect {
@@ -86,21 +91,50 @@ PanelWindow {
             maskSource: widgetPalette.item?.maskItem ?? null
             autoPaddingEnabled: false
         }
-        interactive: !root.editor
-        editing: !!root.editor
-        editor: root.editor
-        selection: root.editor ? Ui.desktopSelection : ""
-        onChosen: (id) => Ui.desktopWidgetChosen(id)
-        screenName: root.modelData ? root.modelData.name : ""
+
+        WidgetCanvas {
+            id: widgets
+            anchors.fill: parent
+            scene: "desktop"
+            interactive: !root.editor && !root.spanEditor
+            editing: !!root.editor && !root.editor.spanning
+            editor: editing ? root.editor : null
+            layoutDraft: root.editor?.draftFor(root.outputName, false) ?? null
+            selection: editing ? Ui.desktopSelection : ""
+            onChosen: (id) => Ui.desktopWidgetChosen(id)
+            screenName: root.outputName
+        }
+
+        Loader {
+            id: spanWidgets
+            active: root.spanEnabled && (!!root.spanEditor
+                || Object.keys(CanvasLayout.layoutFor("desktop", CanvasLayout.spanningOutput)).length > 0)
+            x: root.widgetBounds.x - root.desktopOrigin.x
+            y: root.widgetBounds.y - root.desktopOrigin.y
+            width: root.widgetBounds.width
+            height: root.widgetBounds.height
+
+            sourceComponent: WidgetCanvas {
+                scene: "desktop"
+                layoutOutput: CanvasLayout.spanningOutput
+                screenName: root.outputName
+                interactive: !root.editor && !root.spanEditor
+                editing: !!root.spanEditor && root.spanEditor === root.editor
+                editor: editing ? root.spanEditor : null
+                layoutDraft: Ui.desktopEditor?.draftFor(root.outputName, true) ?? null
+                selection: editing ? Ui.desktopSelection : ""
+                onChosen: (id) => Ui.desktopWidgetChosen(id)
+            }
+        }
     }
 
     Loader {
         id: widgetPalette
         anchors.fill: parent
         active: !root.editorStage && !Lock.active && Config.theme === "matugen"
-            && GraphicsInfo.api !== GraphicsInfo.Software && widgets.hasVisibleWidgets
+            && GraphicsInfo.api !== GraphicsInfo.Software && (widgets.hasVisibleWidgets || (spanWidgets.item?.hasVisibleWidgets ?? false))
         sourceComponent: WallpaperWidgetPalette {
-            subject: widgets
+            subject: composition
             position: root.desktopOrigin
         }
     }
@@ -108,8 +142,11 @@ PanelWindow {
     MouseArea {
         anchors.fill: parent
         acceptedButtons: Qt.RightButton
-        enabled: !root.editor
-        onClicked: (mouse) => Ui.openDesktopMenu(widgets.screenName, mouse.x, mouse.y, widgets.widgetAt(mouse.x, mouse.y))
+        enabled: !root.editor && !root.spanEditor
+        onClicked: (mouse) => {
+            const shared = spanWidgets.item?.widgetAt(mouse.x - spanWidgets.x, mouse.y - spanWidgets.y) || "";
+            Ui.openDesktopMenu(root.outputName, mouse.x, mouse.y, shared || widgets.widgetAt(mouse.x, mouse.y), !!shared);
+        }
     }
 
 }

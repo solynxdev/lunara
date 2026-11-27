@@ -110,7 +110,8 @@ PanelWindow {
                         else if (modelData.action === "shuffle")
                             Wallpaper.random();
                         else
-                            Ui.openEditor("desktop", targetScreen, "objects", "", modelData.action === "widget" ? widget : "");
+                            Ui.openEditor("desktop", targetScreen, "objects", "",
+                                modelData.action === "widget" ? widget : "", modelData.action === "widget" && Ui.desktopMenuSpanning);
                     }
                     enabled: modelData.action !== "shuffle" || Wallpaper.files.length > 1
                     opacity: enabled ? 1 : 0.55

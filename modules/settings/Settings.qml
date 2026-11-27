@@ -1155,6 +1155,18 @@ Item {
 
                 SettingRow {
                     width: parent.width
+                    title: "Widgets across displays"
+                    description: "Add a shared widget layer in the wallpaper editor."
+                    ToggleSwitch {
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+                        checked: Config.desktopSpanWidgets
+                        onToggled: Config.toggleValue("desktopSpanWidgets")
+                    }
+                }
+
+                SettingRow {
+                    width: parent.width
                     title: "Reduce wallpaper motion"
                     description: "Show a still frame for video wallpapers."
                     ToggleSwitch {
