@@ -138,7 +138,6 @@ FocusScope {
         clip: true
         markerHeight: Math.max(1, Math.min(27, root.height - 5))
         bend: Math.min(5, root.height / 6)
-        visibleEachSide: 5
         count: root.totalSlots
         numbersPerGroup: root.slotsPerGroup
         currentIndex: root.displayIndex

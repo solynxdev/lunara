@@ -71,7 +71,7 @@ Item {
         { id: "sound", label: "Sound", glyph: "\uf028", group: "System" },
         { id: "power", label: "Power", glyph: "\uf011" },
         { id: "location", label: "Location & Units", glyph: "\uf041" },
-        { id: "wifi", label: "Wi-Fi", glyph: "\uf1eb" },
+        { id: "wifi", label: "Wi-Fi", glyph: Util.wifiGlyph },
         { id: "bluetooth", label: "Bluetooth", glyph: "\uf293" },
         { id: "integrations", label: "Integrations", glyph: "\uf0c1", group: "Advanced" },
         { id: "about", label: "About", glyph: "\uf05a" }

@@ -54,10 +54,12 @@ Singleton {
         return "\uf244";
     }
 
+    readonly property string wifiGlyph: "\uDB81\uDDA9"
+
     function networkIcon(connected, wifi) {
         if (!connected)
             return "\uf05e";
-        return wifi ? "\uf1eb" : "\uf0e8";
+        return wifi ? wifiGlyph : "\uf0e8";
     }
 
     function clockText(value, format) {

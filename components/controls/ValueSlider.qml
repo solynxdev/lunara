@@ -171,6 +171,7 @@ Item {
         id: pointer
         anchors.fill: parent
         hoverEnabled: true
+        preventStealing: true
         cursorShape: Qt.SizeHorCursor
         onPressed: (mouse) => {
             root.mouseFocus = true;

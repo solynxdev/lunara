@@ -51,14 +51,27 @@ Item {
                 }
             }
 
-            contentItem: Text {
-                text: root.glyph
-                color: root.checked ? Theme.m3OnPrimary : Theme.m3OnSurface
-                font.family: Theme.iconFont
-                font.pixelSize: Math.round(toggle.diameter * 0.4)
-                verticalAlignment: Text.AlignVCenter
-                horizontalAlignment: Text.AlignHCenter
-                Behavior on color { ColorAnimation { duration: Motion.fast } }
+            contentItem: Item {
+                Text {
+                    id: icon
+                    anchors.centerIn: parent
+                    text: root.glyph
+                    color: root.checked ? Theme.m3OnPrimary : Theme.m3OnSurface
+                    font.family: Theme.iconFont
+                    font.pixelSize: Math.round(toggle.diameter * 0.4)
+                    Behavior on color { ColorAnimation { duration: Motion.fast } }
+                    transform: Translate {
+                        x: icon.width / 2 - glyphBounds.tightBoundingRect.x - glyphBounds.tightBoundingRect.width / 2
+                        y: icon.height / 2 - icon.baselineOffset
+                            - glyphBounds.tightBoundingRect.y - glyphBounds.tightBoundingRect.height / 2
+                    }
+                }
+
+                TextMetrics {
+                    id: glyphBounds
+                    font: icon.font
+                    text: icon.text
+                }
             }
         }
 

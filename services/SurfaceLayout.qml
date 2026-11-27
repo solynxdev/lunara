@@ -99,7 +99,7 @@ Singleton {
                 tile("panelWorkspaces", "Workspace carousel", "\uf009", 0, 0.90, 355, 48, Config.showWorkspaces),
                 tile("panelSession", "Session", "\uf011", 0.67, 0.90, 272, 48, true),
                 tile("panelVolume", "Volume shortcut", "\uf028", 0.50, 0.90, 46, 48, false),
-                tile("panelNetwork", "Wi-Fi shortcut", "\uf1eb", 0.55, 0.90, 46, 48, false),
+                tile("panelNetwork", "Wi-Fi shortcut", Util.wifiGlyph, 0.55, 0.90, 46, 48, false),
                 tile("panelBluetooth", "Bluetooth shortcut", "\uf294", 0.60, 0.90, 46, 48, false),
                 tile("panelBattery", "Battery", "\uf240", 0.48, 0.90, 75, 48, Config.showBattery)
             ];
@@ -108,7 +108,7 @@ Singleton {
                 tile("panelClock", "Clock", "\uf017", 0.015, 0.10, 104, 54, Config.showClock),
                 tile("panelTrack", "Now playing", "\uf001", 0.29, 0.10, 118, 54, Config.showMedia),
                 tile("panelVolume", "Volume", "\uf028", 0.61, 0.19, 34, 42, Config.showVolume),
-                tile("panelNetwork", "Network", "\uf1eb", 0.70, 0.19, 34, 42, Config.showNetwork),
+                tile("panelNetwork", "Network", Util.wifiGlyph, 0.70, 0.19, 34, 42, Config.showNetwork),
                 tile("panelBattery", "Battery", "\uf240", 0.79, 0.19, 43, 42, Config.showBattery),
                 tile("panelNotifications", "Notifications", "\uf0f3", 0.91, 0.19, 34, 42, Config.showNotifications),
                 tile("panelBluetooth", "Bluetooth", "\uf294", 0.70, 0.19, 34, 42, false),
@@ -121,7 +121,7 @@ Singleton {
                 tile("panelNotifications", "Notifications", "\uf0f3", 0.02, 0, 34, Theme.barHeight, false),
                 tile("panelSession", "Session", "\uf011", 0.79, 0, 32, Theme.barHeight, Config.showPower),
                 tile("panelVolume", "Volume", "\uf028", 0.02, 0, 34, Theme.barHeight, false),
-                tile("panelNetwork", "Network", "\uf1eb", 0.02, 0, 34, Theme.barHeight, false),
+                tile("panelNetwork", "Network", Util.wifiGlyph, 0.02, 0, 34, Theme.barHeight, false),
                 tile("panelBattery", "Battery", "\uf240", 0.75, 0, 38, Theme.barHeight, false),
                 tile("panelTrack", "Now playing", "\uf001", 0.24, 0, 92, Theme.barHeight, false),
                 tile("panelBluetooth", "Bluetooth", "\uf294", 0.02, 0, 34, Theme.barHeight, false)

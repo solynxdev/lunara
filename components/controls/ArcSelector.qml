@@ -163,7 +163,7 @@ Item {
                     anchors.centerIn: parent
                     visible: !root.thumbnail
                     width: root.numbered
-                        ? Math.max(1, Math.min(marker.width - 1, marker.active ? root.markerHeight : root.markerHeight - 6))
+                        ? Math.max(1, Math.min(marker.width - Theme.gap, marker.active ? root.markerHeight : root.markerHeight - 4))
                         : (marker.active ? Theme.spaceLarge : Theme.gap)
                     height: root.numbered ? width : Theme.gap
                     radius: height / 2

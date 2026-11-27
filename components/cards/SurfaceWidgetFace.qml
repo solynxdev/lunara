@@ -78,7 +78,7 @@ Item {
                     ? Math.round(root.battery.percentage * 100) + "%" : ""
             })[root.kind] || ""
             glyph: ({
-                panelVolume: root.audio?.muted ? "\uf6a9" : "\uf028", panelNetwork: "\uf1eb",
+                panelVolume: root.audio?.muted ? "\uf6a9" : "\uf028", panelNetwork: Util.wifiGlyph,
                 panelBluetooth: "\uf294", panelBattery: root.battery?.isPresent && !Config.showBatteryPercent ? "\uf240" : "",
                 panelDashboard: "\uf009", panelNotifications: "\uf0f3", panelSession: "\uf011"
             })[root.kind] || ""
@@ -170,7 +170,7 @@ Item {
                     Layout.minimumWidth: 0
                     visible: Networking.wifiHardwareEnabled
                     label: "Wi-Fi"
-                    glyph: "\uf1eb"
+                    glyph: Util.wifiGlyph
                     detail: "Wi-Fi settings"
                     checked: Networking.wifiEnabled
                     onToggled: Networking.wifiEnabled = !Networking.wifiEnabled
