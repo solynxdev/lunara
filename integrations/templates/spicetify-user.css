@@ -28,19 +28,27 @@ body,
   background: transparent !important;
 }
 
-.Root__top-container {
-  background: var(--lunara-base) !important;
+.Root {
+  --background-base: var(--lunara-base);
+  --background-highlight: var(--lunara-hover);
+  --background-elevated-base: var(--lunara-raised);
+  --background-elevated-highlight: var(--lunara-selected);
+  --text-base: {{text}};
+  --text-subdued: {{muted}};
+  --text-bright-accent: {{accent}};
 }
 
-:is(.Root__nav-bar, .Root__globalNav, .Root__top-bar, .main-topBar-background,
+:is(.Root__top-container, .Root__nav-bar, .Root__globalNav, .Root__top-bar,
+    .main-topBar-background, .main-topBar-topbarContent,
     .main-yourLibraryX-libraryContainer, .main-yourLibraryX-libraryRootlist,
     .main-view-container, .main-view-container__scroll-node,
-    .main-view-container__scroll-node-child, .main-nowPlayingBar-container) {
+    .main-view-container__scroll-node-child, .main-nowPlayingBar-container,
+    .main-nowPlayingBar-nowPlayingBar) {
   background: transparent !important;
 }
 
 :is(.Root__main-view, .Root__now-playing-bar, .Root__right-sidebar) {
-  background: var(--lunara-panel) !important;
+  background: var(--lunara-base) !important;
   border-radius: var(--lunara-radius) !important;
 }
 
