@@ -166,7 +166,7 @@ FocusScope {
     readonly property int gridCellHeight: 88
 
     readonly property var current: visibleResults.length > 0
-        ? visibleResults[Math.min(Ui.launcherIndex, visibleResults.length - 1)]
+        ? visibleResults[Util.clamp(Ui.launcherIndex, 0, visibleResults.length - 1)]
         : null
 
     ListModel {
@@ -447,13 +447,12 @@ FocusScope {
                 }
                 remove: Transition {
                     SequentialAnimation {
-                        PropertyAction { property: "leaving"; value: true }
                         ParallelAnimation {
                             NumberAnimation { property: "opacity"; to: 0; duration: Motion.fast; easing.type: Easing.OutCubic }
                             NumberAnimation { property: "scale"; to: 0.96; duration: Motion.contentOut; easing.type: Motion.easeOut }
                             NumberAnimation { property: "motionOffset"; to: -6; duration: Motion.contentOut; easing.type: Motion.easeOut }
                         }
-                        PropertyAction { property: "visible"; value: false }
+                        PropertyAction { property: "leaving"; value: false }
                     }
                 }
                 displaced: Transition {
@@ -485,10 +484,14 @@ FocusScope {
                     property real motionOffset: 0
                     property bool leaving: false
                     enabled: !leaving && index >= 0
+                    visible: index >= 0 || leaving
                     transform: Translate { y: row.motionOffset }
+                    ListView.onRemove: {
+                        const point = row.mapToItem(list, 0, 0);
+                        leaving = point.y < list.height && point.y + height > 0;
+                    }
                     ListView.onReused: {
                         leaving = false;
-                        visible = true;
                         opacity = 1;
                         scale = 1;
                         motionOffset = 0;
@@ -623,13 +626,12 @@ FocusScope {
                 }
                 remove: Transition {
                     SequentialAnimation {
-                        PropertyAction { property: "leaving"; value: true }
                         ParallelAnimation {
                             NumberAnimation { property: "opacity"; to: 0; duration: Motion.fast; easing.type: Easing.OutCubic }
                             NumberAnimation { property: "scale"; to: 0.96; duration: Motion.contentOut; easing.type: Motion.easeOut }
                             NumberAnimation { property: "motionOffset"; to: -6; duration: Motion.contentOut; easing.type: Motion.easeOut }
                         }
-                        PropertyAction { property: "visible"; value: false }
+                        PropertyAction { property: "leaving"; value: false }
                     }
                 }
                 displaced: Transition {
@@ -649,10 +651,14 @@ FocusScope {
                     property real motionOffset: 0
                     property bool leaving: false
                     enabled: !leaving && index >= 0
+                    visible: index >= 0 || leaving
                     transform: Translate { y: tile.motionOffset }
+                    GridView.onRemove: {
+                        const point = tile.mapToItem(gridView, 0, 0);
+                        leaving = point.y < gridView.height && point.y + height > 0;
+                    }
                     GridView.onReused: {
                         leaving = false;
-                        visible = true;
                         opacity = 1;
                         scale = 1;
                         motionOffset = 0;
@@ -757,7 +763,7 @@ FocusScope {
                         anchors.centerIn: parent
                         width: parent.width
                         spacing: Theme.spaceSmall
-                        visible: root.current !== null
+                        visible: !!root.current
 
                         Item {
                             width: 56
@@ -766,7 +772,7 @@ FocusScope {
 
                             Text {
                                 anchors.centerIn: parent
-                                visible: root.current && root.current.glyph !== ""
+                                visible: !!root.current?.glyph
                                 text: root.current ? root.current.glyph : ""
                                 color: Theme.m3Primary
                                 font.family: Theme.iconFont
@@ -775,7 +781,7 @@ FocusScope {
 
                             Image {
                                 anchors.fill: parent
-                                visible: root.current && root.current.kind === "app" && root.current.entry
+                                visible: root.current?.kind === "app" && !!root.current.entry
                                 source: root.current && root.current.kind === "app" && root.current.entry
                                     ? Quickshell.iconPath(root.current.entry.icon, true) : ""
                                 sourceSize.width: 56
