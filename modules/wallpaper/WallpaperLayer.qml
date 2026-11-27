@@ -30,7 +30,10 @@ PanelWindow {
     }
     color: "transparent"
     exclusionMode: ExclusionMode.Ignore
-    focusable: widgets.wantsKeyboardFocus || (spanWidgets.item?.wantsKeyboardFocus ?? false)
+    readonly property bool widgetFocus: widgets.wantsKeyboardFocus || (spanWidgets.item?.wantsKeyboardFocus ?? false)
+    readonly property bool detachedWidgets: Config.blurDesktopWidgets && !editorStage && !Lock.active
+        && (widgets.hasVisibleWidgets || (spanWidgets.item?.hasVisibleWidgets ?? false))
+    focusable: !detachedWidgets && widgetFocus
 
     WlrLayershell.layer: editorStage ? WlrLayer.Top : WlrLayer.Background
     WlrLayershell.namespace: "lunara-wallpaper"
@@ -84,17 +87,26 @@ PanelWindow {
         value: desktopVideo.failed
     }
 
-    // This background surface only receives input where no application window
-    // covers the desktop, so right-click naturally acts as a desktop menu.
-    MouseArea {
-        anchors.fill: parent
-        acceptedButtons: Qt.LeftButton
-        z: 1
-        enabled: Ui.desktopMenuOpen
-        onClicked: Ui.closeDesktopMenu()
+    PanelWindow {
+        id: widgetWindow
+        visible: root.detachedWidgets
+        screen: root.modelData
+        anchors { top: true; bottom: true; left: true; right: true }
+        color: "transparent"
+        exclusionMode: ExclusionMode.Ignore
+        focusable: root.widgetFocus
+        WlrLayershell.layer: WlrLayer.Bottom
+        WlrLayershell.namespace: "lunara-widgets"
+        WlrLayershell.keyboardFocus: focusable ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+
+        BackgroundEffect.blurRegion: Region {
+            regions: root.detachedWidgets ? widgets.blurTiles.concat(spanWidgets.item?.blurTiles || []) : []
+        }
     }
+
     Item {
         id: composition
+        parent: root.detachedWidgets ? widgetWindow.contentItem : root.contentItem
         anchors.fill: parent
         opacity: widgetPalette.item?.fading && Wallpaper.revealProgress === 0 ? 0 : 1
         layer.enabled: widgetPalette.item?.masking ?? false
@@ -148,6 +160,7 @@ PanelWindow {
 
     Loader {
         id: widgetPalette
+        parent: composition.parent
         anchors.fill: parent
         active: !root.editor && !root.spanEditor && !Lock.active && Config.theme === "matugen"
             && GraphicsInfo.api !== GraphicsInfo.Software && (widgets.hasVisibleWidgets || (spanWidgets.item?.hasVisibleWidgets ?? false))
@@ -158,6 +171,8 @@ PanelWindow {
     }
 
     MouseArea {
+        parent: composition.parent
+        z: 1
         anchors.fill: parent
         acceptedButtons: Qt.RightButton
         enabled: !root.editor && !root.spanEditor
@@ -167,6 +182,15 @@ PanelWindow {
             const hit = shared && (!local || shared.z > local.z) ? shared : local;
             Ui.openDesktopMenu(root.outputName, mouse.x, mouse.y, hit?.modelData || "", !!hit && hit === shared);
         }
+    }
+
+    MouseArea {
+        parent: composition.parent
+        z: 2
+        anchors.fill: parent
+        acceptedButtons: Qt.LeftButton
+        enabled: Ui.desktopMenuOpen
+        onClicked: Ui.closeDesktopMenu()
     }
 
 }

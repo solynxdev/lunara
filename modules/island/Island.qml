@@ -770,7 +770,7 @@ PanelWindow {
     // Use the compositor's own background blur (ext-background-effect-v1)
     // instead of approximating glass inside the shell. The region tracks the
     // island silhouette, so the blur grows and shrinks with the card.
-    BackgroundEffect.blurRegion: islandMask
+    BackgroundEffect.blurRegion: Config.blurSurfaces ? islandMask : null
 
     // Render the same blurred active/inactive shadow treatment as Hyprland.
     // Extend the source silhouette through the notch corners so the shadow

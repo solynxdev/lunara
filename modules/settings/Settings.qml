@@ -788,6 +788,30 @@ Item {
                     }
                 }
 
+                SectionLabel { label: "Glass"; topPadding: 8 }
+
+                SettingRow {
+                    width: parent.width
+                    title: "Compositor blur for surfaces"
+                    ToggleSwitch {
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+                        checked: Config.blurSurfaces
+                        onToggled: Config.toggleValue("blurSurfaces")
+                    }
+                }
+
+                SettingRow {
+                    width: parent.width
+                    title: "Compositor blur behind desktop widgets"
+                    ToggleSwitch {
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+                        checked: Config.blurDesktopWidgets
+                        onToggled: Config.toggleValue("blurDesktopWidgets")
+                    }
+                }
+
                 SectionLabel { label: "Rounding"; topPadding: 8 }
 
                 SettingRow {

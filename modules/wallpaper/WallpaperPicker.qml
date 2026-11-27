@@ -20,6 +20,12 @@ OverlayWindow {
         Region { item: root.open && root.liveDesktop ? header : null }
         Region { item: root.open && root.liveDesktop ? inspector : null }
     }
+    BackgroundEffect.blurRegion: Config.blurSurfaces ? toolsBlur : null
+    Region {
+        id: toolsBlur
+        Region { item: root.open ? header : null; radius: Math.round(header.radius) }
+        Region { item: root.open && inspector.visible ? inspector : null; radius: Math.round(inspector.radius) }
+    }
     dismiss: () => { if (!root.saving) Ui.closeWallpaper(); }
     cardWidth: lockedScreen?.width || width
     cardHeight: lockedScreen?.height || height

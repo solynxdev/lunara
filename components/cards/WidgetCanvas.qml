@@ -18,6 +18,15 @@ Item {
     property string selection: ""
     property Item stackParent: null
     property point stackOffset: Qt.point(0, 0)
+    readonly property var blurTiles: {
+        const tiles = [];
+        for (let index = 0; index < items.count; index++) {
+            const item = items.itemAt(index);
+            if (item?.layout.visible && item.layout.opacity > 0)
+                tiles.push(item.blurBounds);
+        }
+        return tiles;
+    }
     signal chosen(string id)
     readonly property bool hasVisibleWidgets: {
         for (let index = 0; index < items.count; index++) {
@@ -177,6 +186,15 @@ Item {
             x: Util.clamp(origin.x + dx, 0, Math.max(0, root.width - width))
             y: Util.clamp(origin.y + dy, 0, Math.max(0, root.height - height))
             rotation: layout.angle + (preview?.angle ?? item?.dragAngle ?? 0)
+            readonly property Region blurBounds: Region {
+                x: Math.round(object.x + root.stackOffset.x)
+                y: Math.round(object.y + root.stackOffset.y)
+                width: Math.round(object.width)
+                height: Math.round(object.height)
+                radius: Math.round(["material", "analog", "materialAnalog", "circle", "round", "lumen"].includes(object.layout.style)
+                    ? Math.min(width, height) / 2 : Math.min(Theme.radiusCard, Math.min(width, height) / 2))
+            }
+
             parent: root.stackParent || root
             z: layout.layer + (root.stackParent && !root.shared ? 0.01 : 0)
                 + (root.editing && root.selection === modelData ? 100 : 0)

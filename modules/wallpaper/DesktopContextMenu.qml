@@ -22,7 +22,12 @@ PanelWindow {
     focusable: root.visible
     exclusionMode: ExclusionMode.Ignore
     color: "transparent"
-    mask: Region { item: Ui.desktopMenuOpen && root.onThisScreen ? menu : null }
+    mask: Region {
+        id: menuMask
+        item: Ui.desktopMenuOpen && root.onThisScreen ? menu : null
+        radius: Theme.radiusMenu
+    }
+    BackgroundEffect.blurRegion: Config.blurSurfaces ? menuMask : null
 
     anchors {
         top: true
