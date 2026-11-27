@@ -107,11 +107,28 @@ OverlayWindow {
         Config.wallpaperTransition)
     readonly property bool browsing: showReel && section === "background"
     readonly property bool reelKeys: open && browsing && !searchBox.activeFocus && !optionsOpen
+    property string colorFilter: ""
+    property var displayColors: ({})
+    readonly property var colorRanks: Object.fromEntries(Wallpaper.colorGroups.map((group, i) => [group[0], i]))
     readonly property var results: {
         const query = search.trim().toLowerCase().split(/\s+/).filter(term => term);
         return Wallpaper.files.filter(path => (Wallpaper.isVideo(path) === (!lockEditor && mediaFilter === "live"))
-            && query.every(term => path.split("/").pop().toLowerCase().includes(term)));
+            && (!colorFilter || displayColors[path] === colorFilter)
+            && query.every(term => path.split("/").pop().toLowerCase().includes(term)))
+            .sort((a, b) => (colorRanks[displayColors[a]] ?? 99) - (colorRanks[displayColors[b]] ?? 99));
     }
+
+    Timer {
+        id: colorPublish
+        interval: Motion.normal
+        onTriggered: {
+            if (root.open && !root.dragTracking)
+                root.displayColors = Wallpaper.colorsByPath;
+        }
+    }
+
+    onDragTrackingChanged: if (!dragTracking && displayColors !== Wallpaper.colorsByPath) colorPublish.restart()
+
     readonly property bool videoSelected: Wallpaper.isVideo(selectedPath)
     readonly property bool showMotionControls: open && !lockEditor && section === "background" && videoSelected
     readonly property bool reducedMotion: editSession.value("wallpaperReducedMotion")
@@ -151,8 +168,10 @@ OverlayWindow {
     onResultsChanged: {
         dragCanceled = dragTracking;
         dragCenter = reelArc.center;
-        if (open)
+        if (open) {
             syncSelection();
+            Qt.callLater(() => reelArc.startAt(reelArc.restingCenter));
+        }
     }
     onSelectedPathChanged: previewPaused = false
     onSectionChanged: optionsOpen = false
@@ -169,6 +188,9 @@ OverlayWindow {
         editSession.begin(Ui.editorScene, root.windowOutput);
         section = Ui.editorStart;
         search = "";
+        colorFilter = "";
+        displayColors = Wallpaper.colorsByPath;
+        Wallpaper.indexColors();
         toolsOnLeft = false;
         mediaFilter = !lockEditor && Wallpaper.isVideo(initialImage) ? "live" : "static";
         optionsOpen = false;
@@ -180,6 +202,10 @@ OverlayWindow {
 
     Connections {
         target: Wallpaper
+        function onColorsByPathChanged() {
+            if (root.open && !root.dragTracking)
+                colorPublish.restart();
+        }
         function onFilesChanged() {
             if (root.open)
                 root.syncSelection();
@@ -592,6 +618,39 @@ OverlayWindow {
                         text: "Options"
                         checked: root.optionsOpen
                         onClicked: root.optionsOpen = !root.optionsOpen
+                    }
+                }
+
+                Flow {
+                    Layout.fillWidth: true
+                    visible: root.browsing && Object.values(root.displayColors).some(color => color !== "unknown")
+                    spacing: Theme.gap
+
+                    CanvasButton {
+                        text: "All colors"
+                        checked: root.colorFilter === ""
+                        onClicked: root.colorFilter = ""
+                    }
+
+                    Repeater {
+                        model: Wallpaper.colorGroups
+                        delegate: CanvasButton {
+                            required property var modelData
+                            checked: root.colorFilter === modelData[0]
+                            width: Theme.controlHeight
+                            Accessible.name: modelData[1]
+                            onClicked: root.colorFilter = checked ? "" : modelData[0]
+
+                            Rectangle {
+                                anchors.centerIn: parent
+                                width: Theme.spaceLarge
+                                height: width
+                                radius: width / 2
+                                color: modelData[2]
+                                border.color: Theme.m3OnSurface
+                                border.width: parent.checked || parent.hovered ? 2 : 0
+                            }
+                        }
                     }
                 }
             }

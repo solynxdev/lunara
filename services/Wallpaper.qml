@@ -26,6 +26,44 @@ Singleton {
     readonly property int index: files.indexOf(current)
     readonly property string currentUrl: stillUrl(current)
     readonly property string currentName: current ? current.split("/").pop() : ""
+    readonly property var colorGroups: [
+        ["red", "Red", "#e55657"], ["orange", "Orange", "#f39749"],
+        ["yellow", "Yellow", "#e6cb61"], ["green", "Green", "#79c779"],
+        ["blue", "Blue", "#73adf9"], ["purple", "Purple", "#a389eb"],
+        ["pink", "Pink", "#e890be"], ["monochrome", "Monochrome", "#b5b6bb"]
+    ]
+    property var colorsByPath: ({})
+    property string indexedColorDir: ""
+    property string colorJobDir: ""
+
+    function indexColors() {
+        if (!dir || colorIndex.running || indexedColorDir === dir)
+            return;
+        colorJobDir = dir;
+        colorIndex.running = true;
+    }
+
+    Process {
+        id: colorIndex
+        command: ["python3", Quickshell.shellPath("scripts/wallpaper-colors.py"), root.colorJobDir]
+        stdout: StdioCollector { id: colorOutput }
+        onExited: (code) => {
+            if (root.colorJobDir !== root.dir) {
+                if (Ui.wallpaperOpen)
+                    Qt.callLater(root.indexColors);
+                return;
+            }
+            if (code === 0) {
+                try {
+                    root.colorsByPath = JSON.parse(colorOutput.text);
+                    root.indexedColorDir = root.colorJobDir;
+                } catch (error) {
+                    console.warn("Unable to read wallpaper colors:", error);
+                }
+            }
+        }
+    }
+
     readonly property var transitions: [
         ["fade", "Crossfade", 700], ["wipe", "Wipe", 1000], ["circle", "Circle", 1250],
         ["swipe", "Swipe", 1000], ["paint", "Paint", 1650], ["wave", "Wave", 1300],
@@ -274,12 +312,21 @@ Singleton {
     }
 
     function refresh() {
+        indexedColorDir = "";
         rescan();
+        if (Ui.wallpaperOpen)
+            indexColors();
     }
 
     Component.onCompleted: rescan()
 
-    onDirChanged: rescan()
+    onDirChanged: {
+        indexedColorDir = "";
+        colorsByPath = {};
+        rescan();
+        if (Ui.wallpaperOpen)
+            indexColors();
+    }
 
     Connections {
         target: Config
