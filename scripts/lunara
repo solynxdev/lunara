@@ -13,13 +13,15 @@ case "${1:-}" in
     start|stop|restart)
         exec python3 "$(dirname -- "$script")/lunara-instance.py" "$1" "$quickshell" "$shell_path"
         ;;
+    device) exec "$quickshell" -p "$shell_path" ipc call lunara settings device ;;
     settings) exec "$quickshell" -p "$shell_path" ipc call lunara settings "${2:-}" ;;
+    launch-app) exec "$quickshell" -p "$shell_path" ipc call lunara launchApp "${2:-}" ;;
     wallpaper) exec "$quickshell" -p "$shell_path" ipc call lunara wallpaperPicker ;;
     launcher|dashboard|calendar|lock|reload)
         exec "$quickshell" -p "$shell_path" ipc call lunara "$1"
         ;;
     *)
-        echo "Usage: lunara {start|stop|restart|launcher|dashboard|settings [page]|wallpaper|calendar|lock|reload}"
+        echo "Usage: lunara {start|stop|restart|launcher|dashboard|settings [page]|device|wallpaper|calendar|lock|reload}"
         exit 2
         ;;
 esac

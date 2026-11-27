@@ -155,6 +155,16 @@ Scope {
             Ui.toggleLauncher();
         }
 
+        function launchApp(desktopId: string): bool {
+            if (Lock.active)
+                return false;
+            const entry = DesktopEntries.applications.values.find(app => app.id === desktopId && !app.noDisplay);
+            if (!entry)
+                return false;
+            entry.execute();
+            return true;
+        }
+
         function close() {
             Ui.closeAll();
         }

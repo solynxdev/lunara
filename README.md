@@ -33,6 +33,19 @@ The **Integrations** page controls optional palette exports to desktop apps. Int
 
 The bundled Serpantinum components include [source attribution and the upstream AGPL license](vendor/serpantinum/README.md).
 
+### Keybind editor
+
+Settings → Keybinds lists the active Hyprland bindings and shows literal definitions
+where Lunara can find their source. Apply installs a profile-specific managed Lua
+module at the end of the active Hyprland Lua entry file and reloads the config.
+Removing a managed replacement restores its original binding. Groups that share one
+chord can be edited in the source to preserve their ordering. The editor also
+supports command and script actions, app selection, dispatchers, synthetic shortcuts,
+submaps, dispatcher sequences and Lua callbacks.
+
+Open the graphical system overview with `lunara device` or search for Device in the
+launcher. It uses Fastfetch for the distribution logo and system details.
+
 ### SDDM theme
 
 Preview Lunara's greeter with `sddm-greeter-qt6 --test-mode --theme assets/sddm/lunara`.
