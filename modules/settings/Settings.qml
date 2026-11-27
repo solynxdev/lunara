@@ -2915,36 +2915,16 @@ Item {
             width: parent.width
             spacing: Theme.spaceMedium
 
-            Squircle {
+            LunaraWordmark {
                 Layout.alignment: Qt.AlignHCenter
-                Layout.preferredWidth: 82
-                Layout.preferredHeight: 82
+                Layout.preferredWidth: Math.min(implicitWidth, parent.width)
                 Layout.topMargin: Theme.spaceMedium
-                radius: Theme.radiusLg
-                color: Theme.m3PrimaryContainer
-
-                Text {
-                    anchors.centerIn: parent
-                    text: "\uf186"
-                    font.family: Theme.iconFont
-                    font.pixelSize: 42
-                    color: Theme.m3OnPrimaryContainer
-                }
             }
 
             ColumnLayout {
                 Layout.fillWidth: true
                 spacing: Theme.spaceXSmall
 
-                Text {
-                    Layout.alignment: Qt.AlignHCenter
-                    text: "Lunara"
-                    color: Theme.m3OnSurface
-                    font.family: Theme.displayFont
-                    font.pixelSize: Theme.headlineSize
-                    font.weight: Theme.displayWeight
-                    font.variableAxes: Theme.displayAxes
-                }
                 Text {
                     Layout.alignment: Qt.AlignHCenter
                     text: "Version 0.3 · by solynxdev"
