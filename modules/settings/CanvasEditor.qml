@@ -126,6 +126,14 @@ Flickable {
             spacing: Theme.gap
             visible: root.section === "objects"
 
+            Segmented {
+                width: parent.width
+                visible: root.editor.scene === "desktop" && Config.desktopSpanWidgets && root.outputs.length > 1
+                options: [{ value: "local", label: "Per display" }, { value: "span", label: "Across displays" }]
+                current: root.editor.spanning ? "span" : "local"
+                onSelected: (value) => root.editor.spanning = value === "span"
+            }
+
             Flow {
                 width: parent.width
                 spacing: Theme.spaceXSmall
@@ -136,20 +144,10 @@ Flickable {
                     delegate: CanvasButton {
                         required property var modelData
                         text: modelData.name
-                        checked: !root.editor.spanning && root.editor.screenName === modelData.name
-                        Accessible.name: "Edit widgets on " + modelData.name
-                        onClicked: {
-                            root.editor.spanning = false;
-                            root.editor.screenName = modelData.name;
-                        }
+                        checked: root.editor.screenName === modelData.name
+                        Accessible.name: "Move widget editor to " + modelData.name
+                        onClicked: root.editor.screenName = modelData.name
                     }
-                }
-
-                CanvasButton {
-                    visible: root.editor.scene === "desktop" && Config.desktopSpanWidgets
-                    text: "Across displays"
-                    checked: root.editor.spanning
-                    onClicked: root.editor.spanning = true
                 }
             }
 

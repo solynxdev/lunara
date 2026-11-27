@@ -1,4 +1,6 @@
 import "../.."
+import Quickshell
+import Quickshell.Hyprland
 import QtQuick
 
 QtObject {
@@ -7,10 +9,12 @@ QtObject {
     property string scene: "desktop"
     property string screenName: ""
     property bool spanning: false
+    onSpanningChanged: widgetPreview = null
     readonly property string layoutOutput: draftKey(screenName)
     property bool gridEnabled: false
     property bool snapEnabled: true
     property var geometrySource: null
+    property var widgetPreview: null
     property var outputDrafts: ({})
     readonly property var draft: draftFor(screenName)
     property var options: ({})
@@ -20,6 +24,7 @@ QtObject {
 
     function begin(which, output, span) {
         scene = which;
+        widgetPreview = null;
         spanning = which === "desktop" && !!span && Config.desktopSpanWidgets;
         screenName = output || "";
         outputDrafts = {};
@@ -100,7 +105,18 @@ QtObject {
             replace(next, options);
             return id;
         }
+        const outputArea = spanning && !sourceId ? outputPlacement() : Qt.rect(0, 0, 1, 1);
         const placed = bounds(widget, CanvasLayout.state(scene, id, next, layoutOutput));
+        const maxX = Math.min(1 - placed.width, outputArea.x + Math.max(0, outputArea.width - placed.width));
+        const maxY = Math.min(1 - placed.height, outputArea.y + Math.max(0, outputArea.height - placed.height));
+        const minX = Math.min(maxX, outputArea.x);
+        const minY = Math.min(maxY, outputArea.y);
+        if (spanning && !sourceId) {
+            placed.x = Util.clamp(outputArea.x + widget.x * outputArea.width, minX, maxX);
+            placed.y = Util.clamp(outputArea.y + widget.y * outputArea.height, minY, maxY);
+            next[id].x = placed.x - widget.x;
+            next[id].y = placed.y - widget.y;
+        }
         const occupied = [];
         for (const key of Object.keys(draft)) {
             const definition = CanvasLayout.definition(key, scene);
@@ -111,8 +127,8 @@ QtObject {
         const offsets = [[0, 0], [0, 1], [1, 0], [0, -1], [-1, 0], [1, 1], [-1, 1], [1, -1], [-1, -1]];
         for (const distance of [1, 2, 3]) {
             const spot = offsets.map(([dx, dy]) => ({
-                x: Util.clamp(placed.x + dx * distance * (placed.width + 0.016), 0, 1 - placed.width),
-                y: Util.clamp(placed.y + dy * distance * (placed.height + 0.02), 0, 1 - placed.height)
+                x: Util.clamp(placed.x + dx * distance * (placed.width + 0.016), minX, maxX),
+                y: Util.clamp(placed.y + dy * distance * (placed.height + 0.02), minY, maxY)
             })).find(at => occupied.every(other =>
                 at.x + placed.width <= other.x || at.x >= other.x + other.width
                 || at.y + placed.height <= other.y || at.y >= other.y + other.height));
@@ -126,9 +142,22 @@ QtObject {
         return id;
     }
 
+    function outputPlacement() {
+        const screen = Quickshell.screens.find(output => output.name === screenName);
+        const monitor = screen ? Hyprland.monitorFor(screen) : null;
+        const desktop = Wallpaper.desktopBounds;
+        if (!monitor || desktop.width <= 0 || desktop.height <= 0)
+            return Qt.rect(0, 0, 1, 1);
+        return Qt.rect((monitor.x - desktop.x) / desktop.width, (monitor.y - desktop.y) / desktop.height,
+            screen.width / desktop.width, screen.height / desktop.height);
+    }
+
     function bounds(widget, state) {
         const size = CanvasLayout.dimensions(widget, state.style);
-        const reference = SurfaceLayout.isSurface(scene) ? SurfaceLayout.size(scene) : Qt.size(1280, 720);
+        const desktop = Wallpaper.desktopBounds;
+        const fit = Math.min(desktop.width / 1280, desktop.height / 720);
+        const reference = spanning && fit > 0 ? Qt.size(desktop.width / fit, desktop.height / fit)
+            : SurfaceLayout.isSurface(scene) ? SurfaceLayout.size(scene) : Qt.size(1280, 720);
         const width = state.fillWidth ? 1 : Math.min(1, size.width * state.scaleX / reference.width);
         const height = state.fillHeight ? 1 : Math.min(1, size.height * state.scaleY / reference.height);
         return { x: Util.clamp(widget.x + state.x, 0, 1 - width), y: Util.clamp(widget.y + state.y, 0, 1 - height), width, height };

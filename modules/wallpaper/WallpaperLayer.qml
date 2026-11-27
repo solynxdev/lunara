@@ -119,8 +119,9 @@ PanelWindow {
                 layoutOutput: CanvasLayout.spanningOutput
                 screenName: root.outputName
                 interactive: !root.editor && !root.spanEditor
-                editing: !!root.spanEditor && root.spanEditor === root.editor
-                editor: editing ? root.spanEditor : null
+                editing: !!root.spanEditor
+                primaryEditor: root.spanEditor === root.editor
+                editor: root.spanEditor
                 layoutDraft: Ui.desktopEditor?.draftFor(root.outputName, true) ?? null
                 selection: editing ? Ui.desktopSelection : ""
                 onChosen: (id) => Ui.desktopWidgetChosen(id)

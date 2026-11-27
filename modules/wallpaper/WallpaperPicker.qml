@@ -55,12 +55,15 @@ OverlayWindow {
         id: editSession
         onSpanningChanged: root.selection = ""
         onScreenNameChanged: {
-            root.selection = scene === "lock" ? "clock" : "";
+            if (!spanning)
+                root.selection = scene === "lock" ? "clock" : "";
             if (root.liveDesktop || root.shellEditor) {
                 const output = Quickshell.screens.find(screen => screen.name === screenName);
                 if (output) {
                     root.lockedScreen = output;
                     Ui.requestScreen = screenName;
+                    if (spanning)
+                        root.syncDesktopSelection();
                 }
             }
         }
@@ -93,8 +96,10 @@ OverlayWindow {
             if (widget) {
                 const state = CanvasLayout.state("desktop", root.selection, editSession.draft, editSession.layoutOutput);
                 const x = widget.x + state.x;
-                if (x > 0.68 || x < 0.22)
-                    root.toolsOnLeft = x > 0.68;
+                const area = editSession.spanning ? editSession.outputPlacement() : Qt.rect(0, 0, 1, 1);
+                const local = (x - area.x) / Math.max(0.001, area.width);
+                if (local > 0.68 || local < 0.22)
+                    root.toolsOnLeft = local > 0.68;
             }
         }
     }

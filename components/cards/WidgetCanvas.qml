@@ -9,6 +9,8 @@ Item {
 
     property string scene: "desktop"
     property bool editing: false
+    property bool primaryEditor: true
+    readonly property bool shared: layoutOutput === CanvasLayout.spanningOutput
     property var editor: null
     property bool interactive: false
     property string screenName: ""
@@ -35,7 +37,7 @@ Item {
     Binding {
         target: root.editor
         property: "geometrySource"
-        when: root.editing && root.editor !== null && root.scene !== "lock"
+        when: root.editing && root.primaryEditor && root.editor !== null && root.scene !== "lock"
         value: root
     }
 
@@ -133,14 +135,16 @@ Item {
             readonly property real nominalHeight: dimensions.height * root.fit
             readonly property real maxScaleX: root.width / Math.max(1, nominalWidth)
             readonly property real maxScaleY: root.height / Math.max(1, nominalHeight)
+            readonly property var preview: root.shared && root.editor?.widgetPreview?.id === modelData
+                && root.editor.widgetPreview.output !== root.screenName ? root.editor.widgetPreview : null
             readonly property real horizontalScale: (layout.fillWidth ? maxScaleX
-                : stretchable ? Math.min(layout.scaleX, maxScaleX) : layout.scaleX) + (item ? item.dragWidth : 0)
+                : stretchable ? Math.min(layout.scaleX, maxScaleX) : layout.scaleX) + (preview?.width ?? item?.dragWidth ?? 0)
             readonly property real verticalScale: (layout.fillHeight ? maxScaleY
-                : stretchable ? Math.min(layout.scaleY, maxScaleY) : layout.scaleY) + (item ? item.dragHeight : 0)
+                : stretchable ? Math.min(layout.scaleY, maxScaleY) : layout.scaleY) + (preview?.height ?? item?.dragHeight ?? 0)
             readonly property real baseX: root.width * definition.x
             readonly property real baseY: root.height * definition.y
-            readonly property real dx: item ? item.dragX : 0
-            readonly property real dy: item ? item.dragY : 0
+            readonly property real dx: preview?.x ?? item?.dragX ?? 0
+            readonly property real dy: preview?.y ?? item?.dragY ?? 0
 
             property bool demandRegistered: false
             readonly property bool needsData: visible && layout.visible
@@ -166,7 +170,7 @@ Item {
             height: nominalHeight * verticalScale
             x: Util.clamp(baseX + layout.x * root.width + dx, 0, Math.max(0, root.width - width))
             y: Util.clamp(baseY + layout.y * root.height + dy, 0, Math.max(0, root.height - height))
-            rotation: layout.angle + (item ? item.dragAngle : 0)
+            rotation: layout.angle + (preview?.angle ?? item?.dragAngle ?? 0)
             z: layout.layer + (root.editing && root.selection === modelData ? 100 : 0)
 
             sourceComponent: Item {
@@ -178,6 +182,21 @@ Item {
                 readonly property real dragHeight: handle.heightOffset
                 readonly property bool wantsKeyboardFocus: !!face.item?.wantsKeyboardFocus
                 property real arrival: 0
+                readonly property var sharedPreview: root.shared && root.editor
+                    && (handle.moving || handle.resizing || dragX || dragY || dragAngle || dragWidth || dragHeight)
+                    ? { id: object.modelData, output: root.screenName, x: dragX, y: dragY,
+                        angle: dragAngle, width: dragWidth, height: dragHeight, grab: handle.grabPoint }
+                    : null
+
+                onSharedPreviewChanged: {
+                    if (!root.shared || !root.editor)
+                        return;
+                    if (sharedPreview)
+                        root.editor.widgetPreview = sharedPreview;
+                    else if (root.editor.widgetPreview?.id === object.modelData
+                            && root.editor.widgetPreview.output === root.screenName)
+                        root.editor.widgetPreview = null;
+                }
 
                 opacity: (object.layout.visible ? 1 : 0.62) * arrival
                 NumberAnimation on arrival {
@@ -217,8 +236,8 @@ Item {
                         subject: face
                         sample: Qt.point(object.x, object.y)
                         angle: object.rotation
-                        grab: handle.grabPoint
-                        dragging: handle.moving
+                        grab: object.preview?.grab ?? handle.grabPoint
+                        dragging: handle.moving || !!object.preview
                     }
                     sourceComponent: object.definition.surface ? panelFace : ordinaryFace
                 }
@@ -265,12 +284,12 @@ Item {
                             pressed: action.pressed && action.containsMouse
                             focused: action.activeFocus
                             onSettingsRequested: if (root.interactive)
-                                Ui.openEditor(root.scene, root.screenName, "objects", "", object.modelData)
+                                Ui.openEditor(root.scene, root.screenName, "objects", "", object.modelData, root.shared)
                             onOptionSaved: (key, value) => {
                                 if (!root.interactive)
                                     return;
                                 const options = Object.assign({}, object.layout.options, { [key]: value });
-                                CanvasLayout.set(root.scene, object.modelData, { options }, root.screenName);
+                                CanvasLayout.set(root.scene, object.modelData, { options }, root.layoutOutput);
                             }
                         }
                     }
@@ -282,7 +301,7 @@ Item {
                     visible: root.editing
                     enabled: visible
                     canvas: root
-                    screenName: root.screenName
+                    screenName: root.layoutOutput
                     editor: root.editor
                     scene: root.scene
                     objectId: object.modelData
