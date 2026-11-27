@@ -62,7 +62,7 @@ Rectangle {
 
             LunaraMark {
                 Layout.alignment: Qt.AlignHCenter
-                font.pixelSize: 11
+                availableWidth: form.width
                 color: root.accent
             }
 

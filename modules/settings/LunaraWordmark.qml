@@ -5,7 +5,7 @@ import QtQuick
 Item {
     id: root
 
-    implicitWidth: 360
+    implicitWidth: 480
     implicitHeight: wordmark.implicitHeight + Theme.spaceSmall
     Accessible.role: Accessible.Graphic
     Accessible.name: "lunara"
@@ -22,7 +22,7 @@ Item {
     Art.LunaraMark {
         id: wordmark
         anchors.centerIn: parent
-        font.pixelSize: Math.min(16, Math.max(5, Math.floor(root.width / 26)))
+        availableWidth: root.width
         color: Theme.m3Primary
         transform: Translate { y: Config.reduceMotion ? 0 : -2 * root.drift }
     }
