@@ -87,6 +87,47 @@ PanelWindow {
         value: desktopVideo.failed
     }
 
+    Instantiator {
+        model: root.detachedWidgets ? widgets.blurTiles.concat(spanWidgets.item?.blurTiles || []) : []
+
+        delegate: PanelWindow {
+            id: widgetBlur
+
+            required property var modelData
+            readonly property rect footprint: modelData.blurBounds
+            readonly property int leftEdge: Math.max(0, Math.floor(footprint.x))
+            readonly property int topEdge: Math.max(0, Math.floor(footprint.y))
+            readonly property int rightEdge: Math.min(root.width, Math.ceil(footprint.x + footprint.width))
+            readonly property int bottomEdge: Math.min(root.height, Math.ceil(footprint.y + footprint.height))
+
+            // Keep each blur request on its own bounded surface. Compositors can
+            // resolve the appearance using the extents of a surface's region.
+            screen: root.modelData
+            visible: rightEdge > leftEdge && bottomEdge > topEdge
+            implicitWidth: Math.max(1, rightEdge - leftEdge)
+            implicitHeight: Math.max(1, bottomEdge - topEdge)
+            anchors { top: true; left: true }
+            margins { top: widgetBlur.topEdge; left: widgetBlur.leftEdge }
+            color: "transparent"
+            exclusionMode: ExclusionMode.Ignore
+            focusable: false
+            mask: Region {}
+
+            WlrLayershell.layer: WlrLayer.Background
+            WlrLayershell.namespace: "lunara-widgets"
+            WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+
+            BackgroundEffect.blurRegion: Region {
+                x: Math.floor(widgetBlur.footprint.x) - widgetBlur.leftEdge
+                y: Math.floor(widgetBlur.footprint.y) - widgetBlur.topEdge
+                width: Math.ceil(widgetBlur.footprint.width)
+                height: Math.ceil(widgetBlur.footprint.height)
+                radius: Math.round(widgetBlur.modelData.roundBackdrop
+                    ? Math.min(width, height) / 2 : Math.min(Theme.radiusCard, Math.min(width, height) / 2))
+            }
+        }
+    }
+
     PanelWindow {
         id: widgetWindow
         visible: root.detachedWidgets
@@ -96,12 +137,8 @@ PanelWindow {
         exclusionMode: ExclusionMode.Ignore
         focusable: root.widgetFocus
         WlrLayershell.layer: WlrLayer.Bottom
-        WlrLayershell.namespace: "lunara-widgets"
+        WlrLayershell.namespace: "lunara-widget-content"
         WlrLayershell.keyboardFocus: focusable ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
-
-        BackgroundEffect.blurRegion: Region {
-            regions: root.detachedWidgets ? widgets.blurTiles.concat(spanWidgets.item?.blurTiles || []) : []
-        }
     }
 
     Item {

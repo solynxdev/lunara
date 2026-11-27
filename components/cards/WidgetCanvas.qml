@@ -22,8 +22,8 @@ Item {
         const tiles = [];
         for (let index = 0; index < items.count; index++) {
             const item = items.itemAt(index);
-            if (item?.layout.visible && item.layout.opacity > 0)
-                tiles.push(item.blurBounds);
+            if (item?.hasBlurBackdrop)
+                tiles.push(item);
         }
         return tiles;
     }
@@ -186,14 +186,24 @@ Item {
             x: Util.clamp(origin.x + dx, 0, Math.max(0, root.width - width))
             y: Util.clamp(origin.y + dy, 0, Math.max(0, root.height - height))
             rotation: layout.angle + (preview?.angle ?? item?.dragAngle ?? 0)
-            readonly property Region blurBounds: Region {
-                x: Math.round(object.x + root.stackOffset.x)
-                y: Math.round(object.y + root.stackOffset.y)
-                width: Math.round(object.width)
-                height: Math.round(object.height)
-                radius: Math.round(["material", "analog", "materialAnalog", "circle", "round", "lumen"].includes(object.layout.style)
-                    ? Math.min(width, height) / 2 : Math.min(Theme.radiusCard, Math.min(width, height) / 2))
+            readonly property bool hasBlurBackdrop: layout.visible && layout.opacity > 0
+                && !["visualizer", "text", "dateWidget"].includes(definition.kind)
+                && !(definition.kind === "clockWidget" && ["digital", "minimal", "lockscreen", "stretched"].includes(layout.style))
+                && !(definition.kind === "mediaWidget" && layout.style === "simpleLyrics")
+            readonly property rect blurBounds: {
+                const angle = rotation * Math.PI / 180;
+                const cos = Math.abs(Math.cos(angle));
+                const sin = Math.abs(Math.sin(angle));
+                const across = sin > cos ? height : width;
+                const along = sin > cos ? width : height;
+                const fit = Math.min(width / Math.max(1, across * cos + along * sin),
+                    height / Math.max(1, across * sin + along * cos));
+                const glassWidth = across * fit;
+                const glassHeight = along * fit;
+                return Qt.rect(x + root.stackOffset.x + (width - glassWidth) / 2,
+                    y + root.stackOffset.y + (height - glassHeight) / 2, glassWidth, glassHeight);
             }
+            readonly property bool roundBackdrop: ["material", "analog", "materialAnalog", "circle", "round", "smooth", "lumen", "wave"].includes(layout.style)
 
             parent: root.stackParent || root
             z: layout.layer + (root.stackParent && !root.shared ? 0.01 : 0)
