@@ -20,17 +20,32 @@ Item {
         anchors.top: parent.top
         anchors.left: parent.left
         anchors.right: parent.right
-        anchors.margins: Theme.gap
+        anchors.topMargin: Theme.gap
+        anchors.leftMargin: Theme.spaceMedium
+        anchors.rightMargin: Theme.spaceMedium
+        spacing: Theme.gap
         height: Theme.controlHeight
 
-        Item { Layout.fillWidth: true }
+        Text {
+            Layout.fillWidth: true
+            text: "Dashboard"
+            color: Theme.m3OnSurface
+            font.family: Theme.displayFont
+            font.pixelSize: Theme.titleSize
+            font.weight: Theme.displayWeight
+            font.variableAxes: Theme.displayAxes
+            elide: Text.ElideRight
+        }
         CanvasButton {
             text: "Edit layout"
+            glyph: "\uf303"
             enabled: !root.editor
             onClicked: Ui.openEditor("dashboard", root.screenName, "objects")
         }
         CanvasButton {
-            text: "Close"
+            glyph: "\uf00d"
+            Accessible.name: "Close dashboard"
+            quiet: true
             enabled: !root.editor
             onClicked: Ui.closeDashboard()
         }

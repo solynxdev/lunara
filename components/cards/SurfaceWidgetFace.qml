@@ -66,6 +66,9 @@ Item {
         id: compactButton
         CanvasButton {
             quiet: true
+            tonal: root.scene !== "island" && ["panelNetwork", "panelBluetooth", "panelVolume"].includes(root.kind)
+            checked: tonal && (root.kind === "panelNetwork" ? Networking.wifiEnabled
+                : root.kind === "panelBluetooth" ? root.bluetooth?.enabled ?? false : !!root.audio && !root.audio.muted)
             leftPadding: Theme.spaceXSmall
             rightPadding: Theme.spaceXSmall
             text: ({
@@ -76,7 +79,7 @@ Item {
             })[root.kind] || ""
             glyph: ({
                 panelVolume: root.audio?.muted ? "\uf6a9" : "\uf028", panelNetwork: "\uf1eb",
-                panelBluetooth: "\uf294", panelBattery: root.battery?.isPresent && !Config.showBatteryPercent ? "\uf240" : "",
+                panelBluetooth: "\uf293", panelBattery: root.battery?.isPresent && !Config.showBatteryPercent ? "\uf240" : "",
                 panelDashboard: "\uf009", panelNotifications: "\uf0f3", panelSession: "\uf011"
             })[root.kind] || ""
             visible: text !== "" || glyph !== ""
@@ -126,7 +129,9 @@ Item {
                 visible: !!root.audio
                 spacing: Theme.gap
                 CanvasButton {
-                    text: root.audio?.muted ? "Unmute" : "Mute"
+                    glyph: Util.volumeIcon(root.audio?.volume || 0, root.audio?.muted || false)
+                    checked: root.audio?.muted || false
+                    Accessible.name: checked ? "Unmute" : "Mute"
                     onClicked: if (root.audio) root.audio.muted = !root.audio.muted
                 }
                 ValueSlider {
@@ -142,7 +147,8 @@ Item {
                     }
                 }
                 CanvasButton {
-                    text: "Sound"
+                    glyph: "\uf013"
+                    Accessible.name: "Sound settings"
                     onClicked: Ui.openSettings("system", root.screenName)
                 }
             }
@@ -158,6 +164,7 @@ Item {
                     Layout.minimumWidth: 0
                     visible: Networking.wifiHardwareEnabled
                     label: "Wi-Fi"
+                    glyph: "\uf1eb"
                     detail: "Wi-Fi settings"
                     checked: Networking.wifiEnabled
                     onToggled: Networking.wifiEnabled = !Networking.wifiEnabled
@@ -170,6 +177,7 @@ Item {
                     Layout.minimumWidth: 0
                     visible: !!root.bluetooth
                     label: "Bluetooth"
+                    glyph: "\uf293"
                     detail: "Bluetooth settings"
                     checked: root.bluetooth?.enabled ?? false
                     onToggled: if (root.bluetooth) root.bluetooth.enabled = !root.bluetooth.enabled

@@ -1097,16 +1097,19 @@ PanelWindow {
                 anchors.fill: parent
                 anchors.leftMargin: Theme.spaceMedium
                 anchors.rightMargin: Theme.spaceMedium
-                enabled: root.mode === "peek"
-                opacity: Motion.reveal(cardContent.width, 180, 310)
+                readonly property bool showing: root.mode === "peek"
+                readonly property real reveal: Motion.reveal(cardContent.width, 164,
+                    Math.max(165, (root.customExpanded ? root.expandedSize.width : 392) * 0.94))
+                enabled: showing && reveal >= 0.8
+                opacity: reveal
 
                 Row {
                     id: peekLeft
                     anchors.left: parent.left
                     anchors.verticalCenter: parent.verticalCenter
                     spacing: Theme.gap
-                    opacity: peekContent.enabled ? 1 : 0
-                    Behavior on opacity { NumberAnimation { duration: peekContent.enabled ? Motion.contentIn : Motion.contentOut; easing.type: Motion.easeOut } }
+                    opacity: peekContent.showing ? 1 : 0
+                    Behavior on opacity { NumberAnimation { duration: peekContent.showing ? Motion.contentIn : Motion.contentOut; easing.type: Motion.easeOut } }
 
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
@@ -1139,8 +1142,8 @@ PanelWindow {
                     }
                     spacing: 6
                     visible: Config.showMedia && root.player !== null
-                    opacity: peekContent.enabled ? 1 : 0
-                    Behavior on opacity { NumberAnimation { duration: peekContent.enabled ? Motion.contentIn : Motion.contentOut; easing.type: Motion.easeOut } }
+                    opacity: peekContent.showing ? 1 : 0
+                    Behavior on opacity { NumberAnimation { duration: peekContent.showing ? Motion.contentIn : Motion.contentOut; easing.type: Motion.easeOut } }
 
                     Text {
                         Layout.fillWidth: true
@@ -1196,7 +1199,7 @@ PanelWindow {
                         onClicked: Ui.openSettings("system", root.screenName)
                         glyph: Util.volumeIcon(root.volume, root.muted)
                         tint: root.muted ? Theme.m3Outline : Theme.m3OnSurfaceVariant
-                        opacity: peekContent.enabled ? 1 : 0
+                        opacity: peekContent.showing ? 1 : 0
                         WheelHandler {
                             acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
                             onWheel: (event) => {
@@ -1206,7 +1209,7 @@ PanelWindow {
                                 event.accepted = delta !== 0;
                             }
                         }
-                        Behavior on opacity { NumberAnimation { duration: peekContent.enabled ? Motion.contentIn : Motion.contentOut; easing.type: Motion.easeOut } }
+                        Behavior on opacity { NumberAnimation { duration: peekContent.showing ? Motion.contentIn : Motion.contentOut; easing.type: Motion.easeOut } }
                     }
 
                     GlyphButton {
@@ -1214,9 +1217,10 @@ PanelWindow {
                         actionName: "Wi-Fi settings"
                         onClicked: Ui.openSettings("wifi", root.screenName)
                         glyph: Util.networkIcon(root.netConnected, root.wifi)
+                        selected: root.netConnected
                         tint: root.netConnected ? Theme.m3OnSurfaceVariant : Theme.m3Outline
-                        opacity: peekContent.enabled ? 1 : 0
-                        Behavior on opacity { NumberAnimation { duration: peekContent.enabled ? Motion.contentIn + Motion.stagger : Motion.contentOut; easing.type: Motion.easeOut } }
+                        opacity: peekContent.showing ? 1 : 0
+                        Behavior on opacity { NumberAnimation { duration: peekContent.showing ? Motion.contentIn + Motion.stagger : Motion.contentOut; easing.type: Motion.easeOut } }
                     }
 
                     GlyphButton {
@@ -1224,9 +1228,9 @@ PanelWindow {
                         actionName: "Bluetooth settings"
                         onClicked: Ui.openSettings("bluetooth", root.screenName)
                         glyph: "\uf293"
-                        tint: root.bluetoothAdapter && root.bluetoothAdapter.enabled ? Theme.m3Primary : Theme.m3OnSurfaceVariant
-                        opacity: peekContent.enabled ? 1 : 0
-                        Behavior on opacity { NumberAnimation { duration: peekContent.enabled ? Motion.contentIn + 2 * Motion.stagger : Motion.contentOut; easing.type: Motion.easeOut } }
+                        selected: root.bluetoothAdapter?.enabled ?? false
+                        opacity: peekContent.showing ? 1 : 0
+                        Behavior on opacity { NumberAnimation { duration: peekContent.showing ? Motion.contentIn + 2 * Motion.stagger : Motion.contentOut; easing.type: Motion.easeOut } }
                     }
 
                     Item {
@@ -1234,8 +1238,8 @@ PanelWindow {
                         width: batteryReadout.implicitWidth
                         height: Theme.spaceXLarge
                         anchors.verticalCenter: parent.verticalCenter
-                        opacity: peekContent.enabled ? 1 : 0
-                        Behavior on opacity { NumberAnimation { duration: peekContent.enabled ? Motion.contentIn + 3 * Motion.stagger : Motion.contentOut; easing.type: Motion.easeOut } }
+                        opacity: peekContent.showing ? 1 : 0
+                        Behavior on opacity { NumberAnimation { duration: peekContent.showing ? Motion.contentIn + 3 * Motion.stagger : Motion.contentOut; easing.type: Motion.easeOut } }
 
 
                         Row {
@@ -1278,8 +1282,8 @@ PanelWindow {
                         glyph: "\uf0f3"
                         tint: Notif.unread > 0 ? Theme.m3Primary : Theme.m3OnSurfaceVariant
                         badge: Notif.unread > 0
-                        opacity: peekContent.enabled ? 1 : 0
-                        Behavior on opacity { NumberAnimation { duration: peekContent.enabled ? Motion.contentIn + 4 * Motion.stagger : Motion.contentOut; easing.type: Motion.easeOut } }
+                        opacity: peekContent.showing ? 1 : 0
+                        Behavior on opacity { NumberAnimation { duration: peekContent.showing ? Motion.contentIn + 4 * Motion.stagger : Motion.contentOut; easing.type: Motion.easeOut } }
                         onClicked: Ui.openNotifications(root.screenName)
                     }
                 }
@@ -1537,20 +1541,28 @@ PanelWindow {
                 id: surfaceClip
                 anchors.fill: parent
                 anchors.margins: 1
-                clip: root.surfaceMounted
+                clip: true
+                visible: root.surfaceMounted
 
                 Item {
                     id: surfaceBody
+                    readonly property bool dashboard: root.surfaceKind === "dashboard"
+                    readonly property real dashboardReveal: Math.min(
+                        Motion.reveal(parent.width, width * 0.42, width * 0.97),
+                        Motion.reveal(parent.height, height * 0.50, height * 0.95))
                     anchors.horizontalCenter: parent.horizontalCenter
                     // Conditional opposing anchors can briefly be active together
                     // during an edge change and overwrite the loader's height.
                     y: root.bottomEdge ? parent.height - height : 0
                     // Keep the opening layout readable until the card clears its minimum.
-                    width: Math.max(Math.min(548, root.surfacePreferredWidth, root.screenWidth - 48), parent.width)
-                    height: Math.max(Math.min(204, root.surfacePreferredHeight), parent.height)
+                    width: dashboard ? Math.max(1, Math.min(root.surfacePreferredWidth, root.screenWidth - 48) - 2)
+                        : Math.max(Math.min(548, root.surfacePreferredWidth, root.screenWidth - 48), parent.width)
+                    height: dashboard ? Math.max(1, Math.min(root.surfacePreferredHeight, root.screenHeight - 24) - 2)
+                        : Math.max(Math.min(204, root.surfacePreferredHeight), parent.height)
                     z: 30
                     property real presence: root.surfaceHere ? 1 : 0
-                    opacity: presence * Motion.reveal(cardContent.height - Theme.barHeight, Theme.spaceMedium, 116)
+                    opacity: presence * (dashboard ? dashboardReveal
+                        : Motion.reveal(cardContent.height - Theme.barHeight, Theme.spaceMedium, 116))
 
                     transform: Translate {
                         y: -root.inward * Theme.gap * (1 - surfaceBody.opacity)
@@ -1565,7 +1577,7 @@ PanelWindow {
                         id: surfaceLoader
                         anchors.fill: parent
                         active: root.surfaceMounted
-                        enabled: root.surfaceKind !== "dashboard" || root.dashboardControlsReady
+                        enabled: root.surfaceHere && (!surfaceBody.dashboard || root.dashboardControlsReady)
                         sourceComponent: {
                             switch (root.surfaceKind) {
                             case "settings": return settingsComponent;
@@ -1609,26 +1621,33 @@ PanelWindow {
         property string glyph: ""
         property color tint: Theme.m3OnSurfaceVariant
         property bool badge: false
+        property bool selected: false
+        readonly property color foreground: selected || buttonHover.hovered
+            ? Theme.m3OnSecondaryContainer : tint
         property string actionName: ""
         signal clicked()
 
-        implicitWidth: 25
-        implicitHeight: 28
+        implicitWidth: 30
+        implicitHeight: Math.min(30, Theme.barHeight - 4)
         opacity: enabled ? 1 : 0.35
 
         Rectangle {
             anchors.centerIn: parent
-            width: Math.min(parent.width, parent.height)
-            height: width
-            radius: height / 2
-            color: buttonHover.hovered ? Theme.glassPanelHover : "transparent"
+            width: parent.width
+            height: parent.height
+            radius: glyphAction.pressed ? Theme.radiusSm : height / 2
+            color: button.selected || buttonHover.hovered || glyphAction.activeFocus
+                ? Qt.alpha(Theme.m3SecondaryContainer, buttonHover.hovered ? 0.96 : 0.70) : "transparent"
+            scale: glyphAction.pressed ? Motion.pressedScale : 1
             Behavior on color { ColorAnimation { duration: Motion.fast } }
+            Behavior on radius { NumberAnimation { duration: Motion.normal; easing.type: Motion.easeOut } }
+            Behavior on scale { NumberAnimation { duration: Motion.fast; easing.type: Motion.easeOut } }
         }
 
         Text {
             anchors.centerIn: parent
             text: button.glyph
-            color: buttonHover.hovered ? Theme.m3Primary : button.tint
+            color: button.foreground
             font.family: Theme.iconFont
             font.pixelSize: Theme.captionSize
 
@@ -1655,6 +1674,7 @@ PanelWindow {
         }
 
         TouchArea {
+            id: glyphAction
             anchors.fill: parent
             enabled: button.enabled
             actionName: button.actionName

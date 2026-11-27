@@ -7,6 +7,7 @@ Controls.Button {
     id: button
     property bool primary: false
     property bool quiet: false
+    property bool tonal: false
     property bool destructive: false
     property int holdDuration: 0
     readonly property real holdProgress: holdMotion.progress
@@ -84,10 +85,12 @@ Controls.Button {
 
     background: Rectangle {
         id: plate
-        radius: height / 2
+        radius: button.tonal && button.down ? Math.min(Theme.radiusSm, height / 2) : height / 2
         color: button.destructive ? Theme.m3ErrorContainer
             : button.primary ? Theme.m3Primary : button.checked ? Theme.m3SecondaryContainer
+            : button.tonal ? Qt.alpha(Theme.m3SurfaceHigh, 0.68)
             : button.hovered ? Theme.glassPanelHover : button.quiet ? "transparent" : Theme.glassShell
+        Behavior on radius { NumberAnimation { duration: Motion.normal; easing.type: Motion.easeOut } }
         border.width: button.visualFocus ? 2 : 0
         border.color: button.filled ? button.foreground : Theme.m3Primary
         transform: Scale {
@@ -97,6 +100,15 @@ Controls.Button {
             yScale: button.pressScale / button.spread
         }
         Behavior on color { ColorAnimation { duration: Motion.fast } }
+
+        Rectangle {
+            anchors.fill: parent
+            visible: button.tonal
+            radius: parent.radius
+            color: button.foreground
+            opacity: button.down || button.visualFocus ? 0.12 : button.hovered ? 0.08 : 0
+            Behavior on opacity { NumberAnimation { duration: Motion.fast } }
+        }
 
         Rectangle {
             width: parent.width * button.holdProgress

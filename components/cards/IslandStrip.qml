@@ -60,7 +60,7 @@ Item {
             z: moving ? 2 : 0
 
             Behavior on x {
-                enabled: !chip.moving
+                enabled: !!root.editor && !chip.moving
                 NumberAnimation { duration: Motion.normal; easing.type: Motion.easeOut }
             }
 
