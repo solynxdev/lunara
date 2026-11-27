@@ -310,7 +310,8 @@ Item {
 
                     Label {
                         width: parent.width
-                        text: CanvasData.weatherCondition || (CanvasData.coordinates ? "Weather unavailable" : "Set location")
+                        text: CanvasData.weatherCondition || (CanvasData.weatherLoading ? "Updating forecast…"
+                            : CanvasData.weatherError || (CanvasData.coordinates ? "Weather unavailable" : "Set location"))
                         font.pixelSize: Theme.labelSize
                         color: root.subdued
                     }

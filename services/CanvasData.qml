@@ -12,6 +12,7 @@ Singleton {
     property string loadAverage: ""
     property var temperature: null
     property string weatherCondition: ""
+    property string weatherError: ""
     property int weatherCode: -1
     property var weather: null
     property real cpuUsed: NaN
@@ -51,12 +52,16 @@ Singleton {
     }
 
     function refreshWeather() {
-        if (weatherDemand > 0 && coordinates && !weatherProcess.running)
-            weatherProcess.running = true;
+        if (weatherDemand <= 0 || !coordinates || weatherProcess.running)
+            return;
+        weatherProcess.requestedLocation = locationKey;
+        weatherError = "";
+        weatherProcess.running = true;
     }
 
     onLocationKeyChanged: {
         clearWeather();
+        weatherError = "";
         if (!weatherProcess.running)
             Qt.callLater(root.refreshWeather);
     }
@@ -115,10 +120,11 @@ Singleton {
         id: weatherProcess
         property string requestedLocation: ""
         command: ["curl", "--fail", "--silent", "--max-time", "8",
-            "https://api.open-meteo.com/v1/forecast?latitude=" + (root.coordinates ? root.coordinates[0] : 0)
-                + "&longitude=" + (root.coordinates ? root.coordinates[1] : 0)
-                + "&current=temperature_2m,apparent_temperature,weather_code&hourly=temperature_2m,weather_code&forecast_days=2&timezone=auto"]
-        onStarted: requestedLocation = root.locationKey
+            "--get", "--data-urlencode", "latitude=" + requestedLocation.split(",")[0],
+            "--data-urlencode", "longitude=" + requestedLocation.split(",")[1],
+            "--data", "current=temperature_2m,apparent_temperature,weather_code",
+            "--data", "hourly=temperature_2m,weather_code",
+            "--data", "forecast_days=2", "--data", "timezone=auto", "https://api.open-meteo.com/v1/forecast"]
         stdout: StdioCollector {
             id: weatherOutput
         }
@@ -136,6 +142,7 @@ Singleton {
                         : condition <= 48 ? "Fog" : condition <= 67 ? "Rain"
                         : condition <= 77 ? "Snow" : condition <= 82 ? "Showers"
                         : condition <= 86 ? "Snow showers" : "Thunderstorms";
+                    root.weatherError = "";
                     root.temperature = Math.round(current.temperature_2m);
                     root.weatherCode = condition;
                     root.weatherCondition = label;
@@ -154,7 +161,7 @@ Singleton {
                     return;
                 }
             } catch (error) {}
-            root.clearWeather();
+            root.weatherError = "Could not update the forecast";
         }
     }
 

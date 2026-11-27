@@ -128,13 +128,14 @@ Flickable {
             locationSearch.status = "Location unavailable";
             return;
         }
-        editor.replace(editor.draft, Object.assign({}, editor.options, {
+        Config.setEditorValues({
             weatherLocation: latitude + "," + longitude,
             weatherLabel: city
-        }));
+        });
         locationSearch.results = [];
         locationSearch.status = "";
         citySearch.text = "";
+        Qt.callLater(CanvasData.refreshWeather);
     }
 
     Process {
@@ -551,7 +552,7 @@ Flickable {
 
                 Text {
                     width: parent.width
-                    text: root.editor.value("weatherLabel") || "Weather location"
+                    text: Config.weatherLabel || "Weather location"
                     color: Theme.m3OnSurface
                     font.family: Theme.font
                     font.pixelSize: Theme.labelSize
@@ -584,8 +585,8 @@ Flickable {
                 }
 
                 Text {
-                    visible: locationSearch.status !== ""
-                    text: locationSearch.status
+                    visible: text !== ""
+                    text: locationSearch.status || (CanvasData.weatherLoading ? "Updating forecast…" : CanvasData.weatherError)
                     color: Theme.m3OnSurfaceVariant
                     font.family: Theme.font
                     font.pixelSize: Theme.captionSize
