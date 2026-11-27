@@ -9,8 +9,7 @@ Item {
     property int currentIndex: 0
     property int releaseIndex: -1
     property bool numbered: false
-    property real previewOffset: 0
-    property real trackingCenter: restingCenter + previewOffset
+    property real trackingCenter: restingCenter
     property bool tracking: false
     property int visibleEachSide: 5
     property var occupied: (index) => false
@@ -20,7 +19,10 @@ Item {
     property var itemLabel: null
     signal selected(int index)
 
-    readonly property real step: width / (2 * trackDistance(visibleEachSide) + 1)
+    readonly property real availableStep: width / (2 * trackDistance(visibleEachSide) + 1)
+    readonly property real chipGap: Math.min(Theme.spaceXSmall, availableStep / 4)
+    readonly property real step: numbered ? Math.min(availableStep, markerHeight + chipGap) : availableStep
+    readonly property real chipDiameter: Math.max(1, step - chipGap)
     readonly property real depthFalloff: 3.5
     readonly property real depthReduction: 0.20
     property real markerHeight: thumbnail ? Math.min(68, step * 0.76) : Theme.spaceXLarge
@@ -73,7 +75,7 @@ Item {
 
     MotionSpring {
         id: reel
-        target: Qt.vector4d(tracking ? root.trackingCenter : root.restingCenter + root.previewOffset, 0, 0, 0)
+        target: Qt.vector4d(tracking ? root.trackingCenter : root.restingCenter, 0, 0, 0)
         tracking: root.tracking
         response: Motion.gestureResponse
         tolerance: 0.008
@@ -163,7 +165,7 @@ Item {
                     anchors.centerIn: parent
                     visible: !root.thumbnail
                     width: root.numbered
-                        ? Math.max(1, Math.min(marker.width - Theme.gap, marker.active ? root.markerHeight : root.markerHeight - 4))
+                        ? root.chipDiameter
                         : (marker.active ? Theme.spaceLarge : Theme.gap)
                     height: root.numbered ? width : Theme.gap
                     radius: height / 2
@@ -185,7 +187,7 @@ Item {
                 scale: marker.active ? 1 : marker.depthScale
                 text: marker.slot
                 font.family: Theme.font
-                font.pixelSize: Math.min(marker.width,  marker.active ? Theme.bodySize : Theme.captionSize)
+                font.pixelSize: Math.min(root.chipDiameter * 0.74, marker.active ? Theme.bodySize : Theme.captionSize)
                 font.weight: Theme.weightSemibold
                 color: marker.active ? Theme.m3OnPrimary
                     : hit.hovered ? Theme.m3OnSecondaryContainer : Theme.m3OnSurface

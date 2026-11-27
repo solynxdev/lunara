@@ -14,15 +14,16 @@ FocusScope {
     signal selected(int index)
 
     property int pendingIndex: -1
+    property int queuedIndex: -1
     property real dragPosition: 0
     property real grabPosition: 0
-    property int dragTarget: -1
     property bool canceledDrag: false
     property bool trackingDrag: false
     property bool wasPresenting: false
     readonly property int slotsPerGroup: 10
     property int confirmedIndex: 0
-    readonly property int displayIndex: pendingIndex >= 0 ? pendingIndex : confirmedIndex
+    readonly property int displayIndex: queuedIndex >= 0 ? queuedIndex
+        : pendingIndex >= 0 ? pendingIndex : confirmedIndex
     readonly property int groupStart: Math.floor(displayIndex / slotsPerGroup) * slotsPerGroup
     readonly property int releaseIndex: Util.clamp(Math.round(dragPosition), 0, totalSlots - 1)
     readonly property int visibleGroup: trackingDrag ? Math.floor(releaseIndex / slotsPerGroup) * slotsPerGroup : groupStart
@@ -39,9 +40,15 @@ FocusScope {
             selected(next);
             return;
         }
-        if (activeIndex < 0 || next === displayIndex)
+        if (next === displayIndex)
             return;
+        if (activeIndex < 0) {
+            queuedIndex = next;
+            confirmation.restart();
+            return;
+        }
 
+        queuedIndex = -1;
         pendingIndex = next;
         confirmation.restart();
         selected(next);
@@ -65,41 +72,20 @@ FocusScope {
     function syncActiveIndex() {
         if (activeIndex < 0)
             return;
-        const incoming = Util.clamp(activeIndex, 0, totalSlots - 1);
-        if (incoming !== confirmedIndex) {
-            const expected = incoming === pendingIndex;
-            confirmedIndex = incoming;
+        confirmedIndex = Util.clamp(activeIndex, 0, totalSlots - 1);
+        if (confirmedIndex === pendingIndex) {
             pendingIndex = -1;
-            confirmation.stop();
-            if (!expected && (drag.active || dragTarget >= 0)) {
-                canceledDrag = true;
-                dragTarget = -1;
-                trackingDrag = false;
-            }
+            if (queuedIndex < 0)
+                confirmation.stop();
+        }
+        if (queuedIndex >= 0) {
+            const target = queuedIndex;
+            queuedIndex = -1;
+            select(target);
         }
         if (!presenting || !wasPresenting)
             arc.startAt(presenting ? entryIndex : -1);
         wasPresenting = presenting;
-    }
-
-    function advanceDrag() {
-        if (activeIndex < 0 || dragTarget < 0 || pendingIndex >= 0)
-            return;
-        if (confirmedIndex === dragTarget) {
-            if (!drag.active) {
-                dragTarget = -1;
-                trackingDrag = false;
-            }
-            return;
-        }
-        select(confirmedIndex + Math.sign(dragTarget - confirmedIndex));
-    }
-
-    Timer {
-        interval: 75
-        repeat: true
-        running: root.dragTarget >= 0
-        onTriggered: root.advanceDrag()
     }
 
     Keys.onLeftPressed: if (draggable) select(displayIndex - 1)
@@ -116,9 +102,7 @@ FocusScope {
         interval: Motion.osd
         onTriggered: {
             root.pendingIndex = -1;
-            root.dragTarget = -1;
-            root.trackingDrag = false;
-            root.canceledDrag = true;
+            root.queuedIndex = -1;
         }
     }
 
@@ -145,7 +129,7 @@ FocusScope {
         numbered: true
         labelPrefix: "Workspace "
         occupied: root.occupied
-        previewOffset: root.trackingDrag ? root.dragPosition - root.displayIndex : 0
+        trackingCenter: root.dragPosition
         tracking: root.trackingDrag
         onSelected: (index) => root.select(index)
     }
@@ -174,17 +158,16 @@ FocusScope {
                 root.canceledDrag = false;
                 root.grabPosition = arc.center;
                 root.dragPosition = root.grabPosition;
-                root.dragTarget = root.releaseIndex;
                 root.trackingDrag = true;
                 root.forceActiveFocus(Qt.MouseFocusReason);
             } else {
-                if (root.canceledDrag) {
-                    root.dragTarget = -1;
+                Qt.callLater(() => {
+                    if (active)
+                        return;
+                    if (!root.canceledDrag)
+                        root.select(root.releaseIndex);
                     root.trackingDrag = false;
-                } else {
-                    root.dragTarget = root.releaseIndex;
-                    root.dragPosition = root.dragTarget;
-                }
+                });
             }
         }
 
@@ -196,7 +179,7 @@ FocusScope {
             const position = root.grabPosition - activeTranslation.x / Math.max(1, arc.step);
             const bounded = Util.clamp(position, 0, root.totalSlots - 1);
             root.dragPosition = bounded + Motion.rubberBand(position - bounded, 0.55);
-            root.dragTarget = root.releaseIndex;
+            root.select(root.releaseIndex);
         }
     }
 }
