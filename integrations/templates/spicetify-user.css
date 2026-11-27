@@ -6,19 +6,6 @@
   --lunara-hover: color-mix(in srgb, {{text}} 9%, transparent);
   --lunara-selected: color-mix(in srgb, {{accent}} 17%, transparent);
   --lunara-radius: max(16px, {{radius}}px);
-  --spice-main: var(--lunara-base);
-  --spice-sidebar: transparent;
-  --spice-player: var(--lunara-panel);
-  --spice-card: var(--lunara-panel);
-  --spice-main-elevated: var(--lunara-raised);
-  --spice-highlight: var(--lunara-hover);
-  --spice-highlight-elevated: var(--lunara-selected);
-  --spice-selected-row: var(--lunara-selected);
-  --spice-text: {{text}};
-  --spice-subtext: {{muted}};
-  --spice-button: {{accent}};
-  --spice-button-active: {{accent_active}};
-  --spice-tab-active: var(--lunara-selected);
 }
 
 html,
@@ -41,6 +28,7 @@ body,
 :is(.Root__top-container, .Root__nav-bar, .Root__globalNav, .Root__top-bar,
     .main-topBar-background, .main-topBar-topbarContent,
     .main-yourLibraryX-libraryContainer, .main-yourLibraryX-libraryRootlist,
+    .main-yourLibraryX-library, .Root__library,
     .main-view-container, .main-view-container__scroll-node,
     .main-view-container__scroll-node-child, .main-nowPlayingBar-container,
     .main-nowPlayingBar-nowPlayingBar) {
