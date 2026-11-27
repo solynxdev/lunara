@@ -9,6 +9,7 @@ Singleton {
     readonly property real ramPercent: Lunara.CanvasData.memoryUsed < 0 ? NaN : Lunara.CanvasData.memoryUsed
     readonly property real ramGb: Lunara.CanvasData.memoryGiB
     readonly property real cpu: Lunara.CanvasData.cpuUsed
+    readonly property real gpu: Lunara.CanvasData.gpuUsed
     readonly property real temp: Lunara.CanvasData.cpuTemperature
     readonly property real diskPercent: Lunara.CanvasData.diskUsed
     readonly property real diskGb: Lunara.CanvasData.diskGiB
@@ -25,7 +26,7 @@ Singleton {
     function historyFor(interval) { return tracks[interval] || null; }
 
     function acquireHistory(interval) {
-        const track = tracks[interval] || { count: 0, at: 0, cpu: [], ramPercent: [], ramGb: [], temp: [] };
+        const track = tracks[interval] || { count: 0, at: 0, cpu: [], gpu: [], ramPercent: [], ramGb: [], temp: [] };
         tracks = Object.assign({}, tracks, { [interval]: Object.assign({}, track, { count: track.count + 1 }) });
         subscribe();
     }
@@ -49,7 +50,7 @@ Singleton {
         running: Object.keys(root.tracks).length > 0
         onTriggered: {
             const tracks = Object.assign({}, root.tracks);
-            const samples = { cpu: root.cpu, ramPercent: root.ramPercent, ramGb: root.ramGb, temp: root.temp };
+            const samples = { cpu: root.cpu, gpu: root.gpu, ramPercent: root.ramPercent, ramGb: root.ramGb, temp: root.temp };
             const now = Date.now();
             for (const key of Object.keys(tracks)) {
                 const track = tracks[key];

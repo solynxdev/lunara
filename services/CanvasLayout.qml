@@ -49,6 +49,15 @@ Singleton {
             ["circle", "Wavy Ring", "usage/CpuFaceCircle.qml", 108, 108],
             ["graph", "Graph", "usage/CpuFaceGraph.qml", 270, 142]
         ] },
+        { id: "gpu", label: "GPU", glyph: "\uf26c", x: 0.73, y: 0.22, width: 108, height: 108, defaultStyle: "circle", variants: [
+            ["default", "Card", "usage/CpuFace.qml", 210, 110],
+            ["circle", "Wavy Ring", "usage/CpuFaceCircle.qml", 108, 108],
+            ["graph", "Graph", "usage/CpuFaceGraph.qml", 270, 142]
+        ] },
+        { id: "network", label: "Network", glyph: Util.wifiGlyph, x: 0.73, y: 0.68, width: 198, height: 48, defaultStyle: "pill", variants: [
+            ["pill", "Pill", "network/NetworkFace.qml", 198, 48],
+            ["text", "Text", "network/NetworkFace.qml", 198, 44]
+        ] },
         { id: "temp", label: "Temperature", glyph: "\uf2c9", x: 0.67, y: 0.4, width: 108, height: 108, defaultStyle: "circle", variants: [
             ["default", "Card", "usage/TempFace.qml", 210, 110],
             ["circle", "Wavy Ring", "usage/TempFaceCircle.qml", 108, 108],
@@ -101,7 +110,7 @@ Singleton {
             return widgets;
         const panels = SurfaceLayout.definitions(scene);
         return scene === "dashboard"
-            ? panels.concat(widgets.filter(widget => ["weather", "resources", "visualizer", "text", "image"].includes(widget.id)))
+            ? panels.concat(widgets.filter(widget => ["weather", "resources", "gpu", "network", "visualizer", "text", "image"].includes(widget.id)))
             : panels;
     }
 
@@ -154,7 +163,7 @@ Singleton {
         }
         if (kind === "mediaWidget" && style === "round")
             return [{ key: "continuous", label: "Continuous visualizer", toggle: true, fallback: false }];
-        if (["cpu", "resources", "temp", "disk", "battery"].includes(kind) && ["circle", "smooth"].includes(style)) {
+        if (["cpu", "gpu", "resources", "temp", "disk", "battery"].includes(kind) && ["circle", "smooth"].includes(style)) {
             const controls = [];
             if (style === "circle")
                 controls.push({ key: "sineWave", label: "Wavy ring", toggle: true, fallback: true });
@@ -162,10 +171,15 @@ Singleton {
                 step: 0.5, decimals: 1, suffix: " px", fallback: 8 });
             return controls;
         }
-        if (["cpu", "resources", "temp"].includes(kind) && style === "graph")
+        if (["cpu", "gpu", "resources", "temp"].includes(kind) && style === "graph")
             return [{ key: "updatesPerMinute", label: "Graph updates per minute", choices: graphRates.map(rate => ({
                 value: rate, label: String(rate)
             })), fallback: 30 }];
+        if (kind === "network")
+            return [
+                { key: "showIcon", label: "Show network icon", toggle: true, fallback: true },
+                { key: "showName", label: "Show network name", toggle: true, fallback: true }
+            ];
         if (kind === "snake") {
             return [
                 { key: "snakeLength", label: "Snake length", low: 16, high: 96, step: 4, fallback: 48 },

@@ -22,6 +22,20 @@ Item {
     signal settingsRequested()
     signal optionSaved(string key, var value)
 
+    readonly property bool needsGpu: kind === "gpu" && visible && !catalogPreview
+    property bool gpuSubscribed: false
+
+    function syncGpuDemand() {
+        if (gpuSubscribed !== needsGpu) {
+            gpuSubscribed = needsGpu;
+            CanvasData.changeDemand("gpu", gpuSubscribed ? 1 : -1);
+        }
+    }
+
+    onNeedsGpuChanged: syncGpuDemand()
+    Component.onCompleted: syncGpuDemand()
+    Component.onDestruction: if (gpuSubscribed) CanvasData.changeDemand("gpu", -1)
+
     readonly property bool softwareRendering: GraphicsInfo.api === GraphicsInfo.Software
     readonly property var variant: CanvasLayout.variant(CanvasLayout.definition(kind), style)
     readonly property bool nativeGeometry: !!variant
@@ -101,6 +115,12 @@ Item {
         source: root.upstream
         enabled: root.interactive
         onLoaded: {
+            if (root.kind === "gpu")
+                item.gpu = true;
+            if (root.kind === "network") {
+                item.pill = Qt.binding(() => root.style !== "text");
+                item.highlighted = Qt.binding(() => root.hovered || root.pressed || root.focused);
+            }
             if ("previewMode" in item)
                 item.previewMode = Qt.binding(() => root.catalogPreview);
             if ("isVisVisible" in item)

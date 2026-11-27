@@ -16,6 +16,9 @@ Singleton {
     property int weatherCode: -1
     property var weather: null
     property real cpuUsed: NaN
+    property real gpuUsed: NaN
+    property int gpuDemand: 0
+    readonly property bool detailed: detailedDemand > 0 || gpuDemand > 0
     property real cpuTemperature: NaN
     property real diskUsed: NaN
     property real diskGiB: NaN
@@ -42,6 +45,13 @@ Singleton {
             resourceDemand += delta;
         else if (kind === "weather")
             weatherDemand += delta;
+        else if (kind === "gpu") {
+            gpuDemand = Math.max(0, gpuDemand + delta);
+            if (gpuDemand === 0)
+                gpuUsed = NaN;
+            else if (delta > 0 && gpuDemand === delta && !resourceProcess.running)
+                resourceProcess.running = true;
+        }
     }
 
     function clearWeather() {
@@ -67,17 +77,17 @@ Singleton {
     }
 
     Timer {
-        interval: root.detailedDemand > 0 ? 2000 : 15000
+        interval: root.detailed ? 2000 : 15000
         repeat: true
         triggeredOnStart: true
-        running: root.resourceDemand > 0 || root.detailedDemand > 0
+        running: root.resourceDemand > 0 || root.detailed
         onTriggered: if (!resourceProcess.running) resourceProcess.running = true
     }
 
     Process {
         id: resourceProcess
-        command: root.detailedDemand > 0
-            ? ["python3", Quickshell.shellPath("scripts/widget-system-sample.py")]
+        command: root.detailed
+            ? ["python3", Quickshell.shellPath("scripts/widget-system-sample.py")].concat(root.gpuDemand > 0 ? ["--gpu"] : [])
             : ["cat", "/proc/loadavg", "/proc/meminfo"]
         stdout: StdioCollector {
             onStreamFinished: {
@@ -91,6 +101,7 @@ Singleton {
                         root.cpuUsed = Math.round(100 * (1 - (ticks[1] - before[1]) / (ticks[0] - before[0])));
                     root.cpuTicks = ticks;
                     root.cpuTemperature = sample.temperature ?? NaN;
+                    root.gpuUsed = root.gpuDemand > 0 ? sample.gpu ?? NaN : NaN;
                     root.diskUsed = sample.disk ? Math.round(sample.disk[0] * 100 / sample.disk[1]) : NaN;
                     root.diskGiB = sample.disk ? sample.disk[0] / (1024 ** 3) : NaN;
                     root.diskTotalGiB = sample.disk ? sample.disk[1] / (1024 ** 3) : NaN;

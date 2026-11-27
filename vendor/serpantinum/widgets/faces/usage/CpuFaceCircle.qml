@@ -6,7 +6,10 @@ import "../../../"
 UsageFaceCircleBase {
     id: root
 
-    property real rawCpu: isNaN(SysData.cpu) ? 0.0 : SysData.cpu / 100.0
+    property bool gpu: false
+    readonly property real utilization: gpu ? SysData.gpu : SysData.cpu
+
+    property real rawCpu: isNaN(utilization) ? 0.0 : utilization / 100.0
     property real cpuUsage: rawCpu
     Behavior on cpuUsage { enabled: root.visible; NumberAnimation { duration: 800; easing.type: Easing.OutQuint } }
 
@@ -14,9 +17,9 @@ UsageFaceCircleBase {
         anchors.fill: parent
         value: root.cpuUsage
         accentColor: Qt.lighter(ThemeBackend.mauve, 1.35)
-        icon: String.fromCodePoint(0xF035B)
-        title: I18n.t("quickactions.systemusage.cpu")
-        valueText: Math.round(root.cpuUsage * 100) + "%"
+        icon: root.gpu ? "\uf26c" : String.fromCodePoint(0xF035B)
+        title: root.gpu ? "GPU" : I18n.t("quickactions.systemusage.cpu")
+        valueText: root.gpu && isNaN(root.utilization) ? "—" : Math.round(root.cpuUsage * 100) + "%"
         useSineWave: root.sineWave
         lineThickness: root.lineThickness
         isLive: root.visible
