@@ -13,6 +13,7 @@ OverlayWindow {
     fadeOnOpen: false
     fadeOnClose: false
     closingDuration: Motion.slower
+    closingCurve: shellEditor ? Motion.quickOut : Motion.quickIn
     fullBleedColor: lockEditor ? Theme.base : "transparent"
     mask: Region {
         item: root.open && !root.fullscreen && !root.liveDesktop ? root.inputSurface : null
@@ -20,8 +21,8 @@ OverlayWindow {
         Region { item: root.open && root.liveDesktop ? inspector : null }
     }
     dismiss: () => { if (!root.saving) Ui.closeWallpaper(); }
-    cardWidth: width
-    cardHeight: height
+    cardWidth: lockedScreen?.width || width
+    cardHeight: lockedScreen?.height || height
     cardRadius: 0
     scrimColor: "transparent"
     shellLayer: WlrLayer.Overlay
@@ -29,6 +30,7 @@ OverlayWindow {
     property string section: "background"
     property string selection: ""
     property bool saving: false
+    property int editorGeneration: 0
     property string saveError: ""
     property string lockCandidate: ""
     property string lockSelectionError: ""
@@ -312,7 +314,10 @@ OverlayWindow {
         canvas.forceActiveFocus();
         saving = true;
         saveError = "";
+        const generation = editorGeneration;
         editSession.apply(ok => {
+            if (generation !== editorGeneration || !root.open)
+                return;
             root.saving = false;
             if (ok)
                 Ui.closeWallpaper();
@@ -322,6 +327,8 @@ OverlayWindow {
     }
 
     onDidOpen: {
+        editorGeneration++;
+        saving = false;
         saveError = "";
         lockCandidate = "";
         lockSelectionError = "";
@@ -431,12 +438,44 @@ OverlayWindow {
             readonly property real zoom: Math.max(0.01, Math.min(width / shellFrame.width,
                 height / shellFrame.height, dashboard ? 1 : 2))
 
+            readonly property size edgeFrame: {
+                const scene = editSession.scene;
+                const output = editSession.screenName;
+                if (dashboard) {
+                    const size = SurfaceLayout.dashboardSize(output);
+                    return Qt.size(Math.min(size.width, root.previewWidth - 48),
+                        Math.min(size.height, root.previewHeight - 24));
+                }
+                if (SurfaceLayout.custom(scene, output)) {
+                    const size = SurfaceLayout.stripSize(scene, output);
+                    return Qt.size(Math.min(size.width, root.previewWidth - 2 * Theme.spaceMedium), size.height);
+                }
+                return scene === "expanded" ? Qt.size(392, Theme.barHeight + 2) : Qt.size(164, Theme.barHeight);
+            }
+
             Loader {
-                anchors.centerIn: parent
+                id: surfacePreview
+                x: (previewSpace.width - width) / 2
+                    + travel * (root.previewWidth / 2 - previewSpace.x - previewSpace.width / 2)
+                y: (previewSpace.height - height) / 2
+                    + travel * (edgeCenterY - previewSpace.y - previewSpace.height / 2)
                 width: root.shellEditor ? previewSpace.shellFrame.width * previewSpace.zoom : root.previewWidth * previewSpace.fit
                 height: root.shellEditor ? previewSpace.shellFrame.height * previewSpace.zoom : root.previewHeight * previewSpace.fit
-                active: root.open && (root.lockEditor || root.shellEditor)
+                active: root.shellEditor ? root.phase !== "closed" : root.open && root.lockEditor
+                enabled: !root.shellEditor || (root.open && root.progress >= 0.86)
                 sourceComponent: root.shellEditor ? shellPreview : lockPreview
+
+                readonly property real travel: root.shellEditor && !Config.reduceMotion ? 1 - root.progress : 0
+                readonly property real inset: Config.barFloating ? 0 : Config.barMargin
+                readonly property real edgeCenterY: header.bottomEdge
+                    ? canvas.height - inset - previewSpace.edgeFrame.height / 2
+                    : inset + previewSpace.edgeFrame.height / 2
+                transform: Scale {
+                    origin.x: surfacePreview.width / 2
+                    origin.y: surfacePreview.height / 2
+                    xScale: 1 + surfacePreview.travel * (previewSpace.edgeFrame.width / Math.max(1, surfacePreview.width) - 1)
+                    yScale: 1 + surfacePreview.travel * (previewSpace.edgeFrame.height / Math.max(1, surfacePreview.height) - 1)
+                }
             }
         }
 
@@ -446,6 +485,15 @@ OverlayWindow {
                 elevated: true
                 radius: previewSpace.dashboard ? Theme.radiusPanel * previewSpace.zoom : height / 2
                 color: Theme.glassShell
+                readonly property real attachment: Config.barFloating
+                    ? 1 - Motion.reveal(1 - surfacePreview.travel, 0, 0.25) : 0
+                attachedEdge: (header.bottomEdge ? -1 : 1) * attachment
+                wingExtent: Theme.spaceMedium * attachment * attachment
+                edgeJoinDepth: Math.max(1, wingExtent - 0.5)
+                topLeftRadius: header.bottomEdge ? radius : radius * (1 - attachment)
+                topRightRadius: topLeftRadius
+                bottomLeftRadius: header.bottomEdge ? radius * (1 - attachment) : radius
+                bottomRightRadius: bottomLeftRadius
 
                 Loader {
                     anchors.centerIn: parent
@@ -643,10 +691,14 @@ OverlayWindow {
                 ? SurfaceLayout.stripSize("island", root.windowOutput) : Qt.size(164, Theme.barHeight)
             readonly property real islandWidth: Math.min(islandSize.width, canvas.width - 2 * Theme.spaceMedium)
             readonly property real islandY: bottomEdge ? canvas.height - islandSize.height - islandInset : islandInset
-            readonly property real edgeAttachment: Config.barFloating ? 1 - Motion.reveal(expansion, 0, 0.12) : 0
-            width: islandWidth + (canvas.width - 2 * Theme.spaceLarge - islandWidth) * expansion
-            height: islandSize.height + (headerContent.implicitHeight + 2 * Theme.gap - islandSize.height) * expansion
-            y: islandY + (Theme.spaceLarge - islandY) * expansion
+            readonly property real edgeAttachment: !root.shellEditor && Config.barFloating ? 1 - Motion.reveal(expansion, 0, 0.12) : 0
+            width: root.shellEditor ? Math.max(1, canvas.width - 2 * Theme.spaceLarge)
+                : islandWidth + (canvas.width - 2 * Theme.spaceLarge - islandWidth) * expansion
+            height: root.shellEditor ? headerContent.implicitHeight + 2 * Theme.gap
+                : islandSize.height + (headerContent.implicitHeight + 2 * Theme.gap - islandSize.height) * expansion
+            y: root.shellEditor
+                ? Theme.spaceLarge - (height + Theme.spaceLarge) * (1 - (Config.reduceMotion ? 1 : expansion))
+                : islandY + (Theme.spaceLarge - islandY) * expansion
             radius: Theme.radiusPanel * expansion + Math.max(Theme.radius, islandSize.height / 2) * (1 - expansion)
             roundingPower: 2 + 2 * expansion
             attachedEdge: (bottomEdge ? -1 : 1) * edgeAttachment
@@ -665,7 +717,7 @@ OverlayWindow {
 
             Text {
                 anchors.centerIn: parent
-                visible: Config.showClock && opacity > 0
+                visible: !root.shellEditor && Config.showClock && opacity > 0
                 opacity: 1 - Motion.reveal(header.expansion, 0, 0.26)
                 text: Qt.formatDateTime(islandClock.date, Config.clockFormat)
                 color: Theme.m3OnSurface
@@ -956,8 +1008,10 @@ OverlayWindow {
             width: Math.min(358, canvas.width * 0.36)
             x: root.liveDesktop && root.toolsOnLeft ? Theme.spaceLarge : parent.width - width - Theme.spaceLarge
             visible: root.inspectorOpen || root.inspectorProgress > 0
-            opacity: root.inspectorProgress
-            enabled: root.inspectorOpen
+            opacity: root.inspectorProgress * (root.shellEditor ? Motion.reveal(root.progress, 0.1, 0.85) : 1)
+            enabled: root.inspectorOpen && (!root.shellEditor || root.progress >= 0.86)
+            scale: !root.shellEditor || Config.reduceMotion ? 1 : 0.95 + 0.05 * root.progress
+            transformOrigin: Item.Right
             anchors {
                 top: header.bottom
                 bottom: parent.bottom
@@ -965,12 +1019,15 @@ OverlayWindow {
             }
             Behavior on x { NumberAnimation { duration: Motion.normal; easing.type: Motion.easeOut } }
             radius: Theme.radiusLg
-            transform: TrackedStretch {
-                subject: inspector
-                offset: Qt.point(Theme.spaceLarge * (1 - root.inspectorProgress), 0)
-                amount: Motion.panelStretch
-                fullSpeed: Motion.controlStretchSpeed / 3
-            }
+            transform: [
+                Translate { x: root.shellEditor && !Config.reduceMotion ? Theme.spaceLarge * (1 - root.progress) : 0 },
+                TrackedStretch {
+                    subject: inspector
+                    offset: Qt.point(Theme.spaceLarge * (1 - root.inspectorProgress), 0)
+                    amount: Motion.panelStretch
+                    fullSpeed: Motion.controlStretchSpeed / 3
+                }
+            ]
 
             CanvasEditor {
                 anchors.fill: parent

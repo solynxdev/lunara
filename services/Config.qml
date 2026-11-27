@@ -21,6 +21,18 @@ Singleton {
     property bool saveError: false
     property var pendingSave: []
     property var activeSave: null
+    property var pendingValues: null
+    property string persistedValues: ""
+
+    function snapshot() {
+        const values = {};
+        for (const key of Object.keys(adapter).sort()) {
+            const value = adapter[key];
+            if (key !== "objectName" && value !== undefined && typeof value !== "function")
+                values[key] = value;
+        }
+        return JSON.stringify(values);
+    }
 
     property string theme: adapter.theme || "catppuccin-mocha-mint"
     property string accentOverride: adapter.accentOverride || ""
@@ -144,21 +156,36 @@ Singleton {
             return false;
         }
         pendingSave = pendingSave.concat([callback || null]);
-        writePending();
+        pendingValues = snapshot();
+        Qt.callLater(writePending);
         return true;
     }
 
     function writePending() {
         if (activeSave !== null || pendingSave.length === 0)
             return;
-        activeSave = pendingSave;
+        activeSave = { callbacks: pendingSave, values: pendingValues };
         pendingSave = [];
-        file.writeAdapter();
+        pendingValues = null;
+        if (activeSave.values === persistedValues)
+            completeSave(true);
+        else
+            file.writeAdapter();
     }
 
     function completeSave(ok) {
-        const callbacks = activeSave || [];
-        for (const callback of callbacks) {
+        if (activeSave === null)
+            return;
+        const finished = activeSave;
+        activeSave = null;
+        if (ok)
+            persistedValues = finished.values;
+        if (pendingValues !== null) {
+            const latest = JSON.parse(pendingValues);
+            for (const key of Object.keys(latest))
+                adapter[key] = latest[key];
+        }
+        for (const callback of finished.callbacks) {
             if (callback)
                 callback(ok);
         }
@@ -167,7 +194,8 @@ Singleton {
             saved();
         else
             saveFailed();
-        activeSave = null;
+        if (pendingSave.length)
+            pendingValues = snapshot();
         Qt.callLater(writePending);
     }
 
@@ -245,7 +273,15 @@ Singleton {
         watchChanges: true
         atomicWrites: true
         onFileChanged: if (root.activeSave === null && !root.pendingSave.length) reload()
-        onLoaded: root.migrate()
+        onLoaded: {
+            root.persistedValues = root.snapshot();
+            if (root.pendingValues !== null) {
+                const latest = JSON.parse(root.pendingValues);
+                for (const key of Object.keys(latest))
+                    adapter[key] = latest[key];
+            }
+            root.migrate();
+        }
         onLoadFailed: root.migrate()
         onSaved: root.completeSave(true)
         onSaveFailed: root.completeSave(false)

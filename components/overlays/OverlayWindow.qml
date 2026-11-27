@@ -16,6 +16,7 @@ PanelWindow {
     property bool fadeOnOpen: true
     property bool fadeOnClose: true
     property int closingDuration: Motion.fast
+    property var closingCurve: Motion.quickIn
     property color fullBleedColor: Theme.base
     readonly property Item inputSurface: scrimInput
     property var dismiss: () => Ui.closeAll()
@@ -82,11 +83,19 @@ PanelWindow {
             lockedScreen = pickScreen();
             phase = "opening";
             didOpen();
-            reveal.restart();
+            animateReveal(true);
         } else if (phase !== "closed") {
             phase = "closing";
-            reveal.restart();
+            animateReveal(false);
         }
+    }
+
+    function animateReveal(opening) {
+        reveal.stop();
+        reveal.to = opening ? 1 : 0;
+        reveal.duration = opening ? Motion.overlay : root.closingDuration;
+        reveal.easing.bezierCurve = opening ? Motion.quickOut : root.closingCurve;
+        reveal.start();
     }
 
     onFullscreenChanged: {
@@ -100,10 +109,7 @@ PanelWindow {
         id: reveal
         target: root
         property: "progress"
-        to: root.open ? 1 : 0
-        duration: root.open ? Motion.overlay : root.closingDuration
         easing.type: Easing.BezierSpline
-        easing.bezierCurve: root.open ? Motion.quickOut : Motion.quickIn
         onFinished: {
             if (root.open) {
                 root.phase = "open";
