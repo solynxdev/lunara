@@ -16,11 +16,15 @@ Item {
     property var occupied: (index) => false
     property string labelPrefix: ""
     property var thumbnail: null
+    property bool thumbnailsReady: true
     property var itemLabel: null
     signal selected(int index)
 
-    readonly property real step: width / (2 * visibleEachSide + 1)
+    readonly property real step: width / (2 * trackDistance(visibleEachSide) + 1)
+    readonly property real depthFalloff: 3.5
+    readonly property real depthReduction: 0.20
     property real markerHeight: thumbnail ? Math.min(68, step * 0.76) : Theme.spaceXLarge
+    readonly property real curvature: 1 - Math.cos(visibleEachSide * 0.16)
     property real bend: Math.max(0, Math.min(width * 0.14, height - markerHeight - Theme.gap))
     readonly property real center: reel.position.x
     readonly property int highlightedIndex: releaseIndex >= 0 ? releaseIndex : currentIndex
@@ -44,6 +48,15 @@ Item {
         id: snapTimer
         interval: 0
         onTriggered: reel.snap()
+    }
+
+    function trackDistance(distance) {
+        const magnitude = Math.abs(distance);
+        const fraction = Math.min(1, magnitude / depthFalloff);
+        // Integral of the same smoothstep used by marker scale.
+        const compressed = depthFalloff * Math.pow(fraction, 3) * (1 - fraction / 2)
+            + Math.max(0, magnitude - depthFalloff);
+        return Math.sign(distance) * (magnitude - depthReduction * compressed);
     }
 
     function carryVelocity(slotsPerSecond) {
@@ -80,12 +93,12 @@ Item {
             readonly property real distance: modelIndex - root.center
             readonly property real angle: distance * 0.16
             readonly property bool active: modelIndex === root.highlightedIndex
-            readonly property real depthScale: 1 - 0.20 * Motion.reveal(Math.abs(distance), 0, 3.5)
+            readonly property real depthScale: 1 - root.depthReduction * Motion.reveal(Math.abs(distance), 0, root.depthFalloff)
 
             width: root.step
             height: root.markerHeight
-            x: (root.width - width) / 2 + Math.sin(angle) * root.step / Math.sin(0.16)
-            y: (1 - Math.cos(angle)) * root.bend / (1 - Math.cos(0.8))
+            x: (root.width - width) / 2 + root.trackDistance(distance) * root.step
+            y: (1 - Math.cos(angle)) * root.bend / root.curvature
             opacity: Math.max(0, Math.min(1, root.visibleEachSide + 0.95 - Math.abs(distance)))
             visible: opacity > 0
             z: active ? 2 : 1
@@ -101,15 +114,15 @@ Item {
                 scale: marker.active ? 1 : marker.depthScale
                 transform: MotionStretch {
                     origin: Qt.point(marker.width / 2, marker.height / 2)
-                    velocity: Qt.point(Math.cos(marker.angle), Math.sin(marker.angle) * root.bend * Math.sin(0.16)
-                        / Math.max(1, root.step * (1 - Math.cos(0.8))))
+                    velocity: Qt.point(marker.depthScale,
+                        Math.sin(marker.angle) * root.bend * 0.16 / Math.max(1, root.step * root.curvature))
                     along: Math.exp(deformation.position.x)
                 }
 
                 Loader {
                     id: thumbnailLoader
                     anchors.centerIn: parent
-                    active: !!root.thumbnail && marker.visible
+                    active: root.thumbnailsReady && !!root.thumbnail && marker.visible
                     width: marker.width - Theme.gap
                     height: marker.height
                     anchors.verticalCenterOffset: hit.hovered ? -Theme.spaceXSmall : 0
@@ -178,8 +191,13 @@ Item {
                     : hit.hovered ? Theme.m3OnSecondaryContainer : Theme.m3OnSurface
             }
 
-            HoverHandler { id: hit; cursorShape: Qt.PointingHandCursor }
-            TapHandler { id: pointer; onTapped: root.selected(marker.modelIndex) }
+            Item {
+                anchors.centerIn: parent
+                width: marker.width * marker.depthScale
+                height: marker.height
+                HoverHandler { id: hit; cursorShape: Qt.PointingHandCursor }
+                TapHandler { id: pointer; onTapped: root.selected(marker.modelIndex) }
+            }
         }
     }
 }
