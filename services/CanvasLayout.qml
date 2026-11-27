@@ -206,13 +206,43 @@ Singleton {
         }
     }
 
+    function sharesLayout(scene) {
+        return Config.shareSurfaceLayouts && SurfaceLayout.isSurface(scene);
+    }
+
     function layoutFor(scene, screenName) {
         const output = screenName ? layouts.outputs?.[screenName] : null;
-        return output?.[scene] || layouts[scene] || {};
+        const source = sharesLayout(scene) ? layouts.sharedSurfaces : output;
+        const layout = source?.[scene] || layouts[scene] || {};
+        return scene === "dashboard" ? SurfaceLayout.splitDashboardCalendar(layout) : layout;
+    }
+
+    function setSharedSurfaces(enabled, sourceScreen) {
+        if (enabled === Config.shareSurfaceLayouts)
+            return;
+        const values = { shareSurfaceLayouts: enabled };
+        if (enabled) {
+            const shared = Object.assign({}, layouts.sharedSurfaces);
+            for (const scene of Object.keys(SurfaceLayout.names)) {
+                if (shared[scene] === undefined)
+                    shared[scene] = layoutFor(scene, sourceScreen);
+            }
+            values.canvasLayouts = JSON.stringify(Object.assign({}, layouts, { sharedSurfaces: shared }));
+        }
+        Config.setEditorValues(values);
     }
 
     function withLayout(data, scene, screenName, layout) {
         const next = Object.assign({}, data);
+        if (scene === "dashboard") {
+            layout = Object.assign({}, layout, {
+                "@surface": Object.assign({}, layout["@surface"], { clockCalendarSplit: true })
+            });
+        }
+        if (sharesLayout(scene)) {
+            next.sharedSurfaces = Object.assign({}, data.sharedSurfaces, { [scene]: layout });
+            return next;
+        }
         if (!screenName) {
             next[scene] = layout;
             return next;

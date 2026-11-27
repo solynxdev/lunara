@@ -17,13 +17,14 @@ Item {
 
     RowLayout {
         anchors.fill: parent
-        spacing: 3
+        spacing: Theme.gap
 
         Controls.Button {
             id: toggle
-            Layout.fillHeight: true
-            Layout.preferredWidth: Math.min(48, root.width * 0.34)
-            Layout.minimumWidth: 26
+            readonly property real diameter: Math.min(root.height, 48, Math.max(26, root.width * 0.34))
+            Layout.preferredWidth: diameter
+            Layout.preferredHeight: diameter
+            Layout.alignment: Qt.AlignVCenter
             padding: 0
             checkable: true
             checked: root.checked
@@ -54,7 +55,7 @@ Item {
                 text: root.glyph
                 color: root.checked ? Theme.m3OnPrimary : Theme.m3OnSurface
                 font.family: Theme.iconFont
-                font.pixelSize: Theme.bodySize
+                font.pixelSize: Math.round(toggle.diameter * 0.4)
                 verticalAlignment: Text.AlignVCenter
                 horizontalAlignment: Text.AlignHCenter
                 Behavior on color { ColorAnimation { duration: Motion.fast } }
@@ -66,8 +67,8 @@ Item {
             Layout.fillWidth: true
             Layout.fillHeight: true
             Layout.minimumWidth: 0
-            leftPadding: Theme.gap
-            rightPadding: Theme.gap
+            leftPadding: Theme.spaceSmall
+            rightPadding: Theme.spaceSmall
             Accessible.name: root.detail
             onClicked: root.openDetails()
             HoverHandler { cursorShape: Qt.PointingHandCursor }

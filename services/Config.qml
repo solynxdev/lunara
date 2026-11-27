@@ -93,6 +93,7 @@ Singleton {
     property int lockBlur: root.number(adapter.lockBlur, 45, 0, 80)
     property int lockDim: root.number(adapter.lockDim, 55, 0, 85)
     property string lockAlign: ["left", "right"].includes(adapter.lockAlign) ? adapter.lockAlign : "center"
+    readonly property bool shareSurfaceLayouts: adapter.shareSurfaceLayouts
     property string canvasLayouts: adapter.canvasLayouts || "{}"
     property string weatherLocation: adapter.weatherLocation || ""
     property string weatherLabel: adapter.weatherLabel || ""
@@ -147,7 +148,7 @@ Singleton {
     function setEditorValues(values) {
         const supported = ["canvasLayouts", "wallpaperMotion", "wallpaperPlayFullscreen", "wallpaperTransitions", "wallpaperReducedMotion", "wallpaper", "lockWallpaper", "lockBackground", "lockAlign",
             "lockBlur", "lockDim", "lockMinimal", "lockShowAvatar", "lockShowMedia", "lockShowPower", "lockShowSeconds",
-            "weatherLocation", "weatherLabel"];
+            "weatherLocation", "weatherLabel", "shareSurfaceLayouts"];
         let changed = false;
         for (const key of supported) {
             if (values[key] === undefined || adapter[key] === values[key])
@@ -253,6 +254,7 @@ Singleton {
             property int lockBlur: 45
             property int lockDim: 55
             property string lockAlign: "center"
+            property bool shareSurfaceLayouts: false
             property string canvasLayouts: "{}"
             property string weatherLocation: ""
             property string weatherLabel: ""

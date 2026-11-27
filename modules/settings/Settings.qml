@@ -934,6 +934,19 @@ Item {
 
                 SectionLabel { label: "Layouts"; topPadding: 4 }
 
+                SettingRow {
+                    width: parent.width
+                    title: "Share layouts across monitors"
+                    description: "Island, expanded island, and dashboard"
+
+                    ToggleSwitch {
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+                        checked: Config.shareSurfaceLayouts
+                        onToggled: CanvasLayout.setSharedSurfaces(!checked, root.screenName)
+                    }
+                }
+
                 Repeater {
                     model: ["island", "expanded", "dashboard"]
                     delegate: SettingRow {

@@ -33,7 +33,7 @@ Item {
         anchors.fill: parent
         enabled: root.interactive
         sourceComponent: ({
-            panelCalendar: calendarPanel, panelControls: controlsPanel, panelMedia: mediaPanel,
+            panelCalendar: calendarPanel, panelClock: root.compact ? compactButton : clockPanel, panelControls: controlsPanel, panelMedia: mediaPanel,
             panelNotifications: root.compact ? compactButton : notificationsPanel,
             panelWorkspaces: workspacePanel, panelSession: root.compact ? compactButton : sessionPanel
         })[root.kind] || compactButton
@@ -54,10 +54,10 @@ Item {
         case "panelClock": Ui.openCalendar("", screenName); break;
         case "panelNetwork": Ui.openSettings("wifi", screenName); break;
         case "panelBluetooth": Ui.openSettings("bluetooth", screenName); break;
-        case "panelVolume": Ui.openSettings("system", screenName); break;
+        case "panelVolume": Ui.openSettings("sound", screenName); break;
         case "panelNotifications": Ui.openNotifications(screenName); break;
         case "panelSession": Ui.openPower(screenName); break;
-        case "panelBattery": Ui.openSettings("system", screenName); break;
+        case "panelBattery": Ui.openSettings("power", screenName); break;
         default: Ui.openDashboard(screenName);
         }
     }
@@ -79,7 +79,7 @@ Item {
             })[root.kind] || ""
             glyph: ({
                 panelVolume: root.audio?.muted ? "\uf6a9" : "\uf028", panelNetwork: "\uf1eb",
-                panelBluetooth: "\uf293", panelBattery: root.battery?.isPresent && !Config.showBatteryPercent ? "\uf240" : "",
+                panelBluetooth: "\uf294", panelBattery: root.battery?.isPresent && !Config.showBatteryPercent ? "\uf240" : "",
                 panelDashboard: "\uf009", panelNotifications: "\uf0f3", panelSession: "\uf011"
             })[root.kind] || ""
             visible: text !== "" || glyph !== ""
@@ -89,11 +89,11 @@ Item {
     }
 
     Component {
-        id: calendarPanel
+        id: clockPanel
         DashboardPanel {
+            rowSpacing: Theme.spaceXSmall
             Text {
                 Layout.fillWidth: true
-                visible: Config.showClock
                 text: Qt.formatTime(clock.date, Config.clockFormat)
                 color: Theme.m3OnSurface
                 font.family: Theme.displayFont
@@ -104,17 +104,23 @@ Item {
             }
             Text {
                 Layout.fillWidth: true
-                visible: Config.showClock
                 text: Qt.formatDate(clock.date, "dddd, d MMMM")
                 color: Theme.m3OnSurfaceVariant
                 font.family: Theme.font
                 font.pixelSize: Theme.bodySize
                 elide: Text.ElideRight
             }
+        }
+    }
+
+    Component {
+        id: calendarPanel
+        DashboardPanel {
             Calendar {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 stretchRows: true
+                maximumDayHeight: Theme.spaceXLarge
                 opensPlanner: true
                 onDateChosen: (date) => Ui.openCalendar(date, root.screenName)
             }
@@ -149,7 +155,7 @@ Item {
                 CanvasButton {
                     glyph: "\uf013"
                     Accessible.name: "Sound settings"
-                    onClicked: Ui.openSettings("system", root.screenName)
+                    onClicked: Ui.openSettings("sound", root.screenName)
                 }
             }
             RowLayout {
@@ -177,7 +183,7 @@ Item {
                     Layout.minimumWidth: 0
                     visible: !!root.bluetooth
                     label: "Bluetooth"
-                    glyph: "\uf293"
+                    glyph: "\uf294"
                     detail: "Bluetooth settings"
                     checked: root.bluetooth?.enabled ?? false
                     onToggled: if (root.bluetooth) root.bluetooth.enabled = !root.bluetooth.enabled

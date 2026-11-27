@@ -129,7 +129,7 @@ Flickable {
             Flow {
                 width: parent.width
                 spacing: Theme.spaceXSmall
-                visible: root.outputs.length > 1
+                visible: root.outputs.length > 1 && !CanvasLayout.sharesLayout(root.editor.scene)
 
                 Repeater {
                     model: root.outputs

@@ -64,10 +64,35 @@ Singleton {
         return Object.keys(CanvasLayout.layoutFor(scene, screen)).length > 0;
     }
 
+    readonly property int clockHeight: 116
+    readonly property int calendarTop: clockHeight + 12
+    readonly property int dashboardLeftHeight: 433
+
+    function splitDashboardCalendar(layout) {
+        if (layout["@surface"]?.clockCalendarSplit || !layout.panelCalendar)
+            return layout;
+
+        const previous = layout.panelCalendar;
+        const scale = Util.clamp(previous.scaleY ?? previous.scale ?? 1, 0.55, 1.65);
+        const clock = Object.assign({}, previous);
+        if (clock.visible === true)
+            delete clock.visible;
+        const calendar = Object.assign({}, previous, {
+            y: (previous.y || 0) + calendarTop * (scale - 1) / size("dashboard").height
+        });
+        return Object.assign({}, layout, {
+            "@surface": Object.assign({}, layout["@surface"], { clockCalendarSplit: true }),
+            panelClock: layout.panelClock || clock,
+            panelCalendar: calendar
+        });
+    }
+
     function definitions(scene) {
         if (scene === "dashboard")
             return [
-                tile("panelCalendar", "Calendar and clock", "\uf133", 0.0, 0, 282, 433, true),
+                tile("panelClock", "Clock", "\uf017", 0, 0, 282, clockHeight, Config.showClock),
+                tile("panelCalendar", "Calendar", "\uf133", 0, calendarTop / size(scene).height,
+                    282, dashboardLeftHeight - calendarTop, true),
                 tile("panelControls", "Quick controls", "\uf1de", 0.35, 0, 544, 140, Config.showNetwork || Config.showVolume),
                 tile("panelMedia", "Media player", "\uf001", 0.35, 0.30, 544, 176, Config.showMedia),
                 tile("panelNotifications", "Notifications", "\uf0f3", 0.35, 0.68, 544, 96, Config.showNotifications),

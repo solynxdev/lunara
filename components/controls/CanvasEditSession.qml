@@ -25,8 +25,12 @@ QtObject {
         future = [];
     }
 
+    function draftKey(output) {
+        return CanvasLayout.sharesLayout(scene) ? "" : output;
+    }
+
     function draftFor(output) {
-        return outputDrafts[output] || CanvasLayout.layoutFor(scene, output);
+        return outputDrafts[draftKey(output)] || CanvasLayout.layoutFor(scene, output);
     }
 
     function replace(newDraft, newOptions) {
@@ -36,7 +40,7 @@ QtObject {
         past = past.slice(-79).concat([snapshot()]);
         future = [];
         if (newDraft !== draft)
-            outputDrafts = Object.assign({}, outputDrafts, { [screenName]: newDraft });
+            outputDrafts = Object.assign({}, outputDrafts, { [draftKey(screenName)]: newDraft });
         options = newOptions;
     }
 

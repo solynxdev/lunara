@@ -13,6 +13,7 @@ Item {
     property int queuedDirection: 0
     property real pageTarget: 0
     property bool stretchRows: false
+    property real maximumDayHeight: Theme.spaceXLarge + Theme.spaceSmall
     property bool opensPlanner: false
     signal dateChosen(string date)
     readonly property date shown: new Date(clock.date.getFullYear(), clock.date.getMonth() + offset, 1)
@@ -25,7 +26,7 @@ Item {
     readonly property int gutter: Theme.spaceLarge
     readonly property real dayWidth: Math.max(1, (width - gutter) / 7)
     readonly property real dayHeight: stretchRows
-        ? Util.clamp((height - monthViewport.y) / 6, Theme.spaceLarge, Theme.spaceXLarge + Theme.spaceSmall)
+        ? Util.clamp((height - monthViewport.y) / 6, Theme.spaceLarge, maximumDayHeight)
         : Theme.spaceLarge
     implicitWidth: 224
     implicitHeight: monthViewport.y + 6 * Theme.spaceLarge
