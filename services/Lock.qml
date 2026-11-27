@@ -177,15 +177,18 @@ Singleton {
     PamContext {
         id: pam
         config: "vlock"
-        user: root.userName
 
-        onResponseRequiredChanged: {
-            if (pam.responseRequired)
+        onPamMessage: {
+            if (root.busy && pam.responseRequired && !pam.responseVisible)
                 pam.respond(root.password);
+            else if (root.busy && pam.responseRequired) {
+                root.registerFailure("Authentication requires an unsupported prompt.");
+                pam.abort();
+            }
         }
 
         onCompleted: (result) => {
-            if (!root.active)
+            if (!root.active || !root.busy)
                 return;
             if (result === PamResult.Success) {
                 root.handleSuccess();
@@ -202,10 +205,5 @@ Singleton {
             root.registerFailure("Incorrect password. Try again.");
         }
 
-        onError: (error) => {
-            if (!root.active)
-                return;
-            root.registerFailure("Authentication is unavailable.");
-        }
     }
 }

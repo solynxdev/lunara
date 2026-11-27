@@ -3,6 +3,8 @@ import json
 import os
 from pathlib import Path
 import select
+import shlex
+import shutil
 import signal
 import subprocess
 import sys
@@ -86,11 +88,29 @@ def manage(action: str, quickshell: str, shell_path: str, runtime: Path) -> None
         pids = registered_instances(quickshell, shell_path, runtime)
         if action == "start" and pids:
             return
+        restricted = action != "stop" and any(
+            line.split() == ["NoNewPrivs:", "1"]
+            for line in Path("/proc/self/status").read_text().splitlines()
+        )
+        if restricted:
+            if not os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"):
+                raise RuntimeError("Start Lunara from your Hyprland session so PAM can authenticate.")
+            subprocess.run(["hyprctl", "version"], check=True, stdout=subprocess.DEVNULL, timeout=5)
         if action in ("stop", "restart"):
             stop_instances(pids)
         if action == "stop":
             return
-        subprocess.run([quickshell, "-n", "-d", "-p", shell_path], check=True)
+        command = [quickshell, "-n", "-d", "-p", shell_path]
+        if restricted:
+            command[0] = shutil.which(quickshell) or quickshell
+            invocation = json.dumps(shlex.join(command), ensure_ascii=False)
+            reply = subprocess.check_output(
+                ["hyprctl", "dispatch", f"hl.dsp.exec_cmd({invocation})"], text=True, timeout=5
+            )
+            if reply.strip() != "ok":
+                raise RuntimeError(f"Hyprland could not start Lunara: {reply.strip()}")
+        else:
+            subprocess.run(command, check=True)
         deadline = time.monotonic() + 10
         while time.monotonic() < deadline:
             owner = instance_owner(runtime)
