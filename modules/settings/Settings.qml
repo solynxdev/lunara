@@ -2940,6 +2940,8 @@ Item {
             spacing: Theme.spaceMedium
 
             LunaraWordmark {
+                id: wordmark
+
                 Layout.alignment: Qt.AlignHCenter
                 Layout.preferredWidth: Math.min(implicitWidth, parent.width)
                 Layout.topMargin: Theme.spaceMedium
@@ -2949,12 +2951,10 @@ Item {
                 Layout.fillWidth: true
                 spacing: Theme.spaceXSmall
 
-                Text {
+                LunaraCredit {
                     Layout.alignment: Qt.AlignHCenter
-                    text: "Version 0.3 · by solynxdev"
-                    color: Theme.m3OnSurfaceVariant
-                    font.family: Theme.font
-                    font.pixelSize: Theme.labelSize
+                    phase: wordmark.phase
+                    moving: wordmark.moving
                 }
                 Text {
                     Layout.fillWidth: true

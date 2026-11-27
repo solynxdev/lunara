@@ -24,6 +24,7 @@ NotificationCenter 1.0 modules/notifications/NotificationCenter.qml
 NotificationBanner 1.0 modules/notifications/NotificationBanner.qml
 Settings 1.0 modules/settings/Settings.qml
 LunaraWordmark 1.0 modules/settings/LunaraWordmark.qml
+LunaraCredit 1.0 modules/settings/LunaraCredit.qml
 Bar 1.0 modules/bar/Bar.qml
 WallpaperLayer 1.0 modules/wallpaper/WallpaperLayer.qml
 WallpaperStill 1.0 modules/wallpaper/WallpaperStill.qml
