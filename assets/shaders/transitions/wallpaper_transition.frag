@@ -174,9 +174,11 @@ void main() {
             return;
         }
         if (params.x < 0.0) {
-            float coordinate = params.y > 1.5 ? p.y : p.x;
-            float extent = params.y > 1.5 ? itemSize.y : itemSize.x;
-            float edge = clamp(pClamp * extent - coordinate + 0.5, 0.0, 1.0);
+            float dist;
+            float total;
+            float across;
+            directionalCoords(p, int(params.y), pClamp, dist, total, across);
+            float edge = clamp(pClamp * total - dist + 0.5, 0.0, 1.0);
             fragColor = vec4(edge) * qt_Opacity;
             return;
         }

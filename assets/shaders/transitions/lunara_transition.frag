@@ -38,7 +38,9 @@ void main() {
         vec2 tile = uv * itemSize / max(24.0, itemSize.y / 12.0);
         float parity = mod(floor(tile.x) + floor(tile.y), 2.0);
         float across = mix(fract(tile.x), 1.0 - fract(tile.x), parity);
-        float arrival = uv.x * 0.5 + across * 0.5;
+        float along = params.y < 0.5 || params.y > 3.5 ? uv.x
+            : params.y < 1.5 ? 1.0 - uv.x : params.y < 2.5 ? uv.y : 1.0 - uv.y;
+        float arrival = along * 0.5 + across * 0.5;
         alpha = smoothstep(arrival - 0.018, arrival + 0.018, progress);
     } else {
         vec2 centered = abs(uv - origin) * itemSize;

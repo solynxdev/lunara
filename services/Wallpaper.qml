@@ -38,6 +38,7 @@ Singleton {
     property var revealJob: ({ url: "", index: -1, seed: 0, screens: [] })
     property real revealProgress: 1
     property var readyScreens: []
+    property int lastSweepDirection: -1
     readonly property bool revealRunning: desktopReveal.running
     property bool waitingForPalette: false
     property bool spatialPalette: false
@@ -57,6 +58,24 @@ Singleton {
         return transitions.findIndex(entry => entry[0] === choice);
     }
 
+    function chooseSweep(bounds, outputs, previous) {
+        if (outputs.length < 2)
+            return { direction: 0, origin: Qt.vector2d(0.5, 0.5) };
+
+        const wide = outputs.some(output => output.x !== outputs[0].x);
+        const forward = wide ? 0 : 2;
+        const backward = forward + 1;
+        const direction = previous === forward ? backward : previous === backward ? forward
+            : Math.random() < 0.5 ? forward : backward;
+        const first = direction === forward;
+        const edge = output => wide ? output.x + (first ? 0 : output.width) : output.y + (first ? 0 : output.height);
+        const origin = outputs.reduce((best, output) => (first ? edge(output) < edge(best) : edge(output) > edge(best)) ? output : best);
+        const x = origin.x + origin.width * (wide ? (first ? 0.28 : 0.72) : 0.5);
+        const y = origin.y + origin.height * (wide ? 0.5 : (first ? 0.28 : 0.72));
+        return { direction, origin: Qt.vector2d((x - bounds.x) / Math.max(1, bounds.width),
+            (y - bounds.y) / Math.max(1, bounds.height)) };
+    }
+
     function prepareReveal() {
         revealDeadline.stop();
         desktopReveal.stop();
@@ -71,19 +90,17 @@ Singleton {
             return monitor?.dpmsStatus !== false && monitor?.disabled !== true;
         }) : [];
         const bounds = desktopBounds;
-        const xValues = outputs.map(output => Hyprland.monitorFor(output)?.x || 0);
-        const sideBySide = xValues.length > 1 && Math.max(...xValues) > Math.min(...xValues);
-        const first = outputs.find(output => {
+        const positions = outputs.map(output => {
             const monitor = Hyprland.monitorFor(output);
-            return sideBySide ? monitor?.x === bounds.x : monitor?.y === bounds.y;
+            return { x: monitor?.x ?? 0, y: monitor?.y ?? 0, width: output.width, height: output.height };
         });
-        const leadingCenter = sideBySide
-            ? 0.28 * (first?.width || bounds.width) / Math.max(1, bounds.width)
-            : 0.28 * (first?.height || bounds.height) / Math.max(1, bounds.height);
+        const sweep = chooseSweep(bounds, positions, lastSweepDirection);
+        if (animate && positions.length > 1 && index > 0 && index !== 6 && index !== 10)
+            lastSweepDirection = sweep.direction;
         revealJob = {
             url: currentUrl, path: stillPath(current), index, seed: Math.random() * 100,
-            screens: outputs.map(screen => screen.name), direction: sideBySide ? 0 : 2,
-            origin: sideBySide ? Qt.vector2d(leadingCenter, 0.5) : Qt.vector2d(0.5, leadingCenter)
+            screens: outputs.map(screen => screen.name), direction: sweep.direction,
+            origin: sweep.origin
         };
         if (animate)
             revealDeadline.restart();

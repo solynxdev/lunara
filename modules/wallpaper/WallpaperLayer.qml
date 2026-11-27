@@ -3,6 +3,7 @@ import "../.."
 import Quickshell.Wayland
 import Quickshell.Hyprland
 import QtQuick
+import QtQuick.Effects
 
 // One full-screen layer per monitor, below every window. This replaces a
 // separate wallpaper daemon and follows the same current image everywhere.
@@ -77,14 +78,30 @@ PanelWindow {
         id: widgets
         anchors.fill: parent
         scene: "desktop"
-        desktopOrigin: root.desktopOrigin
-        wallpaperPalette: !root.editor
+        opacity: widgetPalette.item?.fading && Wallpaper.revealProgress === 0 ? 0 : 1
+        layer.enabled: widgetPalette.item?.masking ?? false
+        layer.effect: MultiEffect {
+            maskEnabled: true
+            maskSource: widgetPalette.item?.maskItem ?? null
+            autoPaddingEnabled: false
+        }
         interactive: !root.editor
         editing: !!root.editor
         editor: root.editor
         selection: root.editor ? Ui.desktopSelection : ""
         onChosen: (id) => Ui.desktopWidgetChosen(id)
         screenName: root.modelData ? root.modelData.name : ""
+    }
+
+    Loader {
+        id: widgetPalette
+        anchors.fill: parent
+        active: !root.editorStage && !Lock.active && Config.theme === "matugen"
+            && GraphicsInfo.api !== GraphicsInfo.Software && widgets.hasVisibleWidgets
+        sourceComponent: WallpaperWidgetPalette {
+            subject: widgets
+            position: root.desktopOrigin
+        }
     }
 
     MouseArea {

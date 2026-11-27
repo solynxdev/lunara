@@ -25,10 +25,11 @@ Item {
             if (Config.theme !== "matugen" || Wallpaper.revealProgress !== 0 || next.index < 0
                     || root.subject.width < 1 || root.subject.height < 1)
                 return;
+            const scale = Math.min(1, 2560 / Math.max(root.subject.width, root.subject.height));
             root.subject.grabToImage(result => {
                 if (root.job === next && Wallpaper.revealProgress < 1)
                     root.snapshot = result;
-            });
+            }, Qt.size(Math.ceil(root.subject.width * scale), Math.ceil(root.subject.height * scale)));
         }
 
         function onRevealProgressChanged() {
