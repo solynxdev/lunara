@@ -696,8 +696,13 @@ OverlayWindow {
             readonly property real islandWidth: Math.min(islandSize.width, canvas.width - 2 * Theme.spaceMedium)
             readonly property real islandY: bottomEdge ? canvas.height - islandSize.height - islandInset : islandInset
             readonly property real edgeAttachment: !root.shellEditor && Config.barFloating ? 1 - Motion.reveal(expansion, 0, 0.12) : 0
-            width: root.shellEditor ? Math.max(1, canvas.width - 2 * Theme.spaceLarge)
-                : islandWidth + (canvas.width - 2 * Theme.spaceLarge - islandWidth) * expansion
+            readonly property real availableWidth: Math.max(1, canvas.width - 2 * Theme.spaceLarge)
+            property real expandedWidth: root.liveDesktop ? Math.min(780, availableWidth) : availableWidth
+            Behavior on expandedWidth {
+                enabled: root.open && !Config.reduceMotion
+                NumberAnimation { duration: Motion.normal; easing.type: Motion.easeOut }
+            }
+            width: root.shellEditor ? availableWidth : islandWidth + (expandedWidth - islandWidth) * expansion
             height: root.shellEditor ? headerContent.implicitHeight + 2 * Theme.gap
                 : islandSize.height + (headerContent.implicitHeight + 2 * Theme.gap - islandSize.height) * expansion
             y: root.shellEditor
@@ -1016,10 +1021,14 @@ OverlayWindow {
             enabled: root.inspectorOpen && (!root.shellEditor || root.progress >= 0.86)
             scale: !root.shellEditor || Config.reduceMotion ? 1 : 0.95 + 0.05 * root.progress
             transformOrigin: Item.Right
-            anchors {
-                top: header.bottom
-                bottom: parent.bottom
-                margins: Theme.spaceLarge
+            anchors.top: header.bottom
+            anchors.topMargin: Theme.spaceLarge
+            readonly property real availableHeight: Math.max(0, parent.height - y - Theme.spaceLarge)
+            height: root.liveDesktop ? Math.min(availableHeight, canvasControls.contentHeight + 2 * Theme.spaceMedium)
+                : availableHeight
+            Behavior on height {
+                enabled: root.liveDesktop && root.open && !Config.reduceMotion
+                NumberAnimation { duration: Motion.normal; easing.type: Motion.easeOut }
             }
             Behavior on x { NumberAnimation { duration: Motion.normal; easing.type: Motion.easeOut } }
             radius: Theme.radiusLg
@@ -1034,6 +1043,7 @@ OverlayWindow {
             ]
 
             CanvasEditor {
+                id: canvasControls
                 anchors.fill: parent
                 anchors.margins: Theme.spaceMedium
                 editor: editSession
