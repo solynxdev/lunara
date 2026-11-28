@@ -7,9 +7,6 @@ ShaderEffect {
     required property var controller
     property var source
     readonly property var revealMask: controller?.masking ? controller.maskItem : null
-    readonly property var outgoingImage: controller?.outgoingImage ?? null
-    readonly property var incomingImage: controller?.incomingImage ?? null
-    readonly property real referencesReady: controller?.referencesReady ? 1 : 0
     readonly property real crossfade: controller?.masking ? -1 : Wallpaper.revealProgress
     readonly property var previous: controller?.previousPalette
     readonly property var incoming: Theme.targetPalette
