@@ -522,6 +522,7 @@ Flickable {
                             Canvas {
                                 id: glyphs
                                 anchors.fill: parent
+                                renderStrategy: Canvas.Threaded
                                 z: 1
                                 layer.enabled: root.logo !== "" && GraphicsInfo.api !== GraphicsInfo.Software
                                 layer.effect: ArtworkBloom {}

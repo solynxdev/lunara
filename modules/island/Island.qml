@@ -1677,6 +1677,14 @@ PanelWindow {
         id: cachedDevicePage
         parking: root.contentItem
         animateIdle: !silhouette.moving && !root.surfaceClosing && !root.changingEdge
+        prewarm: root.visible && root.focused && !Lock.active && !root.surfaceMounted && Ui.settingsTab === "device"
+        initialSize: {
+            const width = Math.min(1104, root.screenWidth - 48) - 2;
+            const rail = Math.min(208, Math.max(120, width * 0.29));
+            const height = Math.min(650, root.screenHeight - 24) - 2;
+            return Qt.size(Math.max(1, width - rail - 2 * Theme.spaceLarge),
+                Math.max(1, height - Theme.spaceMedium - Theme.controlHeight - 2 * Theme.spaceLarge));
+        }
         host: root.surfaceKind === "settings" ? surfaceLoader.item?.devicePageHost ?? null : null
     }
 

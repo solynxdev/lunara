@@ -7,16 +7,40 @@ Loader {
     required property Item parking
     property Item host: null
     property bool animateIdle: true
+    property bool prewarm: false
     property bool requested: false
+    property size initialSize: Qt.size(0, 0)
 
     parent: host ?? parking
     active: requested
-    visible: host !== null
-    enabled: visible
+    width: initialSize.width
+    height: initialSize.height
+    opacity: host ? 1 : 0
+    enabled: host !== null
     asynchronous: true
-    sourceComponent: DeviceSettings { animateIdle: cache.animateIdle }
+    sourceComponent: DeviceSettings { animateIdle: cache.host !== null && cache.animateIdle }
 
     onHostChanged: if (host) requested = true
+
+    Timer {
+        running: cache.prewarm && !cache.requested
+        interval: 700
+        onTriggered: cache.requested = true
+    }
+
+    Connections {
+        target: cache.item
+
+        function onLogoChanged() {
+            if (!cache.host && cache.prewarm && cache.item.logo)
+                Qt.callLater(cache.warmArtwork);
+        }
+    }
+
+    function warmArtwork() {
+        if (!host && item?.logo)
+            item.grabToImage(() => {}, Qt.size(320, 220));
+    }
 
     Binding on width {
         when: cache.host !== null
