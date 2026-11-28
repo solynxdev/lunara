@@ -232,7 +232,7 @@ function paintLogo(context, buffer, pixelSize, family, primary, shadow, phase, m
 }
 
 function paintOrbit(context, buffer, camera, radius, plane, frontColor, rearColor, emphasis, foreground) {
-    const segments = 128
+    const segments = Math.max(128, Math.ceil(4 * Math.PI * radius / Math.min(buffer.advance, buffer.lineHeight)))
     const step = 2 * Math.PI / segments
     context.strokeStyle = foreground ? frontColor : rearColor
     context.lineWidth = 1 + emphasis
@@ -246,7 +246,7 @@ function paintOrbit(context, buffer, camera, radius, plane, frontColor, rearColo
             y: (previous.y + point.y) / 2,
             depth: (previous.depth + point.depth) / 2
         }
-        const visible = (midpoint.depth <= 0) === foreground && depthAt(buffer, midpoint) === Infinity
+        const visible = (midpoint.depth <= 0) === foreground && !hidden(buffer, midpoint, 0)
         if (visible) {
             if (!connected)
                 context.moveTo(previous.x, previous.y)

@@ -370,8 +370,7 @@ Flickable {
                     }
 
                     function paintRings() {
-                        for (let i = 0; i < orbitLayers.count; i++)
-                            orbitLayers.itemAt(i)?.requestPaint();
+                        ringCanvas.requestPaint();
                     }
 
                     NumberAnimation on phase {
@@ -487,26 +486,25 @@ Flickable {
                                 yScale: xScale
                             }
 
-                            Repeater {
-                                id: orbitLayers
-                                model: [false, true]
+                            Canvas {
+                                id: ringCanvas
+                                anchors.fill: parent
+                                z: 2
 
-                                delegate: Canvas {
-                                    required property bool modelData
-                                    anchors.fill: parent
-                                    z: modelData ? 2 : 0
-
-                                    onAvailableChanged: if (available) requestPaint()
-                                    onPaint: {
-                                        const context = getContext("2d");
-                                        context.clearRect(0, 0, width, height);
-                                        if (diagram.projectionRevision === 0)
-                                            return;
+                                onAvailableChanged: if (available) requestPaint()
+                                onPaint: {
+                                    const context = getContext("2d");
+                                    context.clearRect(0, 0, width, height);
+                                    if (diagram.projectionRevision === 0)
+                                        return;
+                                    const camera = diagram.camera;
+                                    const buffer = diagram.buffer;
+                                    for (const foreground of [false, true]) {
                                         for (let i = 0; i < ringItems.count; i++) {
                                             if (i !== root.activeRing)
-                                                ringItems.itemAt(i)?.paintOrbit(context, diagram.camera, diagram.buffer, modelData);
+                                                ringItems.itemAt(i)?.paintOrbit(context, camera, buffer, foreground);
                                         }
-                                        root.activeTrack?.paintOrbit(context, diagram.camera, diagram.buffer, modelData);
+                                        root.activeTrack?.paintOrbit(context, camera, buffer, foreground);
                                     }
                                 }
                             }
@@ -541,7 +539,7 @@ Flickable {
                                     anchors.fill: parent
                                     radius: diagram.ringRadius
                                     nodeSize: diagram.nodeSize
-                                    z: selected ? 3 : 2
+                                    z: selected ? 4 : 3
                                 }
                             }
                         }
