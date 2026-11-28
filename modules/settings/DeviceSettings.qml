@@ -306,23 +306,36 @@ Flickable {
                     id: diagram
 
                     Layout.fillWidth: true
-                    Layout.preferredHeight: Math.max(185, 2 * padding + Math.min(384 - 2 * padding,
-                        (width - 2 * padding) * verticalScale))
-                    readonly property real verticalScale: 0.74
-                    readonly property real padding: 22
-                    readonly property real outerRadius: Math.max(1, Math.min(width / 2 - padding,
-                        (height / 2 - padding) / verticalScale))
-                    readonly property real ringGap: outerRadius * 0.175
-                    readonly property real innerRadius: outerRadius - (root.rings.length - 1) * ringGap
-                    readonly property real nodeSize: Util.clamp(ringGap * verticalScale - 3, 13, 27)
+                    Layout.preferredHeight: Util.clamp(width * 0.88, 220, 390)
+                    readonly property real outerRadius: Math.max(1, width / 2 - Theme.spaceLarge)
+                    readonly property real outerDepth: outerRadius * 0.18
+                    readonly property real centerY: height - outerDepth - nodeSize / 2 - Theme.gap
+                    readonly property real nodeSize: Util.clamp(width * 0.066, 18, 29)
                     readonly property real labelSpace: systemTitle.implicitHeight + Theme.spaceXSmall
+                    readonly property real artworkBottom: centerY - outerDepth - labelSpace - Theme.gap
+
+                    function ringAt(point) {
+                        if (root.activeTrack?.nodeAt(point))
+                            return root.activeTrack;
+                        let nearest = null;
+                        let distance = Math.max(12, nodeSize / 2);
+                        for (let index = 0; index < ringItems.count; index++) {
+                            const ring = ringItems.itemAt(index);
+                            const nextDistance = ring?.distanceTo(point) ?? Infinity;
+                            if (nextDistance < distance) {
+                                nearest = ring;
+                                distance = nextDistance;
+                            }
+                        }
+                        return nearest;
+                    }
 
                     Item {
                         id: artwork
-                        anchors.centerIn: parent
-                        width: diagram.outerRadius * 0.96
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        y: Math.max(0, diagram.artworkBottom - height)
+                        width: Math.min(292, diagram.width * 0.78)
                         height: mark.implicitHeight
-                        anchors.verticalCenterOffset: -diagram.labelSpace / 2
                         visible: root.logo !== ""
                         readonly property var rows: root.logo.split("\n")
                         readonly property int columns: Math.max(...rows.map(row => row.length))
@@ -357,11 +370,9 @@ Flickable {
                             lineHeightMode: Text.FixedHeight
                             lineHeight: font.pixelSize + 0.25
                             font.pixelSize: {
-                                const availableHeight = 2 * diagram.innerRadius * diagram.verticalScale
-                                    - diagram.nodeSize - diagram.labelSpace - Theme.spaceXSmall;
                                 const widthLimit = artwork.width / (Math.max(1, artwork.columns) * 0.62);
-                                return Math.max(3, Math.min(11, Math.floor(widthLimit),
-                                    Math.floor(availableHeight / artwork.rows.length - 0.25)));
+                                const heightLimit = diagram.artworkBottom / artwork.rows.length - 0.25;
+                                return Math.max(3, Math.min(15, Math.floor(Math.min(widthLimit, heightLimit))));
                             }
                             color: Theme.m3Primary
                         }
@@ -407,7 +418,7 @@ Flickable {
                         id: systemTitle
                         anchors.horizontalCenter: parent.horizontalCenter
                         y: artwork.y + artwork.height + Theme.spaceXSmall
-                        width: Math.min(parent.width, diagram.outerRadius * 0.87)
+                        width: artwork.width
                         text: root.systemName
                         textFormat: Text.PlainText
                         horizontalAlignment: Text.AlignHCenter
@@ -415,7 +426,7 @@ Flickable {
                         color: Theme.m3OnSurface
                         font.family: Theme.font
                         font.weight: Theme.weightMedium
-                        font.pixelSize: diagram.width >= 290 ? Theme.labelSize : Theme.captionSize
+                        font.pixelSize: diagram.width >= 290 ? Theme.titleSize : Theme.labelSize
                     }
 
                     Repeater {
@@ -427,10 +438,11 @@ Flickable {
                         }
                         delegate: DeviceRing {
                             anchors.fill: parent
-                            radius: diagram.outerRadius - index * diagram.ringGap
-                            spacing: diagram.ringGap
-                            verticalScale: diagram.verticalScale
+                            radius: diagram.outerRadius * (1 - 0.175 * index)
+                            verticalRadius: diagram.outerDepth * (1 - 0.29 * index)
+                            centerY: diagram.centerY
                             nodeSize: diagram.nodeSize
+                            z: selected ? 1 : 0
                         }
                     }
                 }
@@ -551,10 +563,10 @@ Flickable {
         required property int index
         required property var modelData
         required property real radius
-        required property real spacing
-        required property real verticalScale
+        required property real verticalRadius
+        required property real centerY
         required property real nodeSize
-        readonly property real verticalRadius: radius * verticalScale
+        readonly property real verticalScale: verticalRadius / radius
         readonly property var entries: modelData.entries
         readonly property int count: entries.length
         readonly property real increment: 2 * Math.PI / count
@@ -569,10 +581,7 @@ Flickable {
         property bool dragCanceled: false
         containmentMask: QtObject {
             function contains(point: point): bool {
-                const offset = track.unproject(point);
-                const radius = Math.hypot(offset.x, offset.y);
-                return Math.abs(radius - track.radius) <= Math.min(track.spacing / 2,
-                    Math.max(track.nodeSize / 2, 9) / track.verticalScale);
+                return diagram.ringAt(point) === track;
             }
         }
 
@@ -587,7 +596,24 @@ Flickable {
         }
 
         function unproject(point) {
-            return Qt.point(point.x - width / 2, (point.y - height / 2) / verticalScale);
+            return Qt.point(point.x - width / 2, (point.y - centerY) / verticalScale);
+        }
+
+        function distanceTo(point) {
+            const offset = unproject(point);
+            const distance = Math.hypot(offset.x, offset.y);
+            const projection = Math.hypot(offset.x, offset.y / verticalScale);
+            return projection > 0 ? Math.abs(radius - distance) * distance / projection : verticalRadius;
+        }
+
+        function nodeAt(point) {
+            for (let index = 0; index < nodes.count; index++) {
+                const node = nodes.itemAt(index);
+                if (node?.visible && Math.hypot(point.x - node.x - node.width / 2,
+                        point.y - node.y - node.height / 2) <= node.width * node.scale / 2)
+                    return node;
+            }
+            return null;
         }
 
         function angleAt(point) {
@@ -631,13 +657,24 @@ Flickable {
 
                 PathAngleArc {
                     centerX: track.width / 2
-                    centerY: track.height / 2
+                    centerY: track.centerY
                     radiusX: track.radius
                     radiusY: track.verticalRadius
                     startAngle: 0
                     sweepAngle: 360
                 }
             }
+        }
+
+        Rectangle {
+            visible: !track.selected
+            x: (track.width - width) / 2
+            y: track.centerY + track.verticalRadius - height / 2
+            width: 5
+            height: width
+            radius: width / 2
+            color: track.accent
+            opacity: 0.6
         }
 
         DragHandler {
@@ -667,6 +704,7 @@ Flickable {
         HoverHandler { cursorShape: drag.active ? Qt.ClosedHandCursor : Qt.OpenHandCursor }
 
         Repeater {
+            id: nodes
             model: track.entries
             delegate: Controls.AbstractButton {
                 id: node
@@ -674,11 +712,16 @@ Flickable {
                 required property int index
                 required property var modelData
                 readonly property bool current: track.selectedIndex === index
-                readonly property real angle: (index - spring.position.x) * track.increment - Math.PI / 2
+                readonly property real angle: (index - spring.position.x) * track.increment + Math.PI / 2
+                readonly property real depth: (1 - Math.sin(angle)) / 2
+                visible: track.selected
+                opacity: 1 - 0.56 * depth
+                scale: 1 - 0.20 * depth
+                z: 1 - depth
                 width: track.nodeSize
                 height: width
                 x: track.width / 2 + track.radius * Math.cos(angle) - width / 2
-                y: track.height / 2 + track.verticalRadius * Math.sin(angle) - height / 2
+                y: track.centerY + track.verticalRadius * Math.sin(angle) - height / 2
                 hoverEnabled: true
                 text: modelData.label
                 Accessible.name: track.modelData.title + ", " + text
