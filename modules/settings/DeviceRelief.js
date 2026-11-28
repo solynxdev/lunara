@@ -223,11 +223,11 @@ function paintLogo(context, buffer, pixelSize, family, primary, shadow, phase, m
     context.globalAlpha = 1
 }
 
-function paintOrbit(context, buffer, camera, radius, frontColor, rearColor, active, foreground) {
+function paintOrbit(context, buffer, camera, radius, frontColor, rearColor, emphasis, foreground) {
     const segments = 128
     const step = 2 * Math.PI / segments
     context.strokeStyle = foreground ? frontColor : rearColor
-    context.lineWidth = active && foreground ? 2 : 1
+    context.lineWidth = foreground ? 1 + emphasis : 1
     context.beginPath()
     let previous = orbit(camera, radius, 0)
     let connected = false

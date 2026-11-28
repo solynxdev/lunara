@@ -317,7 +317,7 @@ Flickable {
                     property real yaw: 0
                     property real pitch: entryPitch
                     property real zoomTarget: 1
-                    property real magnification: zoomTarget
+                    readonly property real magnification: zoomSpring.ready ? zoomSpring.position.x : 1
                     readonly property bool adjusted: Math.abs(yaw) > 0.01 || Math.abs(pitch - entryPitch) > 0.01
                         || Math.abs(zoomTarget - 1) > 0.001 || Math.abs(magnification - 1) > 0.001
                     readonly property var rows: root.logo.split("\n").map(row => Array.from(row))
@@ -387,17 +387,29 @@ Flickable {
                         }
                     }
 
-                    Behavior on magnification {
-                        NumberAnimation {
-                            duration: Config.reduceMotion ? 0 : Motion.fast
-                            easing.type: Motion.easeOut
-                        }
+                    MotionSpring {
+                        id: zoomSpring
+                        target: Qt.vector4d(diagram.zoomTarget, 0, 0, 0)
+                        response: 0.32
+                        tolerance: 0.001
                     }
 
                     ParallelAnimation {
                         id: reset
-                        NumberAnimation { target: diagram; property: "yaw"; to: 0; duration: Motion.slow; easing.type: Motion.easeOut }
-                        NumberAnimation { target: diagram; property: "pitch"; to: diagram.entryPitch; duration: Motion.slow; easing.type: Motion.easeOut }
+                        NumberAnimation {
+                            target: diagram
+                            property: "yaw"
+                            to: 0
+                            duration: Motion.slower
+                            easing.type: Easing.InOutSine
+                        }
+                        NumberAnimation {
+                            target: diagram
+                            property: "pitch"
+                            to: diagram.entryPitch
+                            duration: Motion.slower
+                            easing.type: Easing.InOutSine
+                        }
                     }
 
                     FontMetrics { id: fontReference; font.family: Theme.monoFont; font.pixelSize: 100 }
@@ -632,10 +644,11 @@ Flickable {
                         id: reveal
                         target: factOffset
                         property: "y"
-                        from: 5
+                        from: 7
                         to: 0
-                        duration: Motion.fast
-                        easing.type: Motion.easeOut
+                        duration: Motion.normal
+                        easing.type: Easing.BezierSpline
+                        easing.bezierCurve: Motion.quickOut
                     }
 
                     Text {
@@ -681,25 +694,22 @@ Flickable {
         readonly property int selectedIndex: wrapped(restingIndex)
         readonly property var selectedOption: entries[selectedIndex]
         property int restingIndex: 0
-        property color frontColor: Qt.alpha(accent, selected ? 0.66 : 0.38)
-        property color rearColor: Qt.alpha(accent, selected ? 0.42 : 0.23)
+        property real activation: selected ? 1 : 0
+        readonly property color orbitInk: Qt.tint(Theme.m3OnSurfaceVariant, Qt.alpha(accent, activation))
+        readonly property color frontColor: Qt.alpha(orbitInk, 0.36 + 0.30 * activation)
+        readonly property color rearColor: Qt.alpha(orbitInk, 0.24 + 0.18 * activation)
 
         onFrontColorChanged: diagram.paintRings()
         onRearColorChanged: diagram.paintRings()
-        Behavior on frontColor { ColorAnimation { duration: Motion.fast } }
-        Behavior on rearColor { ColorAnimation { duration: Motion.fast } }
+        Behavior on activation {
+            NumberAnimation {
+                duration: Config.reduceMotion ? 0 : Motion.slow
+                easing.type: Easing.InOutSine
+            }
+        }
 
         function paintOrbit(context, camera, buffer, foreground) {
-            Relief.paintOrbit(context, buffer, camera, radius, frontColor, rearColor, selected, foreground);
-            if (selected || !foreground)
-                return;
-            const marker = Relief.orbit(camera, radius, Math.PI / 2);
-            if (!Relief.hidden(buffer, marker, 1)) {
-                context.beginPath();
-                context.fillStyle = Qt.alpha(accent, 0.6);
-                context.arc(marker.x, marker.y, 2.5 * marker.scale, 0, 2 * Math.PI);
-                context.fill();
-            }
+            Relief.paintOrbit(context, buffer, camera, radius, frontColor, rearColor, activation, foreground);
         }
 
         function wrapped(value) {
@@ -709,7 +719,6 @@ Flickable {
         function select(index) {
             const nearest = Math.round(spring.position.x);
             restingIndex = nearest + wrapped(index - nearest + Math.floor(count / 2)) - Math.floor(count / 2);
-            spring.target = Qt.vector4d(restingIndex, 0, 0, 0);
             root.activeTrack = track;
         }
 
@@ -720,7 +729,8 @@ Flickable {
         MotionSpring {
             id: spring
 
-            response: 0.66
+            target: Qt.vector4d(track.restingIndex + (track.selected ? 0 : track.index % 2 ? -0.30 : 0.30), 0, 0, 0)
+            response: 0.52
             tolerance: 0.008
         }
 
@@ -737,18 +747,40 @@ Flickable {
                 readonly property var projected: Relief.orbit(diagram.camera, track.radius, angle)
                 readonly property real depth: Util.clamp(0.5 + projected.depth / (2 * diagram.outerRadius), 0, 1)
                 readonly property bool behindLogo: diagram.projectionRevision > 0 && Relief.hidden(diagram.buffer, projected, track.nodeSize / 2)
-                visible: track.selected && !behindLogo
-                opacity: Util.clamp(1.10 - 0.66 * depth, 0, 1)
-                scale: projected.scale * (1 - 0.11 * depth)
-                z: 1 - depth
+                property real hoverAmount: (hovered || visualFocus) && !orbitDrag.active ? 1 : 0
+                property real pressAmount: down ? 1 : 0
+                property real selection: track.selected && current ? 1 : 0
+                property real occlusion: behindLogo ? 0 : 1
+                readonly property real ringScale: 0.51 + 0.49 * track.activation + 0.05 * selection
+                readonly property real feedbackScale: 1 + (0.13 * hoverAmount - 0.16 * pressAmount) / ringScale
+                readonly property color neutral: Qt.tint(Theme.m3SurfaceHigh, Qt.alpha(Theme.m3OnSurfaceVariant, 0.40))
+                readonly property color activeFill: Qt.tint(Theme.m3SurfaceHigh,
+                    Qt.alpha(track.accent, 0.34 * selection + 0.14 * hoverAmount))
+
+                enabled: !behindLogo
+                visible: occlusion > 0
+                opacity: Util.clamp(1.10 - 0.60 * depth, 0, 1) * occlusion * (0.86 + 0.14 * track.activation)
+                scale: projected.scale * (1 - 0.11 * depth) * ringScale
+                z: 1 - depth + 0.1 * hoverAmount
                 width: track.nodeSize
                 height: width
                 x: projected.x - width / 2
                 y: projected.y - height / 2
                 hoverEnabled: true
+                focusPolicy: Qt.StrongFocus
                 text: modelData.label
                 Accessible.name: track.modelData.title + ", " + text
-                Accessible.selected: current
+                Accessible.selected: track.selected && current
+                Behavior on hoverAmount { NumberAnimation { duration: Config.reduceMotion ? 0 : Motion.fast; easing.type: Motion.easeOut } }
+                Behavior on pressAmount {
+                    NumberAnimation {
+                        duration: Config.reduceMotion ? 0 : (node.down ? Motion.press : Motion.release)
+                        easing.type: Easing.BezierSpline
+                        easing.bezierCurve: Motion.quickOut
+                    }
+                }
+                Behavior on selection { NumberAnimation { duration: Config.reduceMotion ? 0 : Motion.normal; easing.type: Motion.easeOut } }
+                Behavior on occlusion { NumberAnimation { duration: Config.reduceMotion ? 0 : Motion.instant; easing.type: Easing.InOutSine } }
                 Controls.ToolTip.visible: hovered && !orbitDrag.active
                 Controls.ToolTip.text: text
 
@@ -759,6 +791,8 @@ Flickable {
 
                 padding: 0
                 contentItem: Item {
+                    scale: node.feedbackScale
+
                     TextMetrics {
                         id: glyphMetrics
                         font: glyph.font
@@ -769,7 +803,9 @@ Flickable {
                         id: glyph
                         readonly property rect ink: glyphMetrics.tightBoundingRect
                         text: node.modelData.glyph
-                        color: node.current && track.selected ? Theme.m3OnSurface : track.accent
+                        opacity: track.activation
+                        visible: opacity > 0
+                        color: Qt.tint(track.accent, Qt.alpha(Theme.m3OnSurface, node.selection))
                         font.family: Theme.iconFont
                         font.pixelSize: Math.max(8, node.width * 0.42)
                         x: (parent.width - ink.width) / 2 - ink.x
@@ -778,14 +814,14 @@ Flickable {
                 }
 
                 background: Rectangle {
+                    scale: node.feedbackScale
                     radius: width / 2
-                    color: node.current && track.selected
-                        ? Qt.tint(Theme.m3SurfaceHigh, Qt.alpha(track.accent, 0.34))
-                        : node.hovered ? Theme.m3SurfaceHighest : Theme.m3SurfaceHigh
-                    border.width: node.current || node.visualFocus ? 1 : 0
-                    border.color: track.accent
+                    color: Qt.tint(Qt.tint(node.neutral, Qt.alpha(node.activeFill, track.activation)),
+                        Qt.alpha(Theme.m3OnSurfaceVariant, 0.12 * node.hoverAmount))
+                    border.width: 1
+                    border.color: Qt.alpha(track.orbitInk,
+                        Math.max(0.28 * (1 - track.activation), node.selection, 0.72 * node.hoverAmount))
                     antialiasing: true
-                    Behavior on color { ColorAnimation { duration: Motion.fast } }
                 }
             }
         }
