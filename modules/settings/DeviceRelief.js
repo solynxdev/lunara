@@ -20,7 +20,6 @@
  * OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
  */
 
-const ramp = ".,-~:;=!*#$@"
 const weights = {
     " ": 0, M: 1, N: 0.88, m: 0.76, d: 0.66, h: 0.56, b: 0.56, y: 0.46,
     o: 0.38, n: 0.38, s: 0.30, "+": 0.22, "=": 0.22, ":": 0.18, "-": 0.14,
@@ -82,6 +81,7 @@ function relief(rows, columns, advance, lineHeight) {
             const ny = (up - down) * maxDepth / (2 * lineHeight)
             const normal = 1 / Math.hypot(nx, ny, 1)
             const layers = left && right && up && down ? 6 : 2
+            const glyph = rows[row][col].codePointAt(0)
             for (const v of offsets) {
                 for (const u of offsets) {
                     const hX = h + Math.abs(u) * ((u < 0 ? left : right) - h)
@@ -94,7 +94,7 @@ function relief(rows, columns, advance, lineHeight) {
                     for (let layer = 0; layer < layers; layer++) {
                         const facing = 2 * layer / (layers - 1) - 1
                         const length = Math.max(0.4, Math.abs(facing))
-                        points.push(x, y, facing * depth, nx * normal, ny * normal, length * Math.sign(facing) * normal, h)
+                        points.push(x, y, facing * depth, nx * normal, ny * normal, length * Math.sign(facing) * normal, glyph)
                     }
                 }
             }
@@ -151,6 +151,7 @@ function buffer(width, height, advance, lineHeight, originX, originY) {
         x: originX - columns * advance / 2, y: originY - rows * lineHeight / 2,
         advance: advance, lineHeight: lineHeight,
         depth: new Float32Array(columns * rows),
+        glyph: new Uint32Array(columns * rows),
         light: new Uint8Array(columns * rows)
     }
 }
@@ -164,7 +165,7 @@ function hidden(buffer, point, margin) {
 
 function rasterize(buffer, camera, points) {
     const { cosYaw, sinYaw, cosPitch, sinPitch } = camera
-    const { columns, rows, advance, lineHeight, depth, light } = buffer
+    const { columns, rows, advance, lineHeight, depth, light, glyph } = buffer
     depth.fill(Infinity)
     for (let i = 0; i < points.length; i += 7) {
         const x = points[i]
@@ -191,9 +192,9 @@ function rasterize(buffer, camera, points) {
         const diffuse = Math.max(0, 0.4082 * lightX + 0.8165 * lightY - 0.4082 * lightZ)
         const specular = Math.max(0, 0.2433 * lightX + 0.4865 * lightY - 0.8391 * lightZ) ** 8
         const luminance = 0.08 + 0.62 * diffuse + 0.30 * specular
-        const tone = 0.18 + 0.30 * points[i + 6] + 0.52 * luminance
         depth[cell] = viewZ
-        light[cell] = Math.min(ramp.length - 1, Math.floor(tone * ramp.length))
+        glyph[cell] = points[i + 6]
+        light[cell] = Math.round(255 * luminance)
     }
 }
 
@@ -201,20 +202,22 @@ function paintLogo(context, buffer, pixelSize, family, primary, shadow, phase, m
     context.font = pixelSize + 'px "' + family + '"'
     context.textAlign = "center"
     context.textBaseline = "middle"
-    const { columns, rows, advance, lineHeight, depth, light } = buffer
+    const { columns, rows, advance, lineHeight, depth, light, glyph } = buffer
     const drift = moving ? pixelSize / 16 : 0
     for (let row = 0; row < rows; row++) {
         for (let col = 0; col < columns; col++) {
             const cell = row * columns + col
             if (depth[cell] === Infinity)
                 continue
-            context.fillStyle = light[cell] < 4 ? shadow : primary
+            context.fillStyle = light[cell] < 95 ? shadow : primary
+            context.globalAlpha = 0.57 + 0.43 * light[cell] / 255
             const seed = (col * 7 + row * 11) % 29
             const angle = moving ? phase * (4 + seed % 4) + seed * 2.39996 : 0
-            context.fillText(ramp[light[cell]], buffer.x + (col + 0.5) * advance + Math.cos(angle) * drift * 0.75,
+            context.fillText(String.fromCodePoint(glyph[cell]), buffer.x + (col + 0.5) * advance + Math.cos(angle) * drift * 0.75,
                 buffer.y + (row + 0.5) * lineHeight + Math.sin(angle) * drift)
         }
     }
+    context.globalAlpha = 1
 }
 
 function paintOrbit(context, buffer, camera, radius, depth, frontColor, rearColor, active, foreground) {
