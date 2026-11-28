@@ -7,6 +7,7 @@ import QtQuick.Layouts
 Controls.Button {
     id: button
     property bool primary: false
+    property bool alignLeft: false
     property bool quiet: false
     property bool tonal: false
     property bool destructive: false
@@ -170,7 +171,8 @@ Controls.Button {
         RowLayout {
             id: content
             width: Math.min(implicitWidth, parent.width)
-            anchors.centerIn: parent
+            anchors.verticalCenter: parent.verticalCenter
+            x: button.alignLeft ? 0 : (parent.width - width) / 2
             spacing: Theme.gap
             transform: Scale {
                 origin.x: content.width / 2

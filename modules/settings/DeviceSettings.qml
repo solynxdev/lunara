@@ -10,10 +10,11 @@ import QtQuick.Layouts
 Flickable {
     id: root
 
-    readonly property real preferredContentWidth: 640
+    readonly property real preferredContentWidth: 1040
     property string logo: ""
     property var specs: []
     property var drives: []
+    property var mounts: []
     property var detectedDisplays: []
     readonly property var monitors: Hyprland.monitors.values
     readonly property var displays: {
@@ -31,14 +32,17 @@ Flickable {
     readonly property var host: specs.find(row => row.label === "PC")
     readonly property var os: specs.find(row => row.label === "Operating system")
     readonly property var kernel: specs.find(row => row.label === "Kernel")
+    readonly property var storage: drives.concat(
+        specs.filter(row => row.label.startsWith("Storage at ") && !mounts.some(mount => mount.label === row.label)),
+        mounts)
     readonly property var sections: [
         { title: "Compute", glyph: "\uf2db", rows: specs.filter(row => row.label === "CPU" || row.label.startsWith("GPU") || row.label === "Memory") },
-        { title: "Storage", glyph: "\uf0a0", rows: drives.concat(specs.filter(row => row.label.startsWith("Storage at "))) },
+        { title: "Storage", glyph: "\uf0a0", rows: storage },
         { title: "Displays", glyph: "\uf108", rows: displays }
     ]
 
     function copySummary() {
-        const rows = specs.concat(drives, displays);
+        const rows = specs.filter(row => !row.label.startsWith("Storage at ")).concat(storage, displays);
         Quickshell.execDetached(["wl-copy", rows.map(row => row.label + ": " + row.value).join("\n")]);
         Ui.showToast("Device details copied");
     }
@@ -46,6 +50,7 @@ Flickable {
     clip: true
     contentWidth: Math.max(0, width - Theme.spaceSmall)
     contentHeight: details.implicitHeight
+    interactive: contentHeight > height
     boundsBehavior: Flickable.StopAtBounds
     Controls.ScrollBar.vertical: EdgeScrollbar {}
 
@@ -92,13 +97,19 @@ Flickable {
                 case "Memory":
                     rows.push({ label: "Memory", value: gib(data.used) + " used · " + gib(data.total) + " total" });
                     break;
-                case "Disk":
+                case "Disk": {
+                    const regularSources = new Set(data.filter(disk => !disk.volumeType?.includes("Subvolume"))
+                        .map(disk => disk.mountFrom).filter(Boolean));
                     for (const disk of data) {
+                        if (disk.volumeType?.includes("Subvolume") && regularSources.has(disk.mountFrom)
+                                && !disk.mountpoint.startsWith("/mnt/"))
+                            continue;
                         if (disk.bytes?.total > 0)
                             rows.push({ label: "Storage at " + disk.mountpoint,
                                 value: [disk.filesystem, gib(disk.bytes.free) + " free", gib(disk.bytes.total) + " total"].join(" · ") });
                     }
                     break;
+                }
                 case "Display":
                     root.detectedDisplays = data.map(display => ({ label: display.name || "Display", value: displayMode(display.output) }));
                     break;
@@ -140,6 +151,32 @@ Flickable {
         }
     }
 
+    Process {
+        running: true
+        command: ["timeout", "4", "findmnt", "--list", "--json", "--bytes", "--output", "TARGET,SOURCE,FSTYPE,SIZE,AVAIL"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    const rows = JSON.parse(text).filesystems || [];
+                    const targets = new Map();
+                    for (const mount of rows) {
+                        if (mount.target === "/mnt" || mount.target.startsWith("/mnt/"))
+                            targets.set(mount.target, mount);
+                    }
+                    root.mounts = Array.from(targets.values()).sort((left, right) => left.target.localeCompare(right.target))
+                        .map(mount => ({
+                            label: "Storage at " + mount.target,
+                            value: [mount.source.includes("dislocker") ? "BitLocker" : mount.fstype,
+                                mount.avail !== null && mount.size > 0 ? root.gib(mount.avail) + " free" : "",
+                                mount.size > 0 ? root.gib(mount.size) + " total" : ""].filter(Boolean).join(" · ")
+                        }));
+                } catch (error) {
+                    root.mounts = [];
+                }
+            }
+        }
+    }
+
     ColumnLayout {
         id: details
         width: root.contentWidth
@@ -148,7 +185,7 @@ Flickable {
         GlassCard {
             id: hero
             Layout.fillWidth: true
-            implicitHeight: heroContent.implicitHeight + 2 * Theme.spaceLarge
+            implicitHeight: heroContent.implicitHeight + 2 * Theme.spaceMedium
             color: Theme.m3SecondaryContainer
             radius: Theme.radiusPanel
 
@@ -158,7 +195,7 @@ Flickable {
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.top: parent.top
-                anchors.margins: Theme.spaceLarge
+                anchors.margins: Theme.spaceMedium
                 columnSpacing: Theme.spaceLarge
                 rowSpacing: Theme.spaceMedium
 
@@ -166,8 +203,8 @@ Flickable {
                     id: artwork
                     Layout.alignment: Qt.AlignHCenter
                     Layout.fillWidth: true
-                    Layout.preferredWidth: heroContent.columns === 2 ? heroContent.width * 0.46 : heroContent.width
-                    implicitHeight: mark.implicitHeight + 24
+                    Layout.preferredWidth: heroContent.columns === 2 ? heroContent.width * 0.42 - heroContent.columnSpacing / 2 : heroContent.width
+                    implicitHeight: mark.implicitHeight + 12
                     visible: root.logo !== ""
                     readonly property var rows: root.logo.split("\n")
                     readonly property int columns: Math.max(...rows.map(row => row.length))
@@ -199,7 +236,9 @@ Flickable {
                         text: root.logo
                         textFormat: Text.PlainText
                         font.family: Theme.monoFont
-                        font.pixelSize: Math.min(13, Math.max(5, Math.floor((artwork.width - 24) / (artwork.columns * 0.62))))
+                        lineHeightMode: Text.FixedHeight
+                        lineHeight: font.pixelSize + 1
+                        font.pixelSize: Math.min(10, Math.max(5, Math.floor((artwork.width - 24) / (artwork.columns * 0.62))))
                         color: Theme.m3Primary
                     }
 
@@ -242,6 +281,7 @@ Flickable {
 
                 ColumnLayout {
                     Layout.fillWidth: true
+                    Layout.preferredWidth: heroContent.columns === 2 ? heroContent.width * 0.58 - heroContent.columnSpacing / 2 : heroContent.width
                     Layout.alignment: Qt.AlignVCenter
                     spacing: Theme.spaceSmall
 
@@ -283,54 +323,83 @@ Flickable {
             }
         }
 
-        Repeater {
-            model: root.sections.filter(section => section.rows.length > 0)
-            delegate: GlassCard {
-                id: sectionCard
-                required property var modelData
-                Layout.fillWidth: true
-                implicitHeight: sectionContent.implicitHeight + 2 * Theme.spaceMedium
-                borderWidth: 1
-                borderColor: Theme.m3OutlineVariant
-                color: Theme.m3SurfaceLow
-                radius: Theme.radiusLg
+        GridLayout {
+            Layout.fillWidth: true
+            columns: width >= 762 ? 3 : width >= 530 ? 2 : 1
+            columnSpacing: Theme.gap
+            rowSpacing: Theme.gap
 
-                ColumnLayout {
-                    id: sectionContent
-                    anchors.top: parent.top
-                    anchors.left: parent.left
-                    anchors.right: parent.right
-                    anchors.margins: Theme.spaceMedium
-                    spacing: Theme.spaceXSmall
+            Repeater {
+                model: root.sections.filter(section => section.rows.length > 0)
+                delegate: GlassCard {
+                    id: sectionCard
+                    required property var modelData
+                    Layout.fillWidth: true
+                    Layout.preferredWidth: 1
+                    Layout.alignment: Qt.AlignTop
+                    implicitHeight: sectionContent.implicitHeight + 2 * Theme.spaceMedium
+                    borderWidth: 1
+                    borderColor: Theme.m3OutlineVariant
+                    color: Theme.m3SurfaceLow
+                    radius: Theme.radiusLg
 
-                    RowLayout {
-                        Layout.fillWidth: true
+                    ColumnLayout {
+                        id: sectionContent
+                        anchors.top: parent.top
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.margins: Theme.spaceMedium
                         spacing: Theme.gap
-                        Text {
-                            text: sectionCard.modelData.glyph
-                            font.family: Theme.iconFont
-                            font.pixelSize: Theme.bodySize
-                            color: Theme.m3Primary
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: Theme.gap
+                            Text {
+                                text: sectionCard.modelData.glyph
+                                font.family: Theme.iconFont
+                                font.pixelSize: Theme.bodySize
+                                color: Theme.m3Primary
+                            }
+                            Text {
+                                text: sectionCard.modelData.title
+                                font.family: Theme.font
+                                font.pixelSize: Theme.titleSize
+                                font.weight: Theme.weightSemibold
+                                color: Theme.m3OnSurface
+                            }
                         }
-                        Text {
-                            text: sectionCard.modelData.title
-                            font.family: Theme.font
-                            font.pixelSize: Theme.titleSize
-                            font.weight: Theme.weightSemibold
-                            color: Theme.m3OnSurface
-                        }
+                        Repeater { model: sectionCard.modelData.rows; delegate: Specification {} }
                     }
-                    Repeater { model: sectionCard.modelData.rows; delegate: Specification {} }
                 }
             }
         }
     }
 
-    component Specification: SettingRow {
+    component Specification: ColumnLayout {
+        id: fact
         required property var modelData
         Layout.fillWidth: true
-        title: modelData.label
-        contentWidth: 0
-        description: modelData.value
+        spacing: 2
+
+        Text {
+            Layout.fillWidth: true
+            text: fact.modelData.label.replace(/^Storage at /, "")
+            textFormat: Text.PlainText
+            color: Theme.m3OnSurface
+            font.family: Theme.font
+            font.pixelSize: Theme.labelSize
+            font.weight: Theme.weightMedium
+            wrapMode: Text.Wrap
+        }
+
+        Text {
+            Layout.fillWidth: true
+            text: fact.modelData.value
+            textFormat: Text.PlainText
+            color: Theme.m3OnSurfaceVariant
+            font.family: Theme.font
+            font.pixelSize: Theme.captionSize
+            wrapMode: Text.Wrap
+        }
     }
 }

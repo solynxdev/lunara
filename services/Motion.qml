@@ -100,6 +100,14 @@ Singleton {
         return span * scaled / (span + Math.abs(scaled));
     }
 
+    function carouselDistance(distance, falloff, reduction) {
+        const magnitude = Math.abs(distance);
+        const fraction = Math.min(1, magnitude / falloff);
+        const compressed = falloff * Math.pow(fraction, 3) * (1 - fraction / 2)
+            + Math.max(0, magnitude - falloff);
+        return Math.sign(distance) * (magnitude - reduction * compressed);
+    }
+
     function reveal(progress, start, end) {
         const t = Math.max(0, Math.min(1, (progress - start) / (end - start)));
         return t * t * (3 - 2 * t);

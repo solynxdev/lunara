@@ -53,12 +53,7 @@ Item {
     }
 
     function trackDistance(distance) {
-        const magnitude = Math.abs(distance);
-        const fraction = Math.min(1, magnitude / depthFalloff);
-        // Integral of the same smoothstep used by marker scale.
-        const compressed = depthFalloff * Math.pow(fraction, 3) * (1 - fraction / 2)
-            + Math.max(0, magnitude - depthFalloff);
-        return Math.sign(distance) * (magnitude - depthReduction * compressed);
+        return Motion.carouselDistance(distance, depthFalloff, depthReduction);
     }
 
     function carryVelocity(slotsPerSecond) {

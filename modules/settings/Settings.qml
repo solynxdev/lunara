@@ -28,29 +28,31 @@ Item {
         wifi: 600,
         bluetooth: 560,
         integrations: 640,
-        keybinds: 620,
+        keybinds: 1030,
         about: 640,
-        device: 640,
+        device: 1040,
         notifications: 660,
         sound: 640,
         power: 640,
         location: 640
     })
 
-    readonly property real preferredWidth: 168 + 48 + root.pageContentWidth
+    readonly property bool widePage: shownTab === "device" || shownTab === "keybinds"
+    readonly property real preferredWidth: 208 + 48 + root.pageContentWidth
     readonly property real chromeHeight: pageLoader.y + Theme.spaceLarge
-    readonly property real preferredHeight: Math.max(["notifications", "notifications/popups", "sound", "power", "location", "about", "device"].includes(shownTab) ? 535 : 420,
-        Math.min(700, root.chromeHeight + Math.max(300, root.pageContentHeight)))
+    readonly property real preferredHeight: Math.max(shownTab === "device" ? 650 : shownTab === "keybinds" ? 740
+        : ["notifications", "notifications/popups", "sound", "power", "location", "about"].includes(shownTab) ? 535 : 420,
+        Math.min(widePage ? 880 : 700, root.chromeHeight + Math.max(300, root.pageContentHeight)))
 
-    // Caelestia's dashboard sizes itself to the current tab in both axes, so
-    // switching pages changes the notch's footprint instead of leaving one
-    // wide, mostly empty card. Every page declares its natural content width;
-    // the sidebar and the page gutters are added here.
     property real pageContentWidth: 640
     property real pageContentHeight: 0
     readonly property string shownTab: Ui.settingsTab
-    readonly property real sidebarWidth: width > 670 ? 168 : 66
+    readonly property real sidebarWidth: Math.min(208, Math.max(120, width * 0.29))
 
+    Shortcut {
+        sequence: "Ctrl+F"
+        onActivated: settingsSearch.forceActiveFocus()
+    }
 
     function syncPageSize() {
         const item = pageLoader.item;
@@ -82,13 +84,35 @@ Item {
         { id: "about", label: "About", glyph: "\uf05a" }
     ]
 
-    function navigationY(index, spacing) {
-        if (index < 0)
-            return 0;
-        const headings = pages.slice(0, index + 1).filter(page => !!page.group).length;
-        return index * (Theme.controlHeight + spacing) + headings * Theme.spaceLarge;
+    readonly property var searchTerms: ({
+        appearance: "theme light dark matugen font colors smoked glass blur border shape radius corners",
+        wallpaper: "background transition slideshow live video shuffle wallpaper library animation widgets",
+        lock: "lockscreen password preview lock layout widgets",
+        bar: "island notch dashboard layout widgets clock battery position monitor",
+        launcher: "apps search grid list preview terminal",
+        keybinds: "keyboard keybind binding shortcuts app command hotkey hyprland",
+        notifications: "history dnd do not disturb",
+        "notifications/popups": "media track song battery brightness workspace popup timeout sound",
+        sound: "audio speaker microphone volume mixer sink output",
+        power: "battery sleep suspend shutdown restart power profile",
+        location: "weather temperature fahrenheit celsius units city",
+        wifi: "wi fi wireless internet network ssid",
+        bluetooth: "headphones earbuds devices pair",
+        integrations: "applications app theming config",
+        device: "computer specs hardware drives storage mount disk display gpu cpu kernel ram memory",
+        about: "version credits license source github"
+    })
+    readonly property var searchPages: {
+        const words = settingsSearch.text.toLowerCase().trim().split(/\s+/).filter(Boolean);
+        if (!words.length)
+            return pages;
+        const routes = pages.concat([{ id: "notifications/popups", label: "Popups", glyph: "\uf0a2" }],
+            Integrations.appList.map(app => ({ id: "integrations/" + app.id, label: app.label, glyph: "\uf0c1" })));
+        return routes.filter(page => {
+            const haystack = [page.label, page.id, searchTerms[page.id]].join(" ").toLowerCase();
+            return words.every(word => haystack.includes(word));
+        });
     }
-
 
     readonly property var sink: Pipewire.defaultAudioSink
     readonly property var audio: sink ? sink.audio : null
@@ -398,158 +422,198 @@ Item {
                 anchors.rightMargin: 0
             }
 
-            Text {
-                id: sidebarTitle
-                anchors { left: parent.left; top: parent.top; leftMargin: Theme.spaceLarge; topMargin: Theme.spaceLarge }
-                text: "Settings"
-                visible: root.sidebarWidth > 100
+            Controls.TextField {
+                id: settingsSearch
+                anchors {
+                    top: parent.top
+                    left: parent.left
+                    right: parent.right
+                    margins: Theme.spaceMedium
+                    topMargin: Theme.spaceLarge
+                }
+                height: Theme.controlHeight
+                leftPadding: Theme.spaceXLarge
+                rightPadding: clearSearch.visible ? Theme.controlHeight : Theme.spaceSmall
+                placeholderText: root.sidebarWidth >= 165 ? "Search settings" : "Search"
+                placeholderTextColor: Theme.m3OnSurfaceVariant
                 color: Theme.m3OnSurface
                 font.family: Theme.font
-                font.pixelSize: Theme.titleSize
-                font.weight: Font.Medium
-            }
-
-            // Pages can make the card short, so the list scrolls instead of
-            // spilling past the glass. The wheel belongs to this Flickable when
-            // the pointer is over the sidebar.
-            Flickable {
-                id: navFlick
-                Controls.ScrollBar.vertical: EdgeScrollbar {}
-                anchors {
-                    left: parent.left; right: parent.right
-                    top: sidebarTitle.visible ? sidebarTitle.bottom : parent.top
-                    bottom: parent.bottom
-                    leftMargin: Theme.spaceMedium; rightMargin: Theme.spaceXSmall
-                    topMargin: sidebarTitle.visible ? Theme.gap : Theme.spaceMedium
-                    bottomMargin: Theme.spaceMedium
+                font.pixelSize: Theme.labelSize
+                Accessible.name: "Search settings"
+                onAccepted: navReel.choose(navReel.focusedIndex)
+                onTextChanged: navReel.resetPosition()
+                Keys.onDownPressed: navReel.moveBy(1)
+                Keys.onUpPressed: navReel.moveBy(-1)
+                Keys.onEscapePressed: event => {
+                    if (settingsSearch.length) {
+                        clear();
+                        event.accepted = true;
+                    }
                 }
-                contentWidth: Math.max(0, width - Theme.spaceSmall)
-                contentHeight: navColumn.height
-                clip: true
-                boundsBehavior: Flickable.StopAtBounds
-                flickableDirection: Flickable.VerticalFlick
-
-                function revealPage() {
-                    const index = root.pages.findIndex(page => page.id === root.parentTab(root.shownTab));
-                    if (index < 0)
-                        return;
-                    const top = root.navigationY(index, navColumn.spacing);
-                    const bottom = top + Theme.controlHeight;
-                    if (top < contentY)
-                        contentY = top;
-                    else if (bottom > contentY + height)
-                        contentY = Math.min(Math.max(0, contentHeight - height), bottom - height);
-                }
-
-                Component.onCompleted: Qt.callLater(revealPage)
-                Connections {
-                    target: root
-                    function onShownTabChanged() { Qt.callLater(navFlick.revealPage); }
-                }
-
-                Squircle {
-                    id: navSelection
-                    readonly property int selectedRow: root.pages.findIndex(page => page.id === root.parentTab(root.shownTab))
-                    width: navColumn.width
-                    height: Theme.controlHeight
-                    y: root.navigationY(selectedRow, navColumn.spacing)
+                background: Squircle {
                     radius: height / 2
-                    color: Theme.m3SecondaryContainer
-                    visible: selectedRow >= 0
-                    transform: TrackedStretch {
-                        subject: navSelection
-                        amount: Motion.cardStretch
-                    }
-                    Behavior on y {
-                        NumberAnimation {
-                            duration: Motion.release
-                            easing.type: Easing.BezierSpline
-                            easing.bezierCurve: Motion.quickOut
-                        }
-                    }
+                    color: Theme.m3SurfaceHigh
+                    borderWidth: settingsSearch.activeFocus ? 1 : 0
+                    borderColor: Theme.m3Primary
                 }
 
-                Column {
-                    id: navColumn
-                    width: navFlick.contentWidth
-                    spacing: Theme.spaceXSmall
+                Text {
+                    x: Theme.gap
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: "\uf002"
+                    color: Theme.m3OnSurfaceVariant
+                    font.family: Theme.iconFont
+                    font.pixelSize: Theme.captionSize
+                }
 
-                    Repeater {
-                        model: root.pages
-
-                        delegate: Item {
-                            required property var modelData
-                            width: navColumn.width
-                            height: Theme.controlHeight + (modelData.group ? Theme.spaceLarge : 0)
-
-                            Text {
-                                visible: !!modelData.group && root.sidebarWidth > 100
-                                x: Theme.gap
-                                height: Theme.spaceLarge
-                                verticalAlignment: Text.AlignVCenter
-                                text: modelData.group || ""
-                                color: Theme.m3OnSurfaceVariant
-                                font.family: Theme.font
-                                font.pixelSize: Theme.captionSize
-                                font.weight: Theme.weightSemibold
-                            }
-
-                            Item {
-                                anchors.left: parent.left
-                                anchors.right: parent.right
-                                anchors.bottom: parent.bottom
-                                height: Theme.controlHeight
-
-                                Squircle {
-                                    anchors.fill: parent
-                                    radius: height / 2
-                                    color: navHover.containsMouse && root.parentTab(root.shownTab) !== modelData.id
-                                        ? Theme.glassPanelHover : "transparent"
-                                    Behavior on color { ColorAnimation { duration: Motion.fast } }
-                                }
-
-                                Text {
-                                    anchors {
-                                        left: parent.left; leftMargin: 16
-                                        verticalCenter: parent.verticalCenter
-                                    }
-                                    text: modelData.glyph
-                                    color: root.parentTab(root.shownTab) === modelData.id ? Theme.m3OnSecondaryContainer : Theme.m3OnSurfaceVariant
-                                    font.family: Theme.iconFont
-                                    font.pixelSize: Theme.captionSize
-                                }
-
-                                Text {
-                                    anchors {
-                                        left: parent.left; leftMargin: 38
-                                        verticalCenter: parent.verticalCenter
-                                    }
-                                    text: modelData.label
-                                    visible: root.sidebarWidth > 100
-                                    color: root.parentTab(root.shownTab) === modelData.id ? Theme.m3OnSecondaryContainer : Theme.m3OnSurface
-                                    font.family: Theme.font
-                                    font.pixelSize: Theme.labelSize
-                                    font.weight: root.parentTab(Ui.settingsTab) === modelData.id ? Font.Medium : Font.Normal
-                                }
-
-                                TouchArea {
-                                    id: navHover
-                                    actionName: modelData.label
-                                    Controls.ToolTip.visible: root.sidebarWidth <= 100 && navHover.containsMouse
-                                    Controls.ToolTip.delay: Motion.dashboardOpen
-                                    Controls.ToolTip.text: modelData.label
-                                    onKeyboardActivated: Ui.selectSettingsTab(modelData.id)
-                                    anchors.fill: parent
-                                    hoverEnabled: true
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: Ui.selectSettingsTab(modelData.id)
-                                }
-                            }
-                        }
-                    }
+                CanvasButton {
+                    id: clearSearch
+                    visible: settingsSearch.length > 0
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: Theme.controlHeight
+                    height: parent.height
+                    glyph: "\uf00d"
+                    quiet: true
+                    Accessible.name: "Clear settings search"
+                    onClicked: settingsSearch.clear()
                 }
             }
 
+            Item {
+                id: navReel
+                anchors {
+                    top: settingsSearch.bottom
+                    left: parent.left
+                    right: parent.right
+                    bottom: parent.bottom
+                    margins: Theme.spaceMedium
+                    topMargin: Theme.gap
+                }
+                clip: true
+
+                readonly property real step: Theme.controlHeight + Theme.spaceXSmall
+                readonly property var entries: root.searchPages
+                readonly property int currentIndex: entries.findIndex(page => page.id === root.shownTab
+                    || (settingsSearch.length === 0 && page.id === root.parentTab(root.shownTab)))
+                property int focusedIndex: 0
+                property real dragStart: 0
+                property real dragPosition: 0
+                property real wheelDelta: 0
+                readonly property real center: reel.position.x
+                readonly property int candidate: drag.active ? Math.round(dragPosition) : focusedIndex
+
+                function resetPosition() {
+                    focusedIndex = Math.max(0, currentIndex);
+                }
+
+                function choose(index) {
+                    if (!entries[index])
+                        return;
+                    focusedIndex = index;
+                    Ui.selectSettingsTab(entries[index].id);
+                }
+
+                function moveBy(step) {
+                    const index = Util.clamp(focusedIndex + step, 0, Math.max(0, entries.length - 1));
+                    if (settingsSearch.activeFocus && settingsSearch.length)
+                        focusedIndex = index;
+                    else
+                        choose(index);
+                }
+
+                Component.onCompleted: resetPosition()
+                onCurrentIndexChanged: resetPosition()
+                onEntriesChanged: resetPosition()
+
+                MotionSpring {
+                    id: reel
+                    target: Qt.vector4d(drag.active ? navReel.dragPosition : navReel.focusedIndex, 0, 0, 0)
+                    tracking: drag.active
+                    response: Motion.gestureResponse
+                    tolerance: 0.008
+                }
+
+                DragHandler {
+                    id: drag
+                    target: null
+                    xAxis.enabled: false
+                    onActiveChanged: {
+                        if (active) {
+                            navReel.dragStart = navReel.center;
+                            navReel.dragPosition = navReel.dragStart;
+                        } else {
+                            navReel.choose(Math.round(navReel.dragPosition));
+                        }
+                    }
+                    onActiveTranslationChanged: {
+                        if (active)
+                            navReel.dragPosition = Util.clamp(navReel.dragStart - activeTranslation.y / navReel.step,
+                                0, Math.max(0, navReel.entries.length - 1));
+                    }
+                }
+
+                WheelHandler {
+                    orientation: Qt.Vertical
+                    acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+                    onWheel: event => {
+                        navReel.wheelDelta -= event.angleDelta.y || 120 * event.pixelDelta.y / navReel.step;
+                        const steps = Math.trunc(navReel.wheelDelta / 120);
+                        if (steps) {
+                            navReel.wheelDelta -= steps * 120;
+                            navReel.moveBy(steps);
+                        }
+                    }
+                }
+
+                Text {
+                    anchors.centerIn: parent
+                    width: parent.width
+                    visible: navReel.entries.length === 0
+                    horizontalAlignment: Text.AlignHCenter
+                    wrapMode: Text.WordWrap
+                    text: "No settings found"
+                    color: Theme.m3OnSurfaceVariant
+                    font.family: Theme.font
+                    font.pixelSize: Theme.labelSize
+                }
+
+                Repeater {
+                    model: navReel.entries
+                    delegate: CanvasButton {
+                        id: navButton
+                        required property int index
+                        required property var modelData
+                        readonly property real distance: index - navReel.center
+                        readonly property real depth: Motion.reveal(Math.abs(distance), 0, 3.5)
+                        width: navReel.width
+                        height: Theme.controlHeight
+                        y: (navReel.height - height) / 2
+                            + Motion.carouselDistance(distance, 3.5, 0.2) * navReel.step
+                        scale: 1 - 0.2 * depth
+                        opacity: (1 - 0.35 * depth) * Util.clamp(
+                            (navReel.height / 2 - Math.abs(y + height / 2 - navReel.height / 2)) / height + 0.5, 0, 1)
+                        visible: opacity > 0
+                        z: checked ? 1 : 0
+                        checked: index === navReel.candidate
+                        quiet: !checked
+                        alignLeft: true
+                        leftPadding: Theme.spaceSmall
+                        rightPadding: Theme.spaceSmall
+                        transform: MotionStretch {
+                            origin: Qt.point(navButton.width / 2, navButton.height / 2)
+                            velocity: Qt.point(0, 1)
+                            along: Motion.stretchFactor(reel.velocity.x * navReel.step,
+                                Motion.controlStretchSpeed, Motion.controlStretch * 0.6)
+                        }
+                        glyph: modelData.glyph
+                        text: modelData.label
+                        onClicked: navReel.choose(index)
+                        Keys.onDownPressed: navReel.moveBy(1)
+                        Keys.onUpPressed: navReel.moveBy(-1)
+                    }
+                }
+            }
 
         }
 
@@ -1067,25 +1131,7 @@ Item {
                     }
                 }
 
-                Repeater {
-                    model: [
-                        { label: "24-hour clock", key: "clock24Hour" },
-                        { label: "Show seconds", key: "clockShowSeconds" },
-                        { label: "Battery percentage", key: "showBatteryPercent" }
-                    ]
-                    delegate: SettingRow {
-                        id: displayOption
-                        required property var modelData
-                        width: parent.width
-                        title: modelData.label
-                        ToggleSwitch {
-                            anchors.right: parent.right
-                            anchors.verticalCenter: parent.verticalCenter
-                            checked: Config[displayOption.modelData.key]
-                            onToggled: Config.toggleValue(displayOption.modelData.key)
-                        }
-                    }
-                }
+
             }
         }
     }
