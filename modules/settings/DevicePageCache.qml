@@ -6,6 +6,7 @@ Loader {
 
     required property Item parking
     property Item host: null
+    property bool animateIdle: true
     property bool requested: false
 
     parent: host ?? parking
@@ -13,7 +14,7 @@ Loader {
     visible: host !== null
     enabled: visible
     asynchronous: true
-    sourceComponent: DeviceSettings {}
+    sourceComponent: DeviceSettings { animateIdle: cache.animateIdle }
 
     onHostChanged: if (host) requested = true
 

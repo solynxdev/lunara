@@ -1614,14 +1614,15 @@ PanelWindow {
                 Item {
                     id: surfaceBody
                     readonly property bool dashboard: root.surfaceKind === "dashboard"
+                    readonly property bool fixedSize: dashboard || (root.surfaceKind === "settings" && Ui.settingsTab === "device")
                     anchors.horizontalCenter: parent.horizontalCenter
                     // Conditional opposing anchors can briefly be active together
                     // during an edge change and overwrite the loader's height.
                     y: root.bottomEdge ? parent.height - height : 0
                     // Keep the opening layout readable until the card clears its minimum.
-                    width: dashboard ? Math.max(1, Math.min(root.surfacePreferredWidth, root.screenWidth - 48) - 2)
+                    width: fixedSize ? Math.max(1, Math.min(root.surfacePreferredWidth, root.screenWidth - 48) - 2)
                         : Math.max(Math.min(548, root.surfacePreferredWidth, root.screenWidth - 48), parent.width)
-                    height: dashboard ? Math.max(1, Math.min(root.surfacePreferredHeight, root.screenHeight - 24 - root.criticalInset) - 2)
+                    height: fixedSize ? Math.max(1, Math.min(root.surfacePreferredHeight, root.screenHeight - 24 - root.criticalInset) - 2)
                         : Math.max(Math.min(204, root.surfacePreferredHeight), parent.height)
                     z: 30
                     property real presence: root.surfaceHere ? 1 : 0
@@ -1675,6 +1676,7 @@ PanelWindow {
     DevicePageCache {
         id: cachedDevicePage
         parking: root.contentItem
+        animateIdle: !silhouette.moving && !root.surfaceClosing && !root.changingEdge
         host: root.surfaceKind === "settings" ? surfaceLoader.item?.devicePageHost ?? null : null
     }
 

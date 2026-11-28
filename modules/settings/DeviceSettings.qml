@@ -13,6 +13,7 @@ Flickable {
     id: root
 
     property string logo: ""
+    property bool animateIdle: true
     property var facts: ({})
     property var drives: []
     property var mounts: []
@@ -383,7 +384,7 @@ Flickable {
 
                     NumberAnimation on phase {
                         running: diagram.moving
-                        paused: !diagram.visible
+                        paused: !diagram.visible || !root.animateIdle
                         from: 0
                         to: 2 * Math.PI
                         duration: 21000
@@ -744,7 +745,7 @@ Flickable {
 
         NumberAnimation on spin {
             running: !Config.reduceMotion
-            paused: !diagram.visible
+            paused: !diagram.visible || !root.animateIdle
             from: 0
             to: track.index === 1 ? -2 * Math.PI : 2 * Math.PI
             duration: [68000, 91000, 113000][track.index]
