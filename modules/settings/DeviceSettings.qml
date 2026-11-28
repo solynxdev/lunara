@@ -308,7 +308,7 @@ Flickable {
                     Layout.fillWidth: true
                     Layout.preferredHeight: Util.clamp(width * 0.88, 220, 390)
                     readonly property real outerRadius: Math.max(1, width / 2 - Theme.spaceLarge)
-                    readonly property real outerDepth: outerRadius * 0.18
+                    readonly property real outerDepth: outerRadius * 0.22
                     readonly property real centerY: (height - labelSpace) / 2
                     readonly property real nodeSize: Util.clamp(width * 0.066, 18, 29)
                     readonly property real labelSpace: systemTitle.implicitHeight + Theme.gap
@@ -604,13 +604,11 @@ Flickable {
         readonly property real increment: 2 * Math.PI / count
         readonly property bool selected: root.activeRing === index
         readonly property color accent: root.ringColor(index)
-        readonly property int selectedIndex: wrapped(Math.round(drag.active ? dragIndex : restingIndex))
+        readonly property int selectedIndex: wrapped(Math.round(spring.tracking ? spring.position.x : restingIndex))
         readonly property var selectedOption: entries[selectedIndex]
         property real restingIndex: 0
-        property real dragIndex: 0
         property real lastAngle: 0
         property bool hasAngle: false
-        property bool dragCanceled: false
         containmentMask: QtObject {
             function contains(point: point): bool {
                 return diagram.ringAt(point) === track;
@@ -624,6 +622,7 @@ Flickable {
         function select(index) {
             const nearest = Math.round(spring.position.x);
             restingIndex = nearest + wrapped(index - nearest + Math.floor(count / 2)) - Math.floor(count / 2);
+            spring.target = Qt.vector4d(restingIndex, 0, 0, 0);
             root.activeTrack = track;
         }
 
@@ -648,9 +647,13 @@ Flickable {
             return null;
         }
 
-        function angleAt(point) {
+        function beginDrag(point) {
             const offset = unproject(point);
-            return Math.atan2(offset.y, offset.x);
+            lastAngle = Math.atan2(offset.y, offset.x);
+            hasAngle = true;
+            spring.target = spring.position;
+            spring.tracking = true;
+            root.activeTrack = track;
         }
 
         function updateDrag(point) {
@@ -662,18 +665,26 @@ Flickable {
             }
             if (hasAngle) {
                 const delta = angle - lastAngle;
-                dragIndex -= Math.atan2(Math.sin(delta), Math.cos(delta)) / increment;
+                const position = spring.position.x - Math.atan2(Math.sin(delta), Math.cos(delta)) / increment;
+                spring.target = Qt.vector4d(position, 0, 0, 0);
             }
             lastAngle = angle;
             hasAngle = true;
         }
 
+        function finishDrag(commit) {
+            if (commit)
+                restingIndex = Math.round(spring.position.x);
+            hasAngle = false;
+            spring.tracking = false;
+            spring.target = Qt.vector4d(restingIndex, 0, 0, 0);
+            spring.carryVelocity(Qt.vector4d(0, 0, 0, 0));
+        }
+
         MotionSpring {
             id: spring
 
-            target: Qt.vector4d(drag.active ? track.dragIndex : track.restingIndex, 0, 0, 0)
-            tracking: drag.active
-            response: Motion.gestureResponse
+            response: 0.66
             tolerance: 0.008
         }
 
@@ -739,22 +750,15 @@ Flickable {
             target: null
             acceptedButtons: Qt.LeftButton
             cursorShape: Qt.ClosedHandCursor
-            onActiveChanged: {
-                if (active) {
-                    track.dragCanceled = false;
-                    track.dragIndex = spring.position.x;
-                    track.lastAngle = track.angleAt(centroid.pressPosition);
-                    track.hasAngle = true;
-                    root.activeTrack = track;
+            onGrabChanged: (transition, point) => {
+                if (transition === PointerDevice.GrabExclusive) {
+                    track.beginDrag(centroid.pressPosition);
                     track.updateDrag(centroid.position);
-                } else {
-                    if (!track.dragCanceled)
-                        track.restingIndex = Math.round(track.dragIndex);
-                    track.hasAngle = false;
+                } else if (transition === PointerDevice.UngrabExclusive || transition === PointerDevice.CancelGrabExclusive) {
+                    track.finishDrag(transition === PointerDevice.UngrabExclusive);
                 }
             }
-            onActiveTranslationChanged: if (active) track.updateDrag(centroid.position)
-            onCanceled: track.dragCanceled = true
+            onActiveTranslationChanged: if (spring.tracking) track.updateDrag(centroid.position)
         }
 
         HoverHandler { cursorShape: drag.active ? Qt.ClosedHandCursor : Qt.OpenHandCursor }
