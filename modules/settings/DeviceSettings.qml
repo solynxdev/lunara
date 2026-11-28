@@ -56,6 +56,12 @@ Flickable {
             { id: "Battery", label: "Battery", glyph: "\uf240" }
         ] }
     ]
+    readonly property var planets: {
+        const result = [];
+        rings.forEach((ring, ringIndex) => ring.entries.forEach((entry, index) =>
+            result.push({ ring: ringIndex, index, entry })));
+        return result;
+    }
     readonly property var selectedOption: activeTrack?.selectedOption ?? rings[activeRing].entries[0]
     readonly property var currentRows: rowsFor(selectedOption.id)
 
@@ -348,6 +354,7 @@ Flickable {
                     readonly property bool moving: !Config.reduceMotion && root.logo !== ""
                     property real phase: 0
                     property int projectionRevision: 0
+                    property int ringsReady: 0
 
                     onCameraChanged: scheduleProjection()
                     onLogoReliefChanged: scheduleProjection()
@@ -370,7 +377,8 @@ Flickable {
                     }
 
                     function paintRings() {
-                        ringCanvas.requestPaint();
+                        for (let i = 0; i < ringLayers.count; i++)
+                            ringLayers.itemAt(i)?.requestPaint();
                     }
 
                     NumberAnimation on phase {
@@ -487,25 +495,25 @@ Flickable {
                                 yScale: xScale
                             }
 
-                            Canvas {
-                                id: ringCanvas
-                                anchors.fill: parent
-                                z: 2
+                            Repeater {
+                                id: ringLayers
+                                model: [false, true]
 
-                                onAvailableChanged: if (available) requestPaint()
-                                onPaint: {
-                                    const context = getContext("2d");
-                                    context.clearRect(0, 0, width, height);
-                                    if (diagram.projectionRevision === 0)
-                                        return;
-                                    const camera = diagram.camera;
-                                    const buffer = diagram.buffer;
-                                    for (const foreground of [false, true]) {
+                                delegate: Canvas {
+                                    required property bool modelData
+                                    anchors.fill: parent
+                                    z: modelData ? 2 : 0
+
+                                    onAvailableChanged: if (available) requestPaint()
+                                    onPaint: {
+                                        const context = getContext("2d");
+                                        context.clearRect(0, 0, width, height);
+                                        const camera = diagram.camera;
                                         for (let i = 0; i < ringItems.count; i++) {
                                             if (i !== root.activeRing)
-                                                ringItems.itemAt(i)?.paintOrbit(context, camera, buffer, foreground);
+                                                ringItems.itemAt(i)?.paintOrbit(context, camera, modelData);
                                         }
-                                        root.activeTrack?.paintOrbit(context, camera, buffer, foreground);
+                                        root.activeTrack?.paintOrbit(context, camera, modelData);
                                     }
                                 }
                             }
@@ -534,13 +542,19 @@ Flickable {
                                 onItemAdded: (index, item) => {
                                     if (index === 0 && !root.activeTrack)
                                         root.activeTrack = item;
+                                    diagram.ringsReady++;
                                     diagram.paintRings();
                                 }
                                 delegate: DeviceRing {
                                     anchors.fill: parent
                                     radius: diagram.ringRadius
-                                    nodeSize: diagram.nodeSize
-                                    z: selected ? 4 : 3
+                                }
+                            }
+
+                            Repeater {
+                                model: diagram.ringsReady === root.rings.length ? root.planets : []
+                                delegate: DevicePlanet {
+                                    track: ringItems.itemAt(modelData.ring)
                                 }
                             }
                         }
@@ -697,15 +711,17 @@ Flickable {
         required property int index
         required property var modelData
         required property real radius
-        required property real nodeSize
         readonly property var entries: modelData.entries
         readonly property int count: entries.length
         readonly property real increment: 2 * Math.PI / count
         readonly property bool selected: root.activeRing === index
         readonly property color accent: root.ringColor(index)
         readonly property real lean: Math.PI / 6
-        readonly property var plane: Relief.orbitPlane(index === 0 ? lean : -lean,
-            spin + (index === 1 ? lean : -lean), index === 1 ? -lean : lean)
+        readonly property real tilt: (index === 0 ? lean : -lean) * (1 - 0.22 * activation) + 0.34 * Math.sin(spin)
+        readonly property real turning: spin + (index === 1 ? lean : -lean)
+        readonly property real roll: (index === 1 ? -lean : lean) * (1 - 0.30 * activation) + 0.26 * Math.sin(2 * spin)
+        readonly property var plane: Relief.orbitPlane(tilt, turning, roll)
+        readonly property real position: spring.position.x
         readonly property int selectedIndex: wrapped(restingIndex)
         readonly property var selectedOption: entries[selectedIndex]
         property int restingIndex: 0
@@ -716,7 +732,7 @@ Flickable {
 
         property real spin: 0
 
-        onSpinChanged: diagram.paintRings()
+        onPlaneChanged: diagram.paintRings()
         onFrontColorChanged: diagram.paintRings()
         onRearColorChanged: diagram.paintRings()
         Behavior on activation {
@@ -728,15 +744,15 @@ Flickable {
 
         NumberAnimation on spin {
             running: !Config.reduceMotion
-            paused: !track.visible
+            paused: !diagram.visible
             from: 0
             to: track.index === 1 ? -2 * Math.PI : 2 * Math.PI
             duration: [68000, 91000, 113000][track.index]
             loops: Animation.Infinite
         }
 
-        function paintOrbit(context, camera, buffer, foreground) {
-            Relief.paintOrbit(context, buffer, camera, radius, plane, frontColor, rearColor, activation, foreground);
+        function paintOrbit(context, camera, foreground) {
+            Relief.paintOrbit(context, camera, radius, plane, frontColor, rearColor, activation, foreground);
         }
 
         function wrapped(value) {
@@ -760,97 +776,90 @@ Flickable {
             response: 0.52
             tolerance: 0.008
         }
+    }
 
-        Repeater {
-            id: nodes
-            model: track.entries
-            delegate: Controls.AbstractButton {
-                id: node
+    component DevicePlanet: Controls.AbstractButton {
+        id: node
 
-                required property int index
-                required property var modelData
-                readonly property bool current: track.selectedIndex === index
-                readonly property real angle: (index - spring.position.x) * track.increment + Math.PI / 2
-                readonly property var projected: Relief.orbit(diagram.camera, track.radius, track.plane, angle)
-                readonly property real depth: Util.clamp(0.5 + projected.depth / (2 * diagram.outerRadius), 0, 1)
-                readonly property bool behindLogo: diagram.projectionRevision > 0 && Relief.hidden(diagram.buffer, projected, track.nodeSize / 2)
-                property real hoverAmount: (hovered || visualFocus) && !orbitDrag.active ? 1 : 0
-                property real pressAmount: down ? 1 : 0
-                property real selection: track.selected && current ? 1 : 0
-                property real occlusion: behindLogo ? 0 : 1
-                readonly property real ringScale: 0.51 + 0.49 * track.activation + 0.05 * selection
-                readonly property real feedbackScale: 1 + (0.13 * hoverAmount - 0.16 * pressAmount) / ringScale
-                readonly property color neutral: Qt.tint(Theme.m3SurfaceHigh, Qt.alpha(Theme.m3OnSurfaceVariant, 0.40))
-                readonly property color activeFill: Qt.tint(Theme.m3SurfaceHigh,
-                    Qt.alpha(track.accent, 0.34 * selection + 0.14 * hoverAmount))
+        required property DeviceRing track
+        required property var modelData
+        readonly property int index: modelData.index
+        readonly property bool current: track.selectedIndex === index
+        readonly property real angle: (index - track.position) * track.increment + Math.PI / 2
+        readonly property var projected: Relief.orbit(diagram.camera, track.radius, track.plane, angle)
+        readonly property real depth: Util.clamp(0.5 + projected.depth / (2 * diagram.outerRadius), 0, 1)
+        property real hoverAmount: (hovered || visualFocus) && !orbitDrag.active ? 1 : 0
+        property real pressAmount: down ? 1 : 0
+        property real selection: track.selected && current ? 1 : 0
+        readonly property real ringScale: 0.51 + 0.49 * track.activation + 0.05 * selection
+        readonly property real feedbackScale: 1
+            + ((0.13 + 0.26 * (1 - track.activation)) * hoverAmount - 0.16 * pressAmount) / ringScale
+        readonly property color neutral: Qt.tint(Theme.m3SurfaceHigh, Qt.alpha(Theme.m3OnSurfaceVariant, 0.40))
+        readonly property color activeFill: Qt.tint(Theme.m3SurfaceHigh,
+            Qt.alpha(track.accent, 0.34 * selection + 0.14 * hoverAmount))
 
-                enabled: !behindLogo
-                visible: occlusion > 0
-                opacity: Util.clamp(1.10 - 0.60 * depth, 0, 1) * occlusion * (0.86 + 0.14 * track.activation)
-                scale: projected.scale * (1 - 0.11 * depth) * ringScale
-                z: 1 - depth + 0.1 * hoverAmount
-                width: track.nodeSize
-                height: width
-                x: projected.x - width / 2
-                y: projected.y - height / 2
-                hoverEnabled: true
-                focusPolicy: Qt.StrongFocus
-                text: modelData.label
-                Accessible.name: track.modelData.title + ", " + text
-                Accessible.selected: track.selected && current
-                Behavior on hoverAmount { NumberAnimation { duration: Config.reduceMotion ? 0 : Motion.fast; easing.type: Motion.easeOut } }
-                Behavior on pressAmount {
-                    NumberAnimation {
-                        duration: Config.reduceMotion ? 0 : (node.down ? Motion.press : Motion.release)
-                        easing.type: Easing.BezierSpline
-                        easing.bezierCurve: Motion.quickOut
-                    }
-                }
-                Behavior on selection { NumberAnimation { duration: Config.reduceMotion ? 0 : Motion.normal; easing.type: Motion.easeOut } }
-                Behavior on occlusion { NumberAnimation { duration: Config.reduceMotion ? 0 : Motion.instant; easing.type: Easing.InOutSine } }
-                Controls.ToolTip.visible: hovered && !orbitDrag.active
-                Controls.ToolTip.text: text
-
-                HoverHandler { cursorShape: orbitDrag.active ? Qt.ClosedHandCursor : Qt.PointingHandCursor }
-                onClicked: track.select(index)
-                Keys.onLeftPressed: track.step(-1)
-                Keys.onRightPressed: track.step(1)
-
-                padding: 0
-                contentItem: Item {
-                    scale: node.feedbackScale
-
-                    TextMetrics {
-                        id: glyphMetrics
-                        font: glyph.font
-                        text: glyph.text
-                    }
-
-                    Text {
-                        id: glyph
-                        readonly property rect ink: glyphMetrics.tightBoundingRect
-                        text: node.modelData.glyph
-                        opacity: track.activation
-                        visible: opacity > 0
-                        color: Qt.tint(track.accent, Qt.alpha(Theme.m3OnSurface, node.selection))
-                        font.family: Theme.iconFont
-                        font.pixelSize: Math.max(8, node.width * 0.42)
-                        x: (parent.width - ink.width) / 2 - ink.x
-                        y: (parent.height - ink.height) / 2 - ink.y - baselineOffset
-                    }
-                }
-
-                background: Rectangle {
-                    scale: node.feedbackScale
-                    radius: width / 2
-                    color: Qt.tint(Qt.tint(node.neutral, Qt.alpha(node.activeFill, track.activation)),
-                        Qt.alpha(Theme.m3OnSurfaceVariant, 0.12 * node.hoverAmount))
-                    border.width: 1
-                    border.color: Qt.alpha(track.orbitInk,
-                        Math.max(0.28 * (1 - track.activation), node.selection, 0.72 * node.hoverAmount))
-                    antialiasing: true
-                }
+        opacity: Util.clamp(1.10 - 0.60 * depth, 0, 1) * (0.86 + 0.14 * track.activation)
+        scale: projected.scale * (1 - 0.11 * depth) * ringScale
+        z: (projected.depth <= 0 ? 3 : 0.5) + 0.1 * (1 - depth) + 0.1 * track.activation
+        width: diagram.nodeSize
+        height: width
+        x: projected.x - width / 2
+        y: projected.y - height / 2
+        hoverEnabled: true
+        focusPolicy: Qt.StrongFocus
+        text: modelData.entry.label
+        Accessible.name: track.modelData.title + ", " + text
+        Accessible.selected: track.selected && current
+        Behavior on hoverAmount { NumberAnimation { duration: Config.reduceMotion ? 0 : Motion.fast; easing.type: Motion.easeOut } }
+        Behavior on pressAmount {
+            NumberAnimation {
+                duration: Config.reduceMotion ? 0 : (node.down ? Motion.press : Motion.release)
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: Motion.quickOut
             }
+        }
+        Behavior on selection { NumberAnimation { duration: Config.reduceMotion ? 0 : Motion.normal; easing.type: Motion.easeOut } }
+        Controls.ToolTip.visible: hovered && !orbitDrag.active
+        Controls.ToolTip.text: text
+
+        HoverHandler { cursorShape: orbitDrag.active ? Qt.ClosedHandCursor : Qt.PointingHandCursor }
+        onClicked: track.select(index)
+        Keys.onLeftPressed: track.step(-1)
+        Keys.onRightPressed: track.step(1)
+
+        padding: 0
+        contentItem: Item {
+            scale: node.feedbackScale
+
+            TextMetrics {
+                id: glyphMetrics
+                font: glyph.font
+                text: glyph.text
+            }
+
+            Text {
+                id: glyph
+                readonly property rect ink: glyphMetrics.tightBoundingRect
+                text: node.modelData.entry.glyph
+                opacity: Math.max(track.activation, node.hoverAmount)
+                visible: opacity > 0
+                color: Qt.tint(track.accent, Qt.alpha(Theme.m3OnSurface, node.selection))
+                font.family: Theme.iconFont
+                font.pixelSize: Math.max(8, node.width * 0.42)
+                x: (parent.width - ink.width) / 2 - ink.x
+                y: (parent.height - ink.height) / 2 - ink.y - baselineOffset
+            }
+        }
+
+        background: Rectangle {
+            scale: node.feedbackScale
+            radius: width / 2
+            color: Qt.tint(Qt.tint(node.neutral, Qt.alpha(node.activeFill, track.activation)),
+                Qt.alpha(Theme.m3OnSurfaceVariant, 0.12 * node.hoverAmount))
+            border.width: 1
+            border.color: Qt.alpha(track.orbitInk,
+                Math.max(0.28 * (1 - track.activation), node.selection, 0.72 * node.hoverAmount))
+            antialiasing: true
         }
     }
 

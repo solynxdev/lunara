@@ -163,17 +163,6 @@ function buffer(width, height, advance, lineHeight, originX, originY, logoColumn
     }
 }
 
-function depthAt(buffer, point) {
-    const col = Math.floor((point.x - buffer.x) / buffer.advance)
-    const row = Math.floor((point.y - buffer.y) / buffer.lineHeight)
-    return col >= 0 && col < buffer.columns && row >= 0 && row < buffer.rows
-        ? buffer.depth[row * buffer.columns + col] : Infinity
-}
-
-function hidden(buffer, point, margin) {
-    return point.depth > depthAt(buffer, point) + margin
-}
-
 function rasterize(buffer, camera, points) {
     const { cosYaw, sinYaw, cosPitch, sinPitch } = camera
     const { columns, rows, advance, lineHeight, depth, light, glyph } = buffer
@@ -231,29 +220,21 @@ function paintLogo(context, buffer, pixelSize, family, primary, shadow, phase, m
     context.globalAlpha = 1
 }
 
-function paintOrbit(context, buffer, camera, radius, plane, frontColor, rearColor, emphasis, foreground) {
-    const segments = Math.max(128, Math.ceil(4 * Math.PI * radius / Math.min(buffer.advance, buffer.lineHeight)))
-    const step = 2 * Math.PI / segments
+function paintOrbit(context, camera, radius, plane, frontColor, rearColor, emphasis, foreground) {
+    const depthX = (plane.xx * camera.sinYaw + plane.xz * camera.cosYaw) * camera.cosPitch
+        - plane.xy * camera.sinPitch
+    const depthZ = (plane.zx * camera.sinYaw + plane.zz * camera.cosYaw) * camera.cosPitch
+        - plane.zy * camera.sinPitch
+    const split = Math.atan2(-depthZ, depthX) + (foreground ? Math.PI / 2 : -Math.PI / 2)
+    const segments = 96
+    const start = orbit(camera, radius, plane, split)
     context.strokeStyle = foreground ? frontColor : rearColor
     context.lineWidth = 1 + emphasis
     context.beginPath()
-    let previous = orbit(camera, radius, plane, 0)
-    let connected = false
+    context.moveTo(start.x, start.y)
     for (let i = 1; i <= segments; i++) {
-        const point = orbit(camera, radius, plane, step * i)
-        const midpoint = {
-            x: (previous.x + point.x) / 2,
-            y: (previous.y + point.y) / 2,
-            depth: (previous.depth + point.depth) / 2
-        }
-        const visible = (midpoint.depth <= 0) === foreground && !hidden(buffer, midpoint, 0)
-        if (visible) {
-            if (!connected)
-                context.moveTo(previous.x, previous.y)
-            context.lineTo(point.x, point.y)
-        }
-        connected = visible
-        previous = point
+        const point = orbit(camera, radius, plane, split + i * Math.PI / segments)
+        context.lineTo(point.x, point.y)
     }
     context.stroke()
 }
