@@ -330,19 +330,23 @@ Flickable {
                         return Math.max(3, Math.min(15, Math.floor(Math.min(widthLimit, heightLimit))));
                     }
                     readonly property var logoRelief: Relief.relief(rows, columns, cell.advanceWidth, logoMetrics.lineSpacing)
-                    readonly property real room: Math.min(centerY, systemTitle.y - centerY)
-                    readonly property real ringRadius: Math.max(1, Math.min(outerRadius, (room - nodeSize * 0.55) * 0.90))
-                    readonly property var camera: Relief.camera(yaw, pitch, width / 2, centerY, outerRadius,
-                        Math.max(1, room - logoMetrics.lineSpacing / 2), logoRelief.outline)
-                    readonly property var buffer: Relief.buffer(viewport.width, viewport.height,
+                    readonly property real room: Math.max(1, Math.min(centerY, viewport.height - centerY, width / 2))
+                    readonly property real ringRadius: Math.max(outerRadius, logoRelief.radius + nodeSize * 0.55)
+                    readonly property real cameraDistance: (ringRadius + nodeSize) * 8
+                    readonly property real frameScale: {
+                        const extent = ringRadius + nodeSize * 0.65;
+                        const projectedExtent = extent * cameraDistance / Math.sqrt(cameraDistance ** 2 - extent ** 2);
+                        return Math.min(1, room / projectedExtent);
+                    }
+                    readonly property var camera: Relief.camera(yaw, pitch, scene.width / 2, centerY / frameScale, cameraDistance)
+                    readonly property var buffer: Relief.buffer(scene.width, scene.height,
                         Math.max(1, cell.advanceWidth), Math.max(1, logoMetrics.lineSpacing),
-                        width / 2, centerY, columns, rows.length)
+                        scene.width / 2, centerY / frameScale, columns, rows.length)
                     readonly property color primary: Theme.m3Primary
                     readonly property color shadow: Qt.tint(Theme.m3Primary, Qt.alpha(Theme.m3Tertiary, 0.5))
 
                     readonly property bool moving: visible && !Config.reduceMotion && root.logo !== ""
                     property real phase: 0
-                    property real orbitPhase: 0
                     property int projectionRevision: 0
 
                     onCameraChanged: scheduleProjection()
@@ -352,7 +356,6 @@ Flickable {
                     onShadowChanged: glyphs.requestPaint()
                     onMovingChanged: glyphs.requestPaint()
                     onPhaseChanged: glyphs.requestPaint()
-                    onOrbitPhaseChanged: paintRings()
                     Component.onCompleted: scheduleProjection()
 
                     function scheduleProjection() {
@@ -376,14 +379,6 @@ Flickable {
                         from: 0
                         to: 2 * Math.PI
                         duration: 21000
-                        loops: Animation.Infinite
-                    }
-
-                    NumberAnimation on orbitPhase {
-                        running: diagram.visible && !Config.reduceMotion
-                        from: 0
-                        to: 2 * Math.PI
-                        duration: 84000
                         loops: Animation.Infinite
                     }
 
@@ -477,14 +472,19 @@ Flickable {
                         }
 
                         Item {
-                            anchors.fill: parent
+                            id: scene
 
-                            // Scale the projected scene without re-sampling its ASCII grid.
+                            width: viewport.width / diagram.frameScale
+                            height: viewport.height / diagram.frameScale
+                            x: viewport.width / 2 - diagram.camera.x
+                            y: diagram.centerY - diagram.camera.y
+
+                            // Frame the full scene before applying user zoom.
                             transform: Scale {
-                                origin.x: diagram.width / 2
-                                origin.y: diagram.centerY
-                                xScale: diagram.magnification
-                                yScale: diagram.magnification
+                                origin.x: diagram.camera.x
+                                origin.y: diagram.camera.y
+                                xScale: diagram.frameScale * diagram.magnification
+                                yScale: xScale
                             }
 
                             Repeater {
@@ -706,7 +706,7 @@ Flickable {
         readonly property color accent: root.ringColor(index)
         readonly property real lean: Math.PI / 6
         readonly property var plane: Relief.orbitPlane(index === 0 ? lean : -lean,
-            diagram.orbitPhase + (index === 1 ? lean : -lean), index === 1 ? -lean : lean)
+            spin + (index === 1 ? lean : -lean), index === 1 ? -lean : lean)
         readonly property int selectedIndex: wrapped(restingIndex)
         readonly property var selectedOption: entries[selectedIndex]
         property int restingIndex: 0
@@ -715,6 +715,9 @@ Flickable {
         readonly property color frontColor: Qt.alpha(orbitInk, 0.36 + 0.30 * activation)
         readonly property color rearColor: Qt.alpha(orbitInk, 0.15 + 0.51 * activation)
 
+        property real spin: 0
+
+        onSpinChanged: diagram.paintRings()
         onFrontColorChanged: diagram.paintRings()
         onRearColorChanged: diagram.paintRings()
         Behavior on activation {
@@ -722,6 +725,14 @@ Flickable {
                 duration: Config.reduceMotion ? 0 : Motion.slow
                 easing.type: Easing.InOutSine
             }
+        }
+
+        NumberAnimation on spin {
+            running: track.visible && !Config.reduceMotion
+            from: 0
+            to: track.index === 1 ? -2 * Math.PI : 2 * Math.PI
+            duration: [68000, 91000, 113000][track.index]
+            loops: Animation.Infinite
         }
 
         function paintOrbit(context, camera, buffer, foreground) {

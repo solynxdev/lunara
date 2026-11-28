@@ -55,12 +55,12 @@ function relief(rows, columns, advance, lineHeight) {
         }
     }
     if (count === 0 || advance <= 0 || lineHeight <= 0)
-        return { points: new Float32Array(0), outline: [] }
+        return { points: new Float32Array(0), radius: 0 }
 
     const deviation = Math.sqrt(Math.max(0, squares / count - (sum / count) ** 2))
     const maxDepth = advance * 2.57 * (1 + 2 * Math.max(0, 1 - deviation / 0.25))
     const points = []
-    const outline = []
+    let radius = 0
     const offsets = [-1 / 3, 0, 1 / 3]
     for (let row = 0; row < heights.length; row++) {
         let leftEdge = Infinity
@@ -103,33 +103,25 @@ function relief(rows, columns, advance, lineHeight) {
             const y = (rows.length / 2 - row) * lineHeight
             for (const edge of [leftEdge, rightEdge]) {
                 const x = (edge - columns / 2) * advance
-                outline.push([x, y, -rowDepth], [x, y, rowDepth],
-                    [x, y - lineHeight, -rowDepth], [x, y - lineHeight, rowDepth])
+                radius = Math.max(radius, Math.hypot(x, Math.max(Math.abs(y), Math.abs(y - lineHeight)), rowDepth))
             }
         }
     }
-    return { points: new Float32Array(points), outline: outline }
+    return { points: new Float32Array(points), radius: radius }
 }
 
-function camera(yaw, pitch, x, y, radius, logoRoom, outline) {
-    const sinPitch = Math.sin(pitch)
-    const distance = radius * 8
-    const view = {
+function camera(yaw, pitch, x, y, distance) {
+    return {
         cosYaw: Math.cos(yaw), sinYaw: Math.sin(yaw),
-        cosPitch: Math.cos(pitch), sinPitch: sinPitch,
-        x: x, y: y, distance: distance, zoom: 1
+        cosPitch: Math.cos(pitch), sinPitch: Math.sin(pitch),
+        x: x, y: y, distance: distance
     }
-    let logoExtent = 1
-    for (const point of outline)
-        logoExtent = Math.max(logoExtent, Math.abs(project(view, point[0], point[1], point[2]).y - y))
-    view.zoom = Math.min(1, logoRoom / logoExtent)
-    return view
 }
 
 function project(camera, x, y, z) {
     const rotatedZ = x * camera.sinYaw + z * camera.cosYaw
     const depth = rotatedZ * camera.cosPitch - y * camera.sinPitch
-    const scale = camera.distance / (camera.distance + depth) * camera.zoom
+    const scale = camera.distance / (camera.distance + depth)
     return {
         x: camera.x + (x * camera.cosYaw - z * camera.sinYaw) * scale,
         y: camera.y - (y * camera.cosPitch + rotatedZ * camera.sinPitch) * scale,
@@ -171,11 +163,15 @@ function buffer(width, height, advance, lineHeight, originX, originY, logoColumn
     }
 }
 
-function hidden(buffer, point, margin) {
+function depthAt(buffer, point) {
     const col = Math.floor((point.x - buffer.x) / buffer.advance)
     const row = Math.floor((point.y - buffer.y) / buffer.lineHeight)
     return col >= 0 && col < buffer.columns && row >= 0 && row < buffer.rows
-        && point.depth > buffer.depth[row * buffer.columns + col] + margin
+        ? buffer.depth[row * buffer.columns + col] : Infinity
+}
+
+function hidden(buffer, point, margin) {
+    return point.depth > depthAt(buffer, point) + margin
 }
 
 function rasterize(buffer, camera, points) {
@@ -188,7 +184,7 @@ function rasterize(buffer, camera, points) {
         const z = points[i + 2]
         const rotatedZ = x * sinYaw + z * cosYaw
         const viewZ = rotatedZ * cosPitch - y * sinPitch
-        const scale = camera.distance / (camera.distance + viewZ) * camera.zoom
+        const scale = camera.distance / (camera.distance + viewZ)
         const col = Math.floor((camera.x + (x * cosYaw - z * sinYaw) * scale - buffer.x) / advance)
         const row = Math.floor((camera.y - (y * cosPitch + rotatedZ * sinPitch) * scale - buffer.y) / lineHeight)
         if (col < 0 || row < 0 || col >= columns || row >= rows)
@@ -250,7 +246,7 @@ function paintOrbit(context, buffer, camera, radius, plane, frontColor, rearColo
             y: (previous.y + point.y) / 2,
             depth: (previous.depth + point.depth) / 2
         }
-        const visible = (midpoint.depth <= 0) === foreground && !hidden(buffer, midpoint, 1)
+        const visible = (midpoint.depth <= 0) === foreground && depthAt(buffer, midpoint) === Infinity
         if (visible) {
             if (!connected)
                 context.moveTo(previous.x, previous.y)
