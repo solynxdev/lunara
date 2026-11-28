@@ -335,11 +335,42 @@ Flickable {
                     readonly property color primary: Theme.m3Primary
                     readonly property color shadow: Qt.tint(Theme.m3Primary, Qt.alpha(Theme.m3Tertiary, 0.5))
 
-                    onCameraChanged: renderer.requestPaint()
-                    onLogoReliefChanged: renderer.requestPaint()
-                    onBufferChanged: renderer.requestPaint()
-                    onPrimaryChanged: renderer.requestPaint()
-                    onShadowChanged: renderer.requestPaint()
+                    readonly property bool moving: visible && !Config.reduceMotion && root.logo !== ""
+                    property real phase: 0
+                    property int projectionRevision: 0
+
+                    onCameraChanged: scheduleProjection()
+                    onLogoReliefChanged: scheduleProjection()
+                    onBufferChanged: scheduleProjection()
+                    onPrimaryChanged: glyphs.requestPaint()
+                    onShadowChanged: glyphs.requestPaint()
+                    onMovingChanged: glyphs.requestPaint()
+                    onPhaseChanged: glyphs.requestPaint()
+                    Component.onCompleted: scheduleProjection()
+
+                    function scheduleProjection() {
+                        Qt.callLater(updateProjection);
+                    }
+
+                    function updateProjection() {
+                        Relief.rasterize(buffer, camera, logoRelief.points);
+                        projectionRevision++;
+                        glyphs.requestPaint();
+                        paintRings();
+                    }
+
+                    function paintRings() {
+                        for (let i = 0; i < orbitLayers.count; i++)
+                            orbitLayers.itemAt(i)?.requestPaint();
+                    }
+
+                    NumberAnimation on phase {
+                        running: diagram.moving
+                        from: 0
+                        to: 2 * Math.PI
+                        duration: 21000
+                        loops: Animation.Infinite
+                    }
 
                     function resetView() {
                         if (Config.reduceMotion) {
@@ -365,24 +396,40 @@ Flickable {
                         text: "M"
                     }
 
+                    Repeater {
+                        id: orbitLayers
+                        model: [false, true]
+
+                        delegate: Canvas {
+                            required property bool modelData
+                            anchors.fill: parent
+                            z: modelData ? 2 : 0
+
+                            onAvailableChanged: if (available) requestPaint()
+                            onPaint: {
+                                const context = getContext("2d");
+                                context.clearRect(0, 0, width, height);
+                                if (diagram.projectionRevision === 0)
+                                    return;
+                                for (let i = 0; i < ringItems.count; i++)
+                                    ringItems.itemAt(i)?.paintOrbit(context, diagram.camera, diagram.buffer, modelData);
+                            }
+                        }
+                    }
+
                     Canvas {
-                        id: renderer
+                        id: glyphs
                         anchors.fill: parent
-                        property int frame: 0
+                        z: 1
 
                         onAvailableChanged: if (available) requestPaint()
                         onPaint: {
                             const context = getContext("2d");
                             context.clearRect(0, 0, width, height);
-                            const camera = diagram.camera;
-                            const buffer = diagram.buffer;
-                            Relief.rasterize(buffer, camera, diagram.logoRelief.points);
-                            for (let i = 0; i < ringItems.count; i++)
-                                ringItems.itemAt(i)?.paintOrbit(context, camera, buffer, false);
-                            Relief.paintLogo(context, buffer, diagram.logoSize, cell.font.family, diagram.primary, diagram.shadow);
-                            for (let i = 0; i < ringItems.count; i++)
-                                ringItems.itemAt(i)?.paintOrbit(context, camera, buffer, true);
-                            frame++;
+                            if (diagram.projectionRevision === 0)
+                                return;
+                            Relief.paintLogo(context, diagram.buffer, diagram.logoSize, cell.font.family,
+                                diagram.primary, diagram.shadow, diagram.phase, diagram.moving);
                         }
                     }
 
@@ -448,7 +495,7 @@ Flickable {
                         onItemAdded: (index, item) => {
                             if (index === 0 && !root.activeTrack)
                                 root.activeTrack = item;
-                            renderer.requestPaint();
+                            diagram.paintRings();
                         }
                         delegate: DeviceRing {
                             anchors.fill: parent
@@ -591,8 +638,8 @@ Flickable {
         property color frontColor: Qt.alpha(accent, selected ? 0.66 : 0.38)
         property color rearColor: Qt.alpha(accent, selected ? 0.42 : 0.23)
 
-        onFrontColorChanged: renderer.requestPaint()
-        onRearColorChanged: renderer.requestPaint()
+        onFrontColorChanged: diagram.paintRings()
+        onRearColorChanged: diagram.paintRings()
         Behavior on frontColor { ColorAnimation { duration: Motion.fast } }
         Behavior on rearColor { ColorAnimation { duration: Motion.fast } }
 
@@ -643,7 +690,7 @@ Flickable {
                 readonly property real angle: (index - spring.position.x) * track.increment + Math.PI / 2
                 readonly property var projected: Relief.orbit(diagram.camera, track.radius, track.orbitDepth, angle)
                 readonly property real depth: Util.clamp(0.5 + projected.depth / (2 * diagram.outerRadius), 0, 1)
-                readonly property bool behindLogo: renderer.frame > 0 && Relief.hidden(diagram.buffer, projected, track.nodeSize / 2)
+                readonly property bool behindLogo: diagram.projectionRevision > 0 && Relief.hidden(diagram.buffer, projected, track.nodeSize / 2)
                 visible: track.selected && !behindLogo
                 opacity: Util.clamp(1.10 - 0.66 * depth, 0, 1)
                 scale: projected.scale * (1 - 0.11 * depth)

@@ -197,19 +197,22 @@ function rasterize(buffer, camera, points) {
     }
 }
 
-function paintLogo(context, buffer, pixelSize, family, primary, shadow) {
+function paintLogo(context, buffer, pixelSize, family, primary, shadow, phase, moving) {
     context.font = pixelSize + 'px "' + family + '"'
     context.textAlign = "center"
     context.textBaseline = "middle"
     const { columns, rows, advance, lineHeight, depth, light } = buffer
+    const drift = moving ? pixelSize / 16 : 0
     for (let row = 0; row < rows; row++) {
         for (let col = 0; col < columns; col++) {
             const cell = row * columns + col
             if (depth[cell] === Infinity)
                 continue
             context.fillStyle = light[cell] < 4 ? shadow : primary
-            context.fillText(ramp[light[cell]], buffer.x + (col + 0.5) * advance,
-                buffer.y + (row + 0.5) * lineHeight)
+            const seed = (col * 7 + row * 11) % 29
+            const angle = moving ? phase * (4 + seed % 4) + seed * 2.39996 : 0
+            context.fillText(ramp[light[cell]], buffer.x + (col + 0.5) * advance + Math.cos(angle) * drift * 0.75,
+                buffer.y + (row + 0.5) * lineHeight + Math.sin(angle) * drift)
         }
     }
 }
