@@ -139,8 +139,8 @@ function project(camera, x, y, z) {
     }
 }
 
-function orbit(camera, radius, depth, angle) {
-    return project(camera, radius * Math.cos(angle), 0, -depth * Math.sin(angle))
+function orbit(camera, radius, angle) {
+    return project(camera, radius * Math.cos(angle), 0, -radius * Math.sin(angle))
 }
 
 function buffer(width, height, advance, lineHeight, originX, originY, logoColumns, logoRows) {
@@ -223,17 +223,17 @@ function paintLogo(context, buffer, pixelSize, family, primary, shadow, phase, m
     context.globalAlpha = 1
 }
 
-function paintOrbit(context, buffer, camera, radius, depth, frontColor, rearColor, active, foreground) {
+function paintOrbit(context, buffer, camera, radius, frontColor, rearColor, active, foreground) {
     const segments = 128
     const step = 2 * Math.PI / segments
     context.strokeStyle = foreground ? frontColor : rearColor
     context.lineWidth = active && foreground ? 2 : 1
     context.beginPath()
-    let previous = orbit(camera, radius, depth, 0)
+    let previous = orbit(camera, radius, 0)
     let connected = false
     for (let i = 1; i <= segments; i++) {
-        const point = orbit(camera, radius, depth, step * i)
-        const midpoint = orbit(camera, radius, depth, step * (i - 0.5))
+        const point = orbit(camera, radius, step * i)
+        const midpoint = orbit(camera, radius, step * (i - 0.5))
         const visible = (midpoint.depth <= 0) === foreground && !hidden(buffer, midpoint, 1)
         if (visible) {
             if (!connected)

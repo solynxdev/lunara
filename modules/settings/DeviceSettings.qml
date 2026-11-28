@@ -489,7 +489,7 @@ Flickable {
                                     return;
                                 const angle = startYaw + activeTranslation.x * 0.009;
                                 diagram.yaw = Math.atan2(Math.sin(angle), Math.cos(angle));
-                                diagram.pitch = Util.clamp(startPitch + activeTranslation.y * 0.009, -1.40, 1.40);
+                                diagram.pitch = Util.clamp(startPitch + activeTranslation.y * 0.009, -Math.PI / 2, Math.PI / 2);
                             }
                         }
 
@@ -504,7 +504,6 @@ Flickable {
                             delegate: DeviceRing {
                                 anchors.fill: parent
                                 radius: diagram.outerRadius * (1 - 0.175 * index)
-                                orbitDepth: diagram.outerRadius * (1 - 0.29 * index)
                                 nodeSize: diagram.nodeSize
                                 z: selected ? 3 : 2
                             }
@@ -661,7 +660,6 @@ Flickable {
         required property int index
         required property var modelData
         required property real radius
-        required property real orbitDepth
         required property real nodeSize
         readonly property var entries: modelData.entries
         readonly property int count: entries.length
@@ -680,10 +678,10 @@ Flickable {
         Behavior on rearColor { ColorAnimation { duration: Motion.fast } }
 
         function paintOrbit(context, camera, buffer, foreground) {
-            Relief.paintOrbit(context, buffer, camera, radius, orbitDepth, frontColor, rearColor, selected, foreground);
+            Relief.paintOrbit(context, buffer, camera, radius, frontColor, rearColor, selected, foreground);
             if (selected || !foreground)
                 return;
-            const marker = Relief.orbit(camera, radius, orbitDepth, Math.PI / 2);
+            const marker = Relief.orbit(camera, radius, Math.PI / 2);
             if (!Relief.hidden(buffer, marker, 1)) {
                 context.beginPath();
                 context.fillStyle = Qt.alpha(accent, 0.6);
@@ -724,7 +722,7 @@ Flickable {
                 required property var modelData
                 readonly property bool current: track.selectedIndex === index
                 readonly property real angle: (index - spring.position.x) * track.increment + Math.PI / 2
-                readonly property var projected: Relief.orbit(diagram.camera, track.radius, track.orbitDepth, angle)
+                readonly property var projected: Relief.orbit(diagram.camera, track.radius, angle)
                 readonly property real depth: Util.clamp(0.5 + projected.depth / (2 * diagram.outerRadius), 0, 1)
                 readonly property bool behindLogo: diagram.projectionRevision > 0 && Relief.hidden(diagram.buffer, projected, track.nodeSize / 2)
                 visible: track.selected && !behindLogo
