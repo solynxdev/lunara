@@ -111,7 +111,7 @@ function relief(rows, columns, advance, lineHeight) {
     return { points: new Float32Array(points), outline: outline }
 }
 
-function camera(yaw, pitch, x, y, radius, orbitRoom, logoRoom, outline) {
+function camera(yaw, pitch, x, y, radius, orbitRoom, logoRoom, outline, magnification) {
     const sinPitch = Math.sin(pitch)
     const distance = radius * 8
     const verticalExtent = radius * Math.abs(sinPitch) * distance / (distance - radius)
@@ -123,7 +123,7 @@ function camera(yaw, pitch, x, y, radius, orbitRoom, logoRoom, outline) {
     let logoExtent = 1
     for (const point of outline)
         logoExtent = Math.max(logoExtent, Math.abs(project(view, point[0], point[1], point[2]).y - y))
-    view.zoom = Math.min(1, orbitRoom / Math.max(1, verticalExtent), logoRoom / logoExtent)
+    view.zoom = magnification * Math.min(1, orbitRoom / Math.max(1, verticalExtent), logoRoom / logoExtent)
     return view
 }
 
@@ -143,9 +143,12 @@ function orbit(camera, radius, depth, angle) {
     return project(camera, radius * Math.cos(angle), 0, -depth * Math.sin(angle))
 }
 
-function buffer(width, height, advance, lineHeight, originX, originY) {
-    const columns = Math.ceil(width / advance) + 2
-    const rows = Math.ceil(height / lineHeight) + 2
+function buffer(width, height, advance, lineHeight, originX, originY, logoColumns, logoRows) {
+    const minColumns = Math.ceil(width / advance) + 2
+    const minRows = Math.ceil(height / lineHeight) + 2
+    // Center the sampling cells on the source glyphs when viewed head-on.
+    const columns = minColumns + Math.abs(minColumns - logoColumns) % 2
+    const rows = minRows + Math.abs(minRows - logoRows) % 2
     return {
         columns: columns, rows: rows,
         x: originX - columns * advance / 2, y: originY - rows * lineHeight / 2,

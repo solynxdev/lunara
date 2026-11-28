@@ -316,7 +316,10 @@ Flickable {
                     readonly property real entryPitch: Math.asin(0.22)
                     property real yaw: 0
                     property real pitch: entryPitch
-                    readonly property bool rotated: Math.abs(yaw) > 0.01 || Math.abs(pitch - entryPitch) > 0.01
+                    property real zoomTarget: 1
+                    property real magnification: zoomTarget
+                    readonly property bool adjusted: Math.abs(yaw) > 0.01 || Math.abs(pitch - entryPitch) > 0.01
+                        || Math.abs(zoomTarget - 1) > 0.001 || Math.abs(magnification - 1) > 0.001
                     readonly property var rows: root.logo.split("\n").map(row => Array.from(row))
                     readonly property int columns: Math.max(1, ...rows.map(row => row.length))
                     readonly property real logoWidth: Math.min(292, width * 0.78)
@@ -329,9 +332,11 @@ Flickable {
                     readonly property var logoRelief: Relief.relief(rows, columns, cell.advanceWidth, logoMetrics.lineSpacing)
                     readonly property real room: Math.min(centerY, systemTitle.y - centerY)
                     readonly property var camera: Relief.camera(yaw, pitch, width / 2, centerY, outerRadius,
-                        Math.max(1, room - nodeSize / 2), Math.max(1, room - logoMetrics.lineSpacing / 2), logoRelief.outline)
-                    readonly property var buffer: Relief.buffer(width, height, Math.max(1, cell.advanceWidth),
-                        Math.max(1, logoMetrics.lineSpacing), width / 2, centerY)
+                        Math.max(1, room - nodeSize / 2), Math.max(1, room - logoMetrics.lineSpacing / 2),
+                        logoRelief.outline, magnification)
+                    readonly property var buffer: Relief.buffer(viewport.width, viewport.height,
+                        Math.max(1, cell.advanceWidth * magnification), Math.max(1, logoMetrics.lineSpacing * magnification),
+                        width / 2, centerY, columns, rows.length)
                     readonly property color primary: Theme.m3Primary
                     readonly property color shadow: Qt.tint(Theme.m3Primary, Qt.alpha(Theme.m3Tertiary, 0.5))
 
@@ -373,11 +378,19 @@ Flickable {
                     }
 
                     function resetView() {
+                        zoomTarget = 1;
                         if (Config.reduceMotion) {
                             yaw = 0;
                             pitch = entryPitch;
                         } else {
                             reset.restart();
+                        }
+                    }
+
+                    Behavior on magnification {
+                        NumberAnimation {
+                            duration: Config.reduceMotion ? 0 : Motion.fast
+                            easing.type: Motion.easeOut
                         }
                     }
 
@@ -396,14 +409,53 @@ Flickable {
                         text: "M"
                     }
 
-                    Repeater {
-                        id: orbitLayers
-                        model: [false, true]
+                    Item {
+                        id: viewport
+                        width: parent.width
+                        height: Math.max(0, Math.min(parent.height, systemTitle.y - Theme.gap / 2))
+                        clip: true
 
-                        delegate: Canvas {
-                            required property bool modelData
+                        WheelHandler {
+                            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+                            orientation: Qt.Vertical
+                            onWheel: event => {
+                                const steps = event.pixelDelta.y ? event.pixelDelta.y / 80 : event.angleDelta.y / 120;
+                                if (steps === 0) {
+                                    event.accepted = false;
+                                    return;
+                                }
+                                diagram.zoomTarget = Util.clamp(diagram.zoomTarget * Math.pow(1.12, steps), 0.55, 1.6);
+                                event.accepted = true;
+                            }
+                        }
+
+                        Repeater {
+                            id: orbitLayers
+                            model: [false, true]
+
+                            delegate: Canvas {
+                                required property bool modelData
+                                anchors.fill: parent
+                                z: modelData ? 2 : 0
+
+                                onAvailableChanged: if (available) requestPaint()
+                                onPaint: {
+                                    const context = getContext("2d");
+                                    context.clearRect(0, 0, width, height);
+                                    if (diagram.projectionRevision === 0)
+                                        return;
+                                    for (let i = 0; i < ringItems.count; i++)
+                                        ringItems.itemAt(i)?.paintOrbit(context, diagram.camera, diagram.buffer, modelData);
+                                }
+                            }
+                        }
+
+                        Canvas {
+                            id: glyphs
                             anchors.fill: parent
-                            z: modelData ? 2 : 0
+                            z: 1
+                            layer.enabled: root.logo !== "" && GraphicsInfo.api !== GraphicsInfo.Software
+                            layer.effect: ArtworkBloom {}
 
                             onAvailableChanged: if (available) requestPaint()
                             onPaint: {
@@ -411,52 +463,51 @@ Flickable {
                                 context.clearRect(0, 0, width, height);
                                 if (diagram.projectionRevision === 0)
                                     return;
-                                for (let i = 0; i < ringItems.count; i++)
-                                    ringItems.itemAt(i)?.paintOrbit(context, diagram.camera, diagram.buffer, modelData);
+                                Relief.paintLogo(context, diagram.buffer, diagram.logoSize * diagram.magnification, cell.font.family,
+                                    diagram.primary, diagram.shadow, diagram.phase, diagram.moving);
                             }
                         }
-                    }
 
-                    Canvas {
-                        id: glyphs
-                        anchors.fill: parent
-                        z: 1
-                        layer.enabled: root.logo !== "" && GraphicsInfo.api !== GraphicsInfo.Software
-                        layer.effect: ArtworkBloom {}
+                        HoverHandler { cursorShape: orbitDrag.active ? Qt.ClosedHandCursor : Qt.OpenHandCursor }
+                        DragHandler {
+                            id: orbitDrag
+                            target: null
+                            acceptedButtons: Qt.LeftButton
+                            cursorShape: Qt.ClosedHandCursor
+                            property real startYaw
+                            property real startPitch
 
-                        onAvailableChanged: if (available) requestPaint()
-                        onPaint: {
-                            const context = getContext("2d");
-                            context.clearRect(0, 0, width, height);
-                            if (diagram.projectionRevision === 0)
-                                return;
-                            Relief.paintLogo(context, diagram.buffer, diagram.logoSize, cell.font.family,
-                                diagram.primary, diagram.shadow, diagram.phase, diagram.moving);
-                        }
-                    }
-
-                    HoverHandler { cursorShape: orbitDrag.active ? Qt.ClosedHandCursor : Qt.OpenHandCursor }
-                    DragHandler {
-                        id: orbitDrag
-                        target: null
-                        acceptedButtons: Qt.LeftButton
-                        cursorShape: Qt.ClosedHandCursor
-                        property real startYaw
-                        property real startPitch
-
-                        onActiveChanged: {
-                            if (active) {
-                                reset.stop();
-                                startYaw = diagram.yaw;
-                                startPitch = diagram.pitch;
+                            onActiveChanged: {
+                                if (active) {
+                                    reset.stop();
+                                    startYaw = diagram.yaw;
+                                    startPitch = diagram.pitch;
+                                }
+                            }
+                            onActiveTranslationChanged: {
+                                if (!active)
+                                    return;
+                                const angle = startYaw + activeTranslation.x * 0.009;
+                                diagram.yaw = Math.atan2(Math.sin(angle), Math.cos(angle));
+                                diagram.pitch = Util.clamp(startPitch + activeTranslation.y * 0.009, -1.40, 1.40);
                             }
                         }
-                        onActiveTranslationChanged: {
-                            if (!active)
-                                return;
-                            const angle = startYaw + activeTranslation.x * 0.009;
-                            diagram.yaw = Math.atan2(Math.sin(angle), Math.cos(angle));
-                            diagram.pitch = Util.clamp(startPitch + activeTranslation.y * 0.009, -1.40, 1.40);
+
+                        Repeater {
+                            id: ringItems
+                            model: root.rings
+                            onItemAdded: (index, item) => {
+                                if (index === 0 && !root.activeTrack)
+                                    root.activeTrack = item;
+                                diagram.paintRings();
+                            }
+                            delegate: DeviceRing {
+                                anchors.fill: parent
+                                radius: diagram.outerRadius * (1 - 0.175 * index)
+                                orbitDepth: diagram.outerRadius * (1 - 0.29 * index)
+                                nodeSize: diagram.nodeSize
+                                z: selected ? 3 : 2
+                            }
                         }
                     }
 
@@ -480,32 +531,15 @@ Flickable {
                         anchors.top: parent.top
                         anchors.right: parent.right
                         z: 5
-                        opacity: diagram.rotated ? 1 : 0
+                        opacity: diagram.adjusted ? 1 : 0
                         visible: opacity > 0
-                        enabled: diagram.rotated
+                        enabled: diagram.adjusted
                         glyph: "\uf2ea"
                         Accessible.name: "Reset camera"
                         Controls.ToolTip.visible: hovered
                         Controls.ToolTip.text: "Reset camera"
                         onClicked: diagram.resetView()
                         Behavior on opacity { NumberAnimation { duration: Config.reduceMotion ? 0 : Motion.fast } }
-                    }
-
-                    Repeater {
-                        id: ringItems
-                        model: root.rings
-                        onItemAdded: (index, item) => {
-                            if (index === 0 && !root.activeTrack)
-                                root.activeTrack = item;
-                            diagram.paintRings();
-                        }
-                        delegate: DeviceRing {
-                            anchors.fill: parent
-                            radius: diagram.outerRadius * (1 - 0.175 * index)
-                            orbitDepth: diagram.outerRadius * (1 - 0.29 * index)
-                            nodeSize: diagram.nodeSize
-                            z: selected ? 3 : 2
-                        }
                     }
                 }
 
