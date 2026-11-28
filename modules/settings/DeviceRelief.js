@@ -111,7 +111,7 @@ function relief(rows, columns, advance, lineHeight) {
     return { points: new Float32Array(points), outline: outline }
 }
 
-function camera(yaw, pitch, x, y, radius, orbitRoom, logoRoom, outline, magnification) {
+function camera(yaw, pitch, x, y, radius, orbitRoom, logoRoom, outline) {
     const sinPitch = Math.sin(pitch)
     const distance = radius * 8
     const verticalExtent = radius * Math.abs(sinPitch) * distance / (distance - radius)
@@ -123,7 +123,7 @@ function camera(yaw, pitch, x, y, radius, orbitRoom, logoRoom, outline, magnific
     let logoExtent = 1
     for (const point of outline)
         logoExtent = Math.max(logoExtent, Math.abs(project(view, point[0], point[1], point[2]).y - y))
-    view.zoom = magnification * Math.min(1, orbitRoom / Math.max(1, verticalExtent), logoRoom / logoExtent)
+    view.zoom = Math.min(1, orbitRoom / Math.max(1, verticalExtent), logoRoom / logoExtent)
     return view
 }
 

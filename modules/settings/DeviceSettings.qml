@@ -333,9 +333,9 @@ Flickable {
                     readonly property real room: Math.min(centerY, systemTitle.y - centerY)
                     readonly property var camera: Relief.camera(yaw, pitch, width / 2, centerY, outerRadius,
                         Math.max(1, room - nodeSize / 2), Math.max(1, room - logoMetrics.lineSpacing / 2),
-                        logoRelief.outline, magnification)
+                        logoRelief.outline)
                     readonly property var buffer: Relief.buffer(viewport.width, viewport.height,
-                        Math.max(1, cell.advanceWidth * magnification), Math.max(1, logoMetrics.lineSpacing * magnification),
+                        Math.max(1, cell.advanceWidth), Math.max(1, logoMetrics.lineSpacing),
                         width / 2, centerY, columns, rows.length)
                     readonly property color primary: Theme.m3Primary
                     readonly property color shadow: Qt.tint(Theme.m3Primary, Qt.alpha(Theme.m3Tertiary, 0.5))
@@ -429,45 +429,6 @@ Flickable {
                             }
                         }
 
-                        Repeater {
-                            id: orbitLayers
-                            model: [false, true]
-
-                            delegate: Canvas {
-                                required property bool modelData
-                                anchors.fill: parent
-                                z: modelData ? 2 : 0
-
-                                onAvailableChanged: if (available) requestPaint()
-                                onPaint: {
-                                    const context = getContext("2d");
-                                    context.clearRect(0, 0, width, height);
-                                    if (diagram.projectionRevision === 0)
-                                        return;
-                                    for (let i = 0; i < ringItems.count; i++)
-                                        ringItems.itemAt(i)?.paintOrbit(context, diagram.camera, diagram.buffer, modelData);
-                                }
-                            }
-                        }
-
-                        Canvas {
-                            id: glyphs
-                            anchors.fill: parent
-                            z: 1
-                            layer.enabled: root.logo !== "" && GraphicsInfo.api !== GraphicsInfo.Software
-                            layer.effect: ArtworkBloom {}
-
-                            onAvailableChanged: if (available) requestPaint()
-                            onPaint: {
-                                const context = getContext("2d");
-                                context.clearRect(0, 0, width, height);
-                                if (diagram.projectionRevision === 0)
-                                    return;
-                                Relief.paintLogo(context, diagram.buffer, diagram.logoSize * diagram.magnification, cell.font.family,
-                                    diagram.primary, diagram.shadow, diagram.phase, diagram.moving);
-                            }
-                        }
-
                         HoverHandler { cursorShape: orbitDrag.active ? Qt.ClosedHandCursor : Qt.OpenHandCursor }
                         DragHandler {
                             id: orbitDrag
@@ -493,19 +454,70 @@ Flickable {
                             }
                         }
 
-                        Repeater {
-                            id: ringItems
-                            model: root.rings
-                            onItemAdded: (index, item) => {
-                                if (index === 0 && !root.activeTrack)
-                                    root.activeTrack = item;
-                                diagram.paintRings();
+                        Item {
+                            anchors.fill: parent
+
+                            // Scale the projected scene without re-sampling its ASCII grid.
+                            transform: Scale {
+                                origin.x: diagram.width / 2
+                                origin.y: diagram.centerY
+                                xScale: diagram.magnification
+                                yScale: diagram.magnification
                             }
-                            delegate: DeviceRing {
+
+                            Repeater {
+                                id: orbitLayers
+                                model: [false, true]
+
+                                delegate: Canvas {
+                                    required property bool modelData
+                                    anchors.fill: parent
+                                    z: modelData ? 2 : 0
+
+                                    onAvailableChanged: if (available) requestPaint()
+                                    onPaint: {
+                                        const context = getContext("2d");
+                                        context.clearRect(0, 0, width, height);
+                                        if (diagram.projectionRevision === 0)
+                                            return;
+                                        for (let i = 0; i < ringItems.count; i++)
+                                            ringItems.itemAt(i)?.paintOrbit(context, diagram.camera, diagram.buffer, modelData);
+                                    }
+                                }
+                            }
+
+                            Canvas {
+                                id: glyphs
                                 anchors.fill: parent
-                                radius: diagram.outerRadius * (1 - 0.175 * index)
-                                nodeSize: diagram.nodeSize
-                                z: selected ? 3 : 2
+                                z: 1
+                                layer.enabled: root.logo !== "" && GraphicsInfo.api !== GraphicsInfo.Software
+                                layer.effect: ArtworkBloom {}
+
+                                onAvailableChanged: if (available) requestPaint()
+                                onPaint: {
+                                    const context = getContext("2d");
+                                    context.clearRect(0, 0, width, height);
+                                    if (diagram.projectionRevision === 0)
+                                        return;
+                                    Relief.paintLogo(context, diagram.buffer, diagram.logoSize, cell.font.family,
+                                        diagram.primary, diagram.shadow, diagram.phase, diagram.moving);
+                                }
+                            }
+
+                            Repeater {
+                                id: ringItems
+                                model: root.rings
+                                onItemAdded: (index, item) => {
+                                    if (index === 0 && !root.activeTrack)
+                                        root.activeTrack = item;
+                                    diagram.paintRings();
+                                }
+                                delegate: DeviceRing {
+                                    anchors.fill: parent
+                                    radius: diagram.outerRadius * (1 - 0.175 * index)
+                                    nodeSize: diagram.nodeSize
+                                    z: selected ? 3 : 2
+                                }
                             }
                         }
                     }
