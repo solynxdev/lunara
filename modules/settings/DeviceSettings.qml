@@ -7,6 +7,7 @@ import Quickshell.Services.UPower
 import QtQuick
 import QtQuick.Controls as Controls
 import QtQuick.Layouts
+import QtQuick.Shapes
 
 Flickable {
     id: root
@@ -305,18 +306,23 @@ Flickable {
                     id: diagram
 
                     Layout.fillWidth: true
-                    Layout.preferredHeight: Math.max(185, Math.min(384, width))
-                    readonly property real size: Math.min(width, height)
-                    readonly property real outerRadius: Math.max(1, size / 2 - 22)
-                    readonly property real ringGap: outerRadius * 0.245
-                    readonly property real nodeSize: Util.clamp(ringGap - 8, 16, 32)
+                    Layout.preferredHeight: Math.max(185, 2 * padding + Math.min(384 - 2 * padding,
+                        (width - 2 * padding) * verticalScale))
+                    readonly property real verticalScale: 0.74
+                    readonly property real padding: 22
+                    readonly property real outerRadius: Math.max(1, Math.min(width / 2 - padding,
+                        (height / 2 - padding) / verticalScale))
+                    readonly property real ringGap: outerRadius * 0.175
+                    readonly property real innerRadius: outerRadius - (root.rings.length - 1) * ringGap
+                    readonly property real nodeSize: Util.clamp(ringGap * verticalScale - 3, 13, 27)
+                    readonly property real labelSpace: systemTitle.implicitHeight + Theme.spaceXSmall
 
                     Item {
                         id: artwork
                         anchors.centerIn: parent
-                        width: diagram.outerRadius * 0.78
+                        width: diagram.outerRadius * 0.96
                         height: mark.implicitHeight
-                        anchors.verticalCenterOffset: -9
+                        anchors.verticalCenterOffset: -diagram.labelSpace / 2
                         visible: root.logo !== ""
                         readonly property var rows: root.logo.split("\n")
                         readonly property int columns: Math.max(...rows.map(row => row.length))
@@ -349,8 +355,14 @@ Flickable {
                             textFormat: Text.PlainText
                             font.family: Theme.monoFont
                             lineHeightMode: Text.FixedHeight
-                            lineHeight: font.pixelSize + 1
-                            font.pixelSize: Math.min(9, Math.max(3, Math.floor(artwork.width / (artwork.columns * 0.62))))
+                            lineHeight: font.pixelSize + 0.25
+                            font.pixelSize: {
+                                const availableHeight = 2 * diagram.innerRadius * diagram.verticalScale
+                                    - diagram.nodeSize - diagram.labelSpace - Theme.spaceXSmall;
+                                const widthLimit = artwork.width / (Math.max(1, artwork.columns) * 0.62);
+                                return Math.max(3, Math.min(11, Math.floor(widthLimit),
+                                    Math.floor(availableHeight / artwork.rows.length - 0.25)));
+                            }
                             color: Theme.m3Primary
                         }
 
@@ -392,6 +404,7 @@ Flickable {
                     }
 
                     Text {
+                        id: systemTitle
                         anchors.horizontalCenter: parent.horizontalCenter
                         y: artwork.y + artwork.height + Theme.spaceXSmall
                         width: Math.min(parent.width, diagram.outerRadius * 0.87)
@@ -402,7 +415,7 @@ Flickable {
                         color: Theme.m3OnSurface
                         font.family: Theme.font
                         font.weight: Theme.weightMedium
-                        font.pixelSize: diagram.size >= 290 ? Theme.labelSize : Theme.captionSize
+                        font.pixelSize: diagram.width >= 290 ? Theme.labelSize : Theme.captionSize
                     }
 
                     Repeater {
@@ -416,6 +429,7 @@ Flickable {
                             anchors.fill: parent
                             radius: diagram.outerRadius - index * diagram.ringGap
                             spacing: diagram.ringGap
+                            verticalScale: diagram.verticalScale
                             nodeSize: diagram.nodeSize
                         }
                     }
@@ -538,7 +552,9 @@ Flickable {
         required property var modelData
         required property real radius
         required property real spacing
+        required property real verticalScale
         required property real nodeSize
+        readonly property real verticalRadius: radius * verticalScale
         readonly property var entries: modelData.entries
         readonly property int count: entries.length
         readonly property real increment: 2 * Math.PI / count
@@ -553,8 +569,10 @@ Flickable {
         property bool dragCanceled: false
         containmentMask: QtObject {
             function contains(point: point): bool {
-                const r = Math.hypot(point.x - track.width / 2, point.y - track.height / 2);
-                return Math.abs(r - track.radius) <= Math.min(track.spacing / 2, Math.max(track.nodeSize / 2, 9));
+                const offset = track.unproject(point);
+                const radius = Math.hypot(offset.x, offset.y);
+                return Math.abs(radius - track.radius) <= Math.min(track.spacing / 2,
+                    Math.max(track.nodeSize / 2, 9) / track.verticalScale);
             }
         }
 
@@ -568,13 +586,19 @@ Flickable {
             root.activeTrack = track;
         }
 
+        function unproject(point) {
+            return Qt.point(point.x - width / 2, (point.y - height / 2) / verticalScale);
+        }
+
         function angleAt(point) {
-            return Math.atan2(point.y - height / 2, point.x - width / 2);
+            const offset = unproject(point);
+            return Math.atan2(offset.y, offset.x);
         }
 
         function updateDrag(point) {
-            const angle = angleAt(point);
-            if (Math.hypot(point.x - width / 2, point.y - height / 2) < radius / 3) {
+            const offset = unproject(point);
+            const angle = Math.atan2(offset.y, offset.x);
+            if (Math.hypot(offset.x, offset.y) < radius / 3) {
                 hasAngle = false;
                 return;
             }
@@ -595,16 +619,25 @@ Flickable {
             tolerance: 0.008
         }
 
-        Rectangle {
-            anchors.centerIn: parent
-            width: 2 * track.radius
-            height: width
-            radius: width / 2
-            color: "transparent"
-            border.width: track.selected ? 2 : 1
-            border.color: Qt.alpha(track.accent, track.selected ? 0.6 : 0.33)
-            antialiasing: true
-            Behavior on border.color { ColorAnimation { duration: Motion.fast } }
+        Shape {
+            anchors.fill: parent
+            preferredRendererType: Shape.CurveRenderer
+
+            ShapePath {
+                fillColor: "transparent"
+                strokeWidth: track.selected ? 2 : 1
+                strokeColor: Qt.alpha(track.accent, track.selected ? 0.6 : 0.33)
+                Behavior on strokeColor { ColorAnimation { duration: Motion.fast } }
+
+                PathAngleArc {
+                    centerX: track.width / 2
+                    centerY: track.height / 2
+                    radiusX: track.radius
+                    radiusY: track.verticalRadius
+                    startAngle: 0
+                    sweepAngle: 360
+                }
+            }
         }
 
         DragHandler {
@@ -645,7 +678,7 @@ Flickable {
                 width: track.nodeSize
                 height: width
                 x: track.width / 2 + track.radius * Math.cos(angle) - width / 2
-                y: track.height / 2 + track.radius * Math.sin(angle) - height / 2
+                y: track.height / 2 + track.verticalRadius * Math.sin(angle) - height / 2
                 hoverEnabled: true
                 text: modelData.label
                 Accessible.name: track.modelData.title + ", " + text
