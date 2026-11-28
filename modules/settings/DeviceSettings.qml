@@ -7,7 +7,7 @@ import Quickshell.Services.UPower
 import QtQuick
 import QtQuick.Controls as Controls
 import QtQuick.Layouts
-import QtQuick.Shapes
+import "DeviceRelief.js" as Relief
 
 Flickable {
     id: root
@@ -308,149 +308,115 @@ Flickable {
                     Layout.fillWidth: true
                     Layout.preferredHeight: Util.clamp(width * 0.88, 220, 390)
                     readonly property real outerRadius: Math.max(1, width / 2 - Theme.spaceLarge)
-                    readonly property real outerDepth: outerRadius * 0.22
+                    objectName: "deviceOrbit"
+                    clip: true
                     readonly property real centerY: (height - labelSpace) / 2
                     readonly property real nodeSize: Util.clamp(width * 0.066, 18, 29)
                     readonly property real labelSpace: systemTitle.implicitHeight + Theme.gap
+                    readonly property real entryPitch: Math.asin(0.22)
+                    property real yaw: 0
+                    property real pitch: entryPitch
+                    readonly property bool rotated: Math.abs(yaw) > 0.01 || Math.abs(pitch - entryPitch) > 0.01
+                    readonly property var rows: root.logo.split("\n").map(row => Array.from(row))
+                    readonly property int columns: Math.max(1, ...rows.map(row => row.length))
+                    readonly property real logoWidth: Math.min(292, width * 0.78)
+                    readonly property int logoSize: {
+                        const widthLimit = logoWidth / (columns * 0.62);
+                        const heightLimit = (height - labelSpace - 2 * Theme.gap)
+                            / (rows.length * fontReference.lineSpacing / fontReference.font.pixelSize);
+                        return Math.max(3, Math.min(15, Math.floor(Math.min(widthLimit, heightLimit))));
+                    }
+                    readonly property var logoRelief: Relief.relief(rows, columns, cell.advanceWidth, logoMetrics.lineSpacing)
+                    readonly property real room: Math.min(centerY, systemTitle.y - centerY)
+                    readonly property var camera: Relief.camera(yaw, pitch, width / 2, centerY, outerRadius,
+                        Math.max(1, room - nodeSize / 2), Math.max(1, room - logoMetrics.lineSpacing / 2), logoRelief.outline)
+                    readonly property var buffer: Relief.buffer(width, height, Math.max(1, cell.advanceWidth),
+                        Math.max(1, logoMetrics.lineSpacing), width / 2, centerY)
+                    readonly property color primary: Theme.m3Primary
+                    readonly property color shadow: Qt.tint(Theme.m3Primary, Qt.alpha(Theme.m3Tertiary, 0.5))
 
-                    function ringAt(point) {
-                        if (root.activeTrack?.nodeAt(point))
-                            return root.activeTrack;
-                        let nearest = null;
-                        let distance = Math.max(12, nodeSize / 2);
-                        for (let index = 0; index < ringItems.count; index++) {
-                            const ring = ringItems.itemAt(index);
-                            const nextDistance = ring?.distanceTo(point) ?? Infinity;
-                            if (nextDistance < distance) {
-                                nearest = ring;
-                                distance = nextDistance;
-                            }
+                    onCameraChanged: renderer.requestPaint()
+                    onLogoReliefChanged: renderer.requestPaint()
+                    onBufferChanged: renderer.requestPaint()
+                    onPrimaryChanged: renderer.requestPaint()
+                    onShadowChanged: renderer.requestPaint()
+
+                    function resetView() {
+                        if (Config.reduceMotion) {
+                            yaw = 0;
+                            pitch = entryPitch;
+                        } else {
+                            reset.restart();
                         }
-                        return nearest;
                     }
 
-                    Item {
-                        id: artwork
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        y: diagram.centerY - height / 2
-                        width: Math.min(292, diagram.width * 0.78)
-                        height: mark.implicitHeight
-                        z: 1
-                        visible: root.logo !== ""
-                        readonly property var rows: root.logo.split("\n")
-                        readonly property int columns: Math.max(...rows.map(row => row.length))
-                        readonly property real lineHeight: logoMetrics.lineSpacing
-                        readonly property bool moving: visible && !Config.reduceMotion
-                        property real phase: 0
-                        readonly property var glyphs: {
-                            const items = [];
-                            rows.forEach((row, y) => {
-                                for (let x = 0; x < row.length; ++x)
-                                    if (row[x] !== " ")
-                                        items.push({ text: row[x], x, y, seed: (7 * x + 11 * y) % 29 });
-                            });
-                            return items;
+                    ParallelAnimation {
+                        id: reset
+                        NumberAnimation { target: diagram; property: "yaw"; to: 0; duration: Motion.slow; easing.type: Motion.easeOut }
+                        NumberAnimation { target: diagram; property: "pitch"; to: diagram.entryPitch; duration: Motion.slow; easing.type: Motion.easeOut }
+                    }
+
+                    FontMetrics { id: fontReference; font.family: Theme.monoFont; font.pixelSize: 100 }
+                    FontMetrics { id: logoMetrics; font: cell.font }
+                    TextMetrics {
+                        id: cell
+                        font.family: Theme.monoFont
+                        font.pixelSize: diagram.logoSize
+                        text: "M"
+                    }
+
+                    Canvas {
+                        id: renderer
+                        anchors.fill: parent
+                        property int frame: 0
+
+                        onAvailableChanged: if (available) requestPaint()
+                        onPaint: {
+                            const context = getContext("2d");
+                            context.clearRect(0, 0, width, height);
+                            const camera = diagram.camera;
+                            const buffer = diagram.buffer;
+                            Relief.rasterize(buffer, camera, diagram.logoRelief.points);
+                            for (let i = 0; i < ringItems.count; i++)
+                                ringItems.itemAt(i)?.paintOrbit(context, camera, buffer, false);
+                            Relief.paintLogo(context, buffer, diagram.logoSize, cell.font.family, diagram.primary, diagram.shadow);
+                            for (let i = 0; i < ringItems.count; i++)
+                                ringItems.itemAt(i)?.paintOrbit(context, camera, buffer, true);
+                            frame++;
                         }
+                    }
 
-                        NumberAnimation on phase {
-                            running: artwork.moving
-                            from: 0
-                            to: 2 * Math.PI
-                            duration: 32000
-                            loops: Animation.Infinite
+                    HoverHandler { cursorShape: orbitDrag.active ? Qt.ClosedHandCursor : Qt.OpenHandCursor }
+                    DragHandler {
+                        id: orbitDrag
+                        target: null
+                        acceptedButtons: Qt.LeftButton
+                        cursorShape: Qt.ClosedHandCursor
+                        property real startYaw
+                        property real startPitch
+
+                        onActiveChanged: {
+                            if (active) {
+                                reset.stop();
+                                startYaw = diagram.yaw;
+                                startPitch = diagram.pitch;
+                            }
                         }
-
-                        Text {
-                            id: mark
-                            anchors.centerIn: parent
-                            visible: !artwork.moving
-                            text: root.logo
-                            textFormat: Text.PlainText
-                            font.family: Theme.monoFont
-                            font.pixelSize: {
-                                const widthLimit = artwork.width / (Math.max(1, artwork.columns) * 0.62);
-                                const heightLimit = (diagram.height - diagram.labelSpace - 2 * Theme.gap)
-                                    / (artwork.rows.length * fontReference.lineSpacing / fontReference.font.pixelSize);
-                                return Math.max(3, Math.min(15, Math.floor(Math.min(widthLimit, heightLimit))));
-                            }
-                            color: Theme.m3Primary
-                        }
-
-                        FontMetrics {
-                            id: fontReference
-                            font.family: Theme.monoFont
-                            font.pixelSize: 100
-                        }
-                        FontMetrics { id: logoMetrics; font: mark.font }
-                        TextMetrics { id: cell; font: mark.font; text: "M" }
-
-                        Item {
-                            anchors.centerIn: parent
-                            width: artwork.columns * cell.advanceWidth
-                            height: mark.implicitHeight
-
-                            Shape {
-                                anchors.fill: parent
-                                preferredRendererType: Shape.CurveRenderer
-
-                                ShapePath {
-                                    fillColor: ringCard.color
-                                    strokeWidth: -1
-                                    PathPolyline {
-                                        path: {
-                                            const left = [];
-                                            const right = [];
-                                            for (let index = 0; index < artwork.rows.length; index++) {
-                                                const row = artwork.rows[index];
-                                                const start = row.search(/\S/);
-                                                if (start < 0)
-                                                    continue;
-                                                const end = row.replace(/\s+$/, "").length;
-                                                const y = (index + 0.5) * artwork.lineHeight;
-                                                left.push(Qt.point(start * cell.advanceWidth - 3, y));
-                                                right.push(Qt.point(end * cell.advanceWidth + 3, y));
-                                            }
-                                            return left.length ? left.concat(right.reverse(), left[0]) : [];
-                                        }
-                                    }
-                                }
-                            }
-
-                            Repeater {
-                                model: artwork.moving ? artwork.glyphs : []
-                                delegate: Text {
-                                    required property var modelData
-                                    readonly property real angle: artwork.phase * (7 + modelData.seed % 4) + modelData.seed * 0.24
-                                    x: modelData.x * cell.advanceWidth + 0.55 * Math.cos(angle)
-                                    y: modelData.y * artwork.lineHeight + 0.85 * Math.sin(angle)
-                                        + 1.25 * Math.sin(artwork.phase * 4 + modelData.y * 0.14)
-                                    text: modelData.text
-                                    font: mark.font
-                                    color: Qt.darker(Theme.m3Primary, 1.04 + 0.04 * Math.sin(angle))
-                                }
-                            }
-                            Repeater {
-                                model: artwork.moving ? 18 : 0
-                                delegate: Rectangle {
-                                    required property int index
-                                    readonly property real angle: artwork.phase * (3 + index % 3) + index * 2.39996
-                                    x: parent.width / 2 + parent.width * 0.51 * Math.cos(index * 2.39996) + 7 * Math.cos(angle)
-                                    y: parent.height * (index + 1) / 19 + 5 * Math.sin(angle)
-                                    width: 1.5 + 0.6 * Math.sin(angle)
-                                    height: width
-                                    radius: width / 2
-                                    color: index % 3 === 0 ? Theme.m3Tertiary : Theme.m3Primary
-                                    opacity: 0.5
-                                }
-                            }
+                        onActiveTranslationChanged: {
+                            if (!active)
+                                return;
+                            const angle = startYaw - activeTranslation.x * 0.009;
+                            diagram.yaw = Math.atan2(Math.sin(angle), Math.cos(angle));
+                            diagram.pitch = Util.clamp(startPitch + activeTranslation.y * 0.009, -1.40, 1.40);
                         }
                     }
 
                     Text {
                         id: systemTitle
                         anchors.horizontalCenter: parent.horizontalCenter
-                        y: artwork.y + artwork.height + Theme.gap
-                        width: artwork.width
+                        y: diagram.centerY + diagram.rows.length * logoMetrics.lineSpacing / 2 + Theme.gap
+                        width: diagram.logoWidth
+                        z: 4
                         text: root.systemName
                         textFormat: Text.PlainText
                         horizontalAlignment: Text.AlignHCenter
@@ -461,18 +427,33 @@ Flickable {
                         font.pixelSize: diagram.width >= 290 ? Theme.titleSize : Theme.labelSize
                     }
 
+                    CanvasButton {
+                        anchors.top: parent.top
+                        anchors.right: parent.right
+                        z: 5
+                        opacity: diagram.rotated ? 1 : 0
+                        visible: opacity > 0
+                        enabled: diagram.rotated
+                        glyph: "\uf2ea"
+                        Accessible.name: "Reset camera"
+                        Controls.ToolTip.visible: hovered
+                        Controls.ToolTip.text: "Reset camera"
+                        onClicked: diagram.resetView()
+                        Behavior on opacity { NumberAnimation { duration: Config.reduceMotion ? 0 : Motion.fast } }
+                    }
+
                     Repeater {
                         id: ringItems
                         model: root.rings
                         onItemAdded: (index, item) => {
                             if (index === 0 && !root.activeTrack)
                                 root.activeTrack = item;
+                            renderer.requestPaint();
                         }
                         delegate: DeviceRing {
                             anchors.fill: parent
                             radius: diagram.outerRadius * (1 - 0.175 * index)
-                            verticalRadius: diagram.outerDepth * (1 - 0.29 * index)
-                            centerY: diagram.centerY
+                            orbitDepth: diagram.outerRadius * (1 - 0.29 * index)
                             nodeSize: diagram.nodeSize
                             z: selected ? 3 : 2
                         }
@@ -495,6 +476,8 @@ Flickable {
                             rightPadding: Theme.spaceXSmall
                             checked: root.activeRing === index
                             onClicked: root.activeTrack = ringItems.itemAt(index)
+                            Keys.onLeftPressed: ringItems.itemAt(index)?.step(-1)
+                            Keys.onRightPressed: ringItems.itemAt(index)?.step(1)
                         }
                     }
                 }
@@ -595,23 +578,34 @@ Flickable {
         required property int index
         required property var modelData
         required property real radius
-        required property real verticalRadius
-        required property real centerY
+        required property real orbitDepth
         required property real nodeSize
-        readonly property real verticalScale: verticalRadius / radius
         readonly property var entries: modelData.entries
         readonly property int count: entries.length
         readonly property real increment: 2 * Math.PI / count
         readonly property bool selected: root.activeRing === index
         readonly property color accent: root.ringColor(index)
-        readonly property int selectedIndex: wrapped(Math.round(spring.tracking ? spring.position.x : restingIndex))
+        readonly property int selectedIndex: wrapped(restingIndex)
         readonly property var selectedOption: entries[selectedIndex]
-        property real restingIndex: 0
-        property real lastAngle: 0
-        property bool hasAngle: false
-        containmentMask: QtObject {
-            function contains(point: point): bool {
-                return diagram.ringAt(point) === track;
+        property int restingIndex: 0
+        property color frontColor: Qt.alpha(accent, selected ? 0.66 : 0.38)
+        property color rearColor: Qt.alpha(accent, selected ? 0.42 : 0.23)
+
+        onFrontColorChanged: renderer.requestPaint()
+        onRearColorChanged: renderer.requestPaint()
+        Behavior on frontColor { ColorAnimation { duration: Motion.fast } }
+        Behavior on rearColor { ColorAnimation { duration: Motion.fast } }
+
+        function paintOrbit(context, camera, buffer, foreground) {
+            Relief.paintOrbit(context, buffer, camera, radius, orbitDepth, frontColor, rearColor, selected, foreground);
+            if (selected || !foreground)
+                return;
+            const marker = Relief.orbit(camera, radius, orbitDepth, Math.PI / 2);
+            if (!Relief.hidden(buffer, marker, 1)) {
+                context.beginPath();
+                context.fillStyle = Qt.alpha(accent, 0.6);
+                context.arc(marker.x, marker.y, 2.5 * marker.scale, 0, 2 * Math.PI);
+                context.fill();
             }
         }
 
@@ -626,59 +620,8 @@ Flickable {
             root.activeTrack = track;
         }
 
-        function unproject(point) {
-            return Qt.point(point.x - width / 2, (point.y - centerY) / verticalScale);
-        }
-
-        function distanceTo(point) {
-            const offset = unproject(point);
-            const distance = Math.hypot(offset.x, offset.y);
-            const projection = Math.hypot(offset.x, offset.y / verticalScale);
-            return projection > 0 ? Math.abs(radius - distance) * distance / projection : verticalRadius;
-        }
-
-        function nodeAt(point) {
-            for (let index = 0; index < nodes.count; index++) {
-                const node = nodes.itemAt(index);
-                if (node?.visible && Math.hypot(point.x - node.x - node.width / 2,
-                        point.y - node.y - node.height / 2) <= node.width * node.scale / 2)
-                    return node;
-            }
-            return null;
-        }
-
-        function beginDrag(point) {
-            const offset = unproject(point);
-            lastAngle = Math.atan2(offset.y, offset.x);
-            hasAngle = true;
-            spring.target = spring.position;
-            spring.tracking = true;
-            root.activeTrack = track;
-        }
-
-        function updateDrag(point) {
-            const offset = unproject(point);
-            const angle = Math.atan2(offset.y, offset.x);
-            if (Math.hypot(offset.x, offset.y) < radius / 3) {
-                hasAngle = false;
-                return;
-            }
-            if (hasAngle) {
-                const delta = angle - lastAngle;
-                const position = spring.position.x - Math.atan2(Math.sin(delta), Math.cos(delta)) / increment;
-                spring.target = Qt.vector4d(position, 0, 0, 0);
-            }
-            lastAngle = angle;
-            hasAngle = true;
-        }
-
-        function finishDrag(commit) {
-            if (commit)
-                restingIndex = Math.round(spring.position.x);
-            hasAngle = false;
-            spring.tracking = false;
-            spring.target = Qt.vector4d(restingIndex, 0, 0, 0);
-            spring.carryVelocity(Qt.vector4d(0, 0, 0, 0));
+        function step(amount) {
+            select(selectedIndex + amount);
         }
 
         MotionSpring {
@@ -687,81 +630,6 @@ Flickable {
             response: 0.66
             tolerance: 0.008
         }
-
-        Shape {
-            parent: diagram
-            anchors.fill: parent
-            preferredRendererType: Shape.CurveRenderer
-
-            ShapePath {
-                fillColor: "transparent"
-                strokeWidth: 1
-                strokeColor: Qt.alpha(track.accent, track.selected ? 0.42 : 0.23)
-                Behavior on strokeColor { ColorAnimation { duration: Motion.fast } }
-
-                PathAngleArc {
-                    centerX: track.width / 2
-                    centerY: track.centerY
-                    radiusX: track.radius
-                    radiusY: track.verticalRadius
-                    startAngle: 0
-                    sweepAngle: -180
-                }
-            }
-        }
-
-        Shape {
-            parent: diagram
-            anchors.fill: parent
-            z: 1.5
-            preferredRendererType: Shape.CurveRenderer
-
-            ShapePath {
-                fillColor: "transparent"
-                strokeWidth: track.selected ? 2 : 1
-                strokeColor: Qt.alpha(track.accent, track.selected ? 0.66 : 0.38)
-                Behavior on strokeColor { ColorAnimation { duration: Motion.fast } }
-
-                PathAngleArc {
-                    centerX: track.width / 2
-                    centerY: track.centerY
-                    radiusX: track.radius
-                    radiusY: track.verticalRadius
-                    startAngle: 0
-                    sweepAngle: 180
-                }
-            }
-        }
-
-        Rectangle {
-            visible: !track.selected
-            x: (track.width - width) / 2
-            y: track.centerY + track.verticalRadius - height / 2
-            width: 5
-            height: width
-            radius: width / 2
-            color: track.accent
-            opacity: 0.6
-        }
-
-        DragHandler {
-            id: drag
-
-            target: null
-            acceptedButtons: Qt.LeftButton
-            cursorShape: Qt.ClosedHandCursor
-            onGrabChanged: (transition, point) => {
-                if (transition === PointerDevice.GrabExclusive) {
-                    track.beginDrag(centroid.pressPosition);
-                    track.updateDrag(centroid.position);
-                } else if (transition === PointerDevice.UngrabExclusive || transition === PointerDevice.CancelGrabExclusive) {
-                    track.finishDrag(transition === PointerDevice.UngrabExclusive);
-                }
-            }
-            onActiveTranslationChanged: if (spring.tracking) track.updateDrag(centroid.position)
-        }
-
-        HoverHandler { cursorShape: drag.active ? Qt.ClosedHandCursor : Qt.OpenHandCursor }
 
         Repeater {
             id: nodes
@@ -773,25 +641,28 @@ Flickable {
                 required property var modelData
                 readonly property bool current: track.selectedIndex === index
                 readonly property real angle: (index - spring.position.x) * track.increment + Math.PI / 2
-                readonly property real depth: (1 - Math.sin(angle)) / 2
-                visible: track.selected
-                opacity: 1 - 0.56 * depth
-                scale: 1 - 0.20 * depth
+                readonly property var projected: Relief.orbit(diagram.camera, track.radius, track.orbitDepth, angle)
+                readonly property real depth: Util.clamp(0.5 + projected.depth / (2 * diagram.outerRadius), 0, 1)
+                readonly property bool behindLogo: renderer.frame > 0 && Relief.hidden(diagram.buffer, projected, track.nodeSize / 2)
+                visible: track.selected && !behindLogo
+                opacity: Util.clamp(1.10 - 0.66 * depth, 0, 1)
+                scale: projected.scale * (1 - 0.11 * depth)
                 z: 1 - depth
                 width: track.nodeSize
                 height: width
-                x: track.width / 2 + track.radius * Math.cos(angle) - width / 2
-                y: track.centerY + track.verticalRadius * Math.sin(angle) - height / 2
+                x: projected.x - width / 2
+                y: projected.y - height / 2
                 hoverEnabled: true
                 text: modelData.label
                 Accessible.name: track.modelData.title + ", " + text
                 Accessible.selected: current
-                Controls.ToolTip.visible: hovered && !drag.active
+                Controls.ToolTip.visible: hovered && !orbitDrag.active
                 Controls.ToolTip.text: text
 
+                HoverHandler { cursorShape: orbitDrag.active ? Qt.ClosedHandCursor : Qt.PointingHandCursor }
                 onClicked: track.select(index)
-                Keys.onLeftPressed: track.select(track.selectedIndex - 1)
-                Keys.onRightPressed: track.select(track.selectedIndex + 1)
+                Keys.onLeftPressed: track.step(-1)
+                Keys.onRightPressed: track.step(1)
 
                 padding: 0
                 contentItem: Item {
