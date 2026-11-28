@@ -48,23 +48,6 @@ FocusScope {
         { kind: "action", id: "reload", name: "Reload shell", desc: "Reload Lunara after editing QML", glyph: "\uf021" }
     ]
 
-    // Sorted once per DesktopEntries change, not per keystroke.
-    readonly property var apps: {
-        const source = DesktopEntries.applications.values || [];
-        const entries = source.filter((entry) => !entry.noDisplay);
-        entries.sort((a, b) => String(a.name || a.id || "").localeCompare(String(b.name || b.id || "")));
-        return entries.map((entry) => ({
-            kind: "app",
-            id: entry.id || entry.name || "",
-            name: entry.name || entry.id || "Application",
-            desc: entry.genericName || entry.comment || "Application",
-            glyph: "",
-            searchName: String(entry.name || entry.id || "Application").toLowerCase(),
-            searchDetails: [entry.genericName || entry.comment || "Application", entry.keywords, entry.execString].join(" ").toLowerCase(),
-            entry: entry
-        }));
-    }
-
     readonly property var themeResults: {
         const query = modeQuery("t");
         return Theme.themes
@@ -142,21 +125,16 @@ FocusScope {
 
         if (query === "")
             return actions.filter(action => action.id !== "reload").slice()
-                .sort((a, b) => a.name.localeCompare(b.name)).concat(apps);
+                .sort((a, b) => a.name.localeCompare(b.name)).concat(LauncherApps.apps);
 
         const scored = [];
         for (let i = 0; i < actions.length; i++) {
             const action = actions[i];
-            const score = matchScore(query, action.name.toLowerCase(), action.desc.toLowerCase());
+            const score = LauncherApps.matchScore(query, action.name.toLowerCase(), action.desc.toLowerCase());
             if (score > 0)
                 scored.push(Object.assign({ score }, action));
         }
-        for (let i = 0; i < apps.length; i++) {
-            const app = apps[i];
-            const score = matchScore(query, app.searchName, app.searchDetails);
-            if (score > 0)
-                scored.push(Object.assign({ score: score }, app));
-        }
+        scored.push(...LauncherApps.search(query));
         scored.sort((a, b) => b.score - a.score || String(a.name).localeCompare(String(b.name)));
         return scored;
     }
@@ -238,20 +216,6 @@ FocusScope {
 
     function modeQuery(prefix) {
         return input.text.slice(prefix.length + 1).trim().toLowerCase();
-    }
-
-    function matchScore(query, n, d) {
-        if (n === query)
-            return 100;
-        if (n.startsWith(query))
-            return 80;
-        if (n.split(/[\s\-_.]+/).some((word) => word.startsWith(query)))
-            return 60;
-        if (n.indexOf(query) >= 0)
-            return 45;
-        if (d.indexOf(query) >= 0)
-            return 25;
-        return 0;
     }
 
     function spawn(command, workingDirectory) {

@@ -7,7 +7,7 @@ import QtQuick.Layouts
 
 Flickable {
     id: root
-    readonly property real preferredContentWidth: 730
+    readonly property real preferredContentWidth: 1030
     property var selected: null
     property bool recording: false
     property string chord: ""
@@ -15,8 +15,8 @@ Flickable {
     property string appId: ""
     property string appName: ""
     property bool pickingApp: false
-    readonly property var availableApps: pickingApp ? DesktopEntries.applications.values.filter(app => !app.noDisplay
-        && (app.name + " " + app.id).toLowerCase().includes(appSearch.text.trim().toLowerCase())) : []
+    readonly property var availableApps: pickingApp || appPicker.presence > 0 ? LauncherApps.search(appSearch.text) : []
+    onKindChanged: if (kind !== "app") pickingApp = false
     readonly property var actionKinds: [
         { value: "app", label: "Open app" }, { value: "command", label: "Command or script" },
         { value: "dispatcher", label: "Hyprland action" }, { value: "shortcut", label: "Send shortcut" },
@@ -74,8 +74,17 @@ Flickable {
         payload.text = bind?.value || bind?.source?.command || "";
         targetField.text = bind?.target || "";
         appId = bind?.kind === "app" ? bind.value : "";
-        appName = appId;
+        appName = LauncherApps.apps.find(app => app.id === appId)?.name || appId;
         appSearch.text = "";
+        pickingApp = false;
+    }
+
+    function chooseApp(index) {
+        const app = availableApps[index];
+        if (!app)
+            return;
+        appName = app.name;
+        appId = app.id;
         pickingApp = false;
     }
 
@@ -147,213 +156,332 @@ Flickable {
             elide: Text.ElideMiddle
         }
 
-        ListView {
+        GridLayout {
+            id: panes
             Layout.fillWidth: true
-            Layout.preferredHeight: Math.min(180, contentHeight)
-            model: root.bindings
-            clip: true
-            spacing: Theme.spaceXSmall
-            boundsBehavior: Flickable.StopAtBounds
-            Controls.ScrollBar.vertical: EdgeScrollbar {}
-            delegate: CanvasButton {
-                required property var modelData
-                width: ListView.view.width
-                text: modelData.combo + "   ·   " + root.actionLabel(modelData) + (modelData.mode ? "  [" + modelData.mode + "]" : "")
-                checked: root.selected === modelData
-                onClicked: root.choose(modelData)
+            columns: width >= 750 ? 2 : 1
+            columnSpacing: Theme.spaceMedium
+            rowSpacing: Theme.spaceMedium
+
+            ListView {
+                Layout.alignment: Qt.AlignTop
+                Layout.preferredWidth: panes.columns === 2 ? panes.width * 0.35 : panes.width
+                Layout.fillWidth: true
+                Layout.preferredHeight: panes.columns === 2
+                    ? Math.max(330, Math.min(630, root.height - 2 * Theme.controlHeight - 2 * Theme.spaceMedium))
+                    : Math.min(224, contentHeight)
+                model: root.bindings
+                clip: true
+                spacing: Theme.spaceXSmall
+                boundsBehavior: Flickable.StopAtBounds
+                Controls.ScrollBar.vertical: EdgeScrollbar {}
+                delegate: CanvasButton {
+                    required property var modelData
+                    width: ListView.view.width
+                    text: modelData.combo + "   ·   " + root.actionLabel(modelData) + (modelData.mode ? "  [" + modelData.mode + "]" : "")
+                    checked: root.selected === modelData
+                    onClicked: root.choose(modelData)
+                }
             }
-        }
 
-        GlassCard {
-            Layout.fillWidth: true
-            implicitHeight: form.implicitHeight + 2 * Theme.spaceMedium
-            color: Theme.m3SurfaceHigh
+            GlassCard {
+                Layout.fillWidth: true
+                Layout.alignment: Qt.AlignTop
+                Layout.preferredWidth: panes.columns === 2 ? panes.width * 0.65 - Theme.spaceMedium : panes.width
+                implicitHeight: form.implicitHeight + 2 * Theme.spaceMedium
+                color: Theme.m3SurfaceHigh
 
-            ColumnLayout {
-                id: form
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.top: parent.top
-                anchors.margins: Theme.spaceMedium
-                spacing: Theme.gap
+                ColumnLayout {
+                    id: form
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.top: parent.top
+                    anchors.margins: Theme.spaceMedium
+                    spacing: Theme.gap
 
-                Text {
-                    text: root.selected ? "Edit shortcut" : "New shortcut"
-                    font.family: Theme.font
-                    font.pixelSize: Theme.titleSize
-                    font.weight: Theme.weightSemibold
-                    color: Theme.m3OnSurface
-                }
-
-                Text {
-                    visible: !!root.selected?.source && !root.selected?.id
-                    Layout.fillWidth: true
-                    text: visible ? root.selected.source.path + ":" + root.selected.source.line + "\n" + root.selected.source.text : ""
-                    font.family: Theme.monoFont
-                    font.pixelSize: Theme.captionSize
-                    color: Theme.m3OnSurfaceVariant
-                    wrapMode: Text.WrapAnywhere
-                }
-
-                RowLayout {
-                    Layout.fillWidth: true
-                    Field { id: nameField; Layout.fillWidth: true; placeholderText: "Name" }
-                    Field {
-                        id: chordField
-                        Layout.fillWidth: true
-                        placeholderText: "SUPER + D"
-                        Accessible.name: "Shortcut"
-                        text: root.chord
-                        onTextEdited: root.chord = text
+                    Text {
+                        text: root.selected ? "Edit shortcut" : "New shortcut"
+                        font.family: Theme.font
+                        font.pixelSize: Theme.titleSize
+                        font.weight: Theme.weightSemibold
+                        color: Theme.m3OnSurface
                     }
+
+                    Text {
+                        visible: !!root.selected?.source && !root.selected?.id
+                        Layout.fillWidth: true
+                        text: visible ? root.selected.source.path + ":" + root.selected.source.line + "\n" + root.selected.source.text : ""
+                        font.family: Theme.monoFont
+                        font.pixelSize: Theme.captionSize
+                        color: Theme.m3OnSurfaceVariant
+                        wrapMode: Text.WrapAnywhere
+                    }
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Field { id: nameField; Layout.fillWidth: true; placeholderText: "Name" }
+                        Field {
+                            id: chordField
+                            Layout.fillWidth: true
+                            placeholderText: "SUPER + D"
+                            Accessible.name: "Shortcut"
+                            text: root.chord
+                            onTextEdited: root.chord = text
+                        }
+                        CanvasButton {
+                            text: root.recording ? "Press keys…" : "Record"
+                            glyph: "\uf11c"
+                            onClicked: root.recording = !root.recording
+                        }
+                    }
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Dropdown {
+                            Layout.fillWidth: true
+                            model: root.actionKinds
+                            textRole: "label"
+                            currentIndex: root.actionKinds.findIndex(option => option.value === root.kind)
+                            onActivated: index => {
+                                root.kind = root.actionKinds[index].value;
+                                payload.text = "";
+                            }
+                            Accessible.name: "Action type"
+                        }
+                        Field {
+                            id: modeField
+                            Layout.fillWidth: true
+                            placeholderText: "Global or submap name"
+                            Accessible.name: "Shortcut submap"
+                        }
+                    }
+
                     CanvasButton {
-                        text: root.recording ? "Press keys…" : "Record"
-                        glyph: "\uf11c"
-                        onClicked: root.recording = !root.recording
+                        visible: root.kind === "app"
+                        text: root.appName || "Choose an app"
+                        glyph: "\uf002"
+                        onClicked: {
+                            root.pickingApp = !root.pickingApp;
+                            if (root.pickingApp)
+                                Qt.callLater(() => appSearch.forceActiveFocus());
+                        }
                     }
-                }
-
-                RowLayout {
-                    Layout.fillWidth: true
-                    Picker {
+                    ColumnLayout {
+                        id: appPicker
                         Layout.fillWidth: true
-                        model: root.actionKinds
+                            visible: presence > 0
+                        opacity: presence
+                        clip: true
+                        spacing: Theme.gap
+                        property real presence: root.kind === "app" && root.pickingApp ? 1 : 0
+
+                        Behavior on presence {
+                            NumberAnimation { duration: Motion.contentIn; easing.type: Motion.easeOut }
+                        }
+
+                        Field {
+                            id: appSearch
+                            Layout.fillWidth: true
+                            placeholderText: "Search installed apps"
+                            Accessible.name: "Find an app"
+                            onAccepted: root.chooseApp(appGrid.currentIndex)
+                            onTextEdited: appGrid.currentIndex = 0
+                            Keys.onLeftPressed: event => {
+                                if (text === "") {
+                                    appGrid.moveHighlight(-1);
+                                    event.accepted = true;
+                                } else {
+                                    event.accepted = false;
+                                }
+                            }
+                            Keys.onRightPressed: event => {
+                                if (text === "") {
+                                    appGrid.moveHighlight(1);
+                                    event.accepted = true;
+                                } else {
+                                    event.accepted = false;
+                                }
+                            }
+                            Keys.onUpPressed: appGrid.moveHighlight(-appGrid.columns)
+                            Keys.onDownPressed: {
+                                if (appGrid.count)
+                                    appGrid.forceActiveFocus();
+                            }
+                            Keys.onEscapePressed: root.pickingApp = false
+                        }
+
+                        GridView {
+                            id: appGrid
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: root.availableApps.length
+                                ? appPicker.presence * Math.min(252, Math.ceil(root.availableApps.length / columns) * cellHeight) : 0
+                            model: root.availableApps
+                            readonly property int columns: Math.max(1, Math.floor(width / 103))
+                            cellWidth: width / columns
+                            cellHeight: 84
+                            currentIndex: 0
+                            clip: true
+                            boundsBehavior: Flickable.StopAtBounds
+                            highlightRangeMode: GridView.NoHighlightRange
+                            keyNavigationEnabled: false
+                            Controls.ScrollBar.vertical: EdgeScrollbar {}
+                            Keys.onLeftPressed: moveHighlight(-1)
+                            Keys.onRightPressed: moveHighlight(1)
+                            Keys.onUpPressed: {
+                                if (currentIndex < columns)
+                                    appSearch.forceActiveFocus();
+                                else
+                                    moveHighlight(-columns);
+                            }
+                            Keys.onDownPressed: moveHighlight(columns)
+                            Keys.onReturnPressed: root.chooseApp(currentIndex)
+                            Keys.onEnterPressed: root.chooseApp(currentIndex)
+                            Keys.onEscapePressed: appSearch.forceActiveFocus()
+
+                            function moveHighlight(step) {
+                                if (!count)
+                                    return;
+                                currentIndex = Util.clamp(currentIndex + step, 0, count - 1);
+                                positionViewAtIndex(currentIndex, GridView.Contain);
+                            }
+
+                            delegate: Controls.AbstractButton {
+                                id: appTile
+                                required property int index
+                                required property var modelData
+                                readonly property bool highlighted: appGrid.currentIndex === index
+                                width: appGrid.cellWidth
+                                height: appGrid.cellHeight
+                                text: modelData.name
+                                Accessible.name: text
+                                hoverEnabled: true
+                                onClicked: root.chooseApp(index)
+
+                                HoverHandler { cursorShape: Qt.PointingHandCursor }
+
+                                background: Rectangle {
+                                    anchors.fill: parent
+                                    anchors.margins: Theme.spaceXSmall
+                                    color: appTile.highlighted ? Theme.m3SecondaryContainer
+                                        : appTile.hovered ? Theme.glassPanelHover : "transparent"
+                                    radius: Theme.radiusLg
+                                    scale: appTile.down ? Motion.pressedScale : 1
+                                    Behavior on color { ColorAnimation { duration: Motion.fast } }
+                                    Behavior on scale { NumberAnimation { duration: Motion.fast; easing.type: Motion.easeOut } }
+                                }
+
+                                contentItem: ColumnLayout {
+                                    spacing: Theme.spaceXSmall
+
+                                    Image {
+                                        Layout.alignment: Qt.AlignHCenter
+                                        Layout.preferredWidth: 38
+                                        Layout.preferredHeight: 38
+                                        source: Quickshell.iconPath(appTile.modelData.entry.icon, true)
+                                        sourceSize: Qt.size(38, 38)
+                                        fillMode: Image.PreserveAspectFit
+                                        asynchronous: true
+                                    }
+
+                                    Text {
+                                        Layout.fillWidth: true
+                                        Layout.leftMargin: Theme.spaceSmall
+                                        Layout.rightMargin: Theme.spaceSmall
+                                        text: appTile.text
+                                        textFormat: Text.PlainText
+                                        color: appTile.highlighted ? Theme.m3OnSecondaryContainer : Theme.m3OnSurface
+                                        font.family: Theme.font
+                                        font.pixelSize: Theme.labelSize
+                                        elide: Text.ElideRight
+                                        horizontalAlignment: Text.AlignHCenter
+                                    }
+                                }
+                            }
+                        }
+
+                        Text {
+                            visible: root.pickingApp && root.availableApps.length === 0
+                            text: "No apps found"
+                            color: Theme.m3OnSurfaceVariant
+                            font.family: Theme.font
+                            font.pixelSize: Theme.labelSize
+                        }
+                    }
+
+                    Dropdown {
+                        visible: root.kind === "dispatcher"
+                        Layout.fillWidth: true
+                        model: root.dispatcherPresets
                         textRole: "label"
-                        currentIndex: root.actionKinds.findIndex(option => option.value === root.kind)
-                        onActivated: index => {
-                            root.kind = root.actionKinds[index].value;
-                            payload.text = "";
-                        }
-                        Accessible.name: "Action type"
-                        palette.button: Theme.m3SecondaryContainer
-                        palette.buttonText: Theme.m3OnSecondaryContainer
-                        palette.base: Theme.m3SurfaceHigh
-                        palette.text: Theme.m3OnSurface
-                        palette.highlight: Theme.m3Primary
-                        palette.highlightedText: Theme.m3OnPrimary
+                        displayText: "Choose a common dispatcher"
+                        onActivated: index => payload.text = root.dispatcherPresets[index].value
                     }
-                    Field {
-                        id: modeField
+
+                    Controls.TextArea {
+                        id: payload
+                        visible: root.kind !== "app"
                         Layout.fillWidth: true
-                        placeholderText: "Global or submap name"
-                        Accessible.name: "Shortcut submap"
+                        Layout.preferredHeight: ["lua", "sequence"].includes(root.kind) ? 104 : Theme.controlHeight
+                        placeholderText: ({
+                            command: "Command or path to script",
+                            dispatcher: "hl.dsp.window.close()",
+                            shortcut: "CTRL + T",
+                            submap: "Submap name, or reset",
+                            sequence: "One hl.dsp expression per line",
+                            lua: "Lua function body"
+                        })[root.kind] || ""
+                        wrapMode: TextEdit.WrapAnywhere
+                        font.family: Theme.monoFont
+                        color: Theme.m3OnSurface
+                        placeholderTextColor: Theme.m3OnSurfaceVariant
+                        background: Rectangle { radius: Theme.radiusSm; color: Theme.glassInset }
                     }
-                }
 
-                CanvasButton {
-                    visible: root.kind === "app"
-                    text: root.appName || "Choose an app"
-                    glyph: "\uf002"
-                    onClicked: {
-                        root.pickingApp = !root.pickingApp;
-                        if (root.pickingApp)
-                            appSearch.forceActiveFocus();
+                    Field {
+                        id: targetField
+                        visible: root.kind === "shortcut"
+                        Layout.fillWidth: true
+                        placeholderText: "Optional Hyprland window selector"
                     }
-                }
-                Field {
-                    id: appSearch
-                    visible: root.kind === "app" && root.pickingApp
-                    Layout.fillWidth: true
-                    placeholderText: "Search installed apps"
-                }
-                ListView {
-                    visible: appSearch.visible
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: Math.min(160, contentHeight)
-                    model: root.availableApps
-                    clip: true
-                    Controls.ScrollBar.vertical: EdgeScrollbar {}
-                    delegate: CanvasButton {
-                        required property var modelData
-                        width: ListView.view.width
-                        text: modelData.name
-                        onClicked: {
-                            root.appName = modelData.name;
-                            root.appId = modelData.id;
-                            root.pickingApp = false;
+
+                    Text {
+                        Layout.fillWidth: true
+                        text: !Keybinds.configuration.writable ? "Editing requires an active Hyprland Lua configuration."
+                            : root.selected?.duplicates > 1 ? "Several actions share this chord. Edit their source to keep their order."
+                            : Keybinds.status
+                        visible: text !== ""
+                        wrapMode: Text.WordWrap
+                        color: Theme.m3OnSurfaceVariant
+                        font.family: Theme.font
+                        font.pixelSize: Theme.labelSize
+                    }
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        CanvasButton {
+                            text: "Remove"
+                            visible: !!root.selected?.id
+                            enabled: !Keybinds.busy && Keybinds.configuration.online
+                            onClicked: {
+                                const id = root.selected.id;
+                                root.choose(null);
+                                Keybinds.run("delete", {id});
+                            }
                         }
-                    }
-                }
-
-                Picker {
-                    visible: root.kind === "dispatcher"
-                    Layout.fillWidth: true
-                    model: root.dispatcherPresets
-                    textRole: "label"
-                    displayText: "Choose a common dispatcher"
-                    palette.button: Theme.m3SecondaryContainer
-                    palette.buttonText: Theme.m3OnSecondaryContainer
-                    palette.base: Theme.m3SurfaceHigh
-                    palette.text: Theme.m3OnSurface
-                    palette.highlight: Theme.m3Primary
-                    palette.highlightedText: Theme.m3OnPrimary
-                    onActivated: index => payload.text = root.dispatcherPresets[index].value
-                }
-
-                Controls.TextArea {
-                    id: payload
-                    visible: root.kind !== "app"
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: ["lua", "sequence"].includes(root.kind) ? 104 : Theme.controlHeight
-                    placeholderText: ({
-                        command: "Command or path to script",
-                        dispatcher: "hl.dsp.window.close()",
-                        shortcut: "CTRL + T",
-                        submap: "Submap name, or reset",
-                        sequence: "One hl.dsp expression per line",
-                        lua: "Lua function body"
-                    })[root.kind] || ""
-                    wrapMode: TextEdit.WrapAnywhere
-                    font.family: Theme.monoFont
-                    color: Theme.m3OnSurface
-                    placeholderTextColor: Theme.m3OnSurfaceVariant
-                    background: Rectangle { radius: Theme.radiusSm; color: Theme.glassInset }
-                }
-
-                Field {
-                    id: targetField
-                    visible: root.kind === "shortcut"
-                    Layout.fillWidth: true
-                    placeholderText: "Optional Hyprland window selector"
-                }
-
-                Text {
-                    Layout.fillWidth: true
-                    text: !Keybinds.configuration.writable ? "Editing requires an active Hyprland Lua configuration."
-                        : root.selected?.duplicates > 1 ? "Several actions share this chord. Edit their source to keep their order."
-                        : Keybinds.status
-                    visible: text !== ""
-                    wrapMode: Text.WordWrap
-                    color: Theme.m3OnSurfaceVariant
-                    font.family: Theme.font
-                    font.pixelSize: Theme.labelSize
-                }
-
-                RowLayout {
-                    Layout.fillWidth: true
-                    CanvasButton {
-                        text: "Remove"
-                        visible: !!root.selected?.id
-                        enabled: !Keybinds.busy && Keybinds.configuration.online
-                        onClicked: {
-                            const id = root.selected.id;
-                            root.choose(null);
-                            Keybinds.run("delete", {id});
+                        Item { Layout.fillWidth: true }
+                        CanvasButton {
+                            text: "Apply shortcut"
+                            primary: true
+                            enabled: !Keybinds.busy && Keybinds.configuration.online && Keybinds.configuration.writable
+                                && !(root.selected?.duplicates > 1) && root.chord.trim() !== ""
+                                && (root.kind === "app" ? root.appId !== "" : payload.text.trim() !== "")
+                            onClicked: Keybinds.run("save", {
+                                id: root.selected?.id,
+                                original: root.selected && !root.selected.id ? { combo: root.selected.combo, mode: root.selected.mode } : null,
+                                combo: root.chord, mode: modeField.text, name: nameField.text, kind: root.kind,
+                                value: root.kind === "app" ? root.appId : payload.text, target: targetField.text
+                            })
                         }
-                    }
-                    Item { Layout.fillWidth: true }
-                    CanvasButton {
-                        text: "Apply shortcut"
-                        primary: true
-                        enabled: !Keybinds.busy && Keybinds.configuration.online && Keybinds.configuration.writable
-                            && !(root.selected?.duplicates > 1) && root.chord.trim() !== ""
-                            && (root.kind === "app" ? root.appId !== "" : payload.text.trim() !== "")
-                        onClicked: Keybinds.run("save", {
-                            id: root.selected?.id,
-                            original: root.selected && !root.selected.id ? { combo: root.selected.combo, mode: root.selected.mode } : null,
-                            combo: root.chord, mode: modeField.text, name: nameField.text, kind: root.kind,
-                            value: root.kind === "app" ? root.appId : payload.text, target: targetField.text
-                        })
                     }
                 }
             }
@@ -367,37 +495,6 @@ Flickable {
             const updated = applied ? Keybinds.configuration.managed.find(bind => bind.id === applied) : null;
             if (updated)
                 root.choose(updated);
-        }
-    }
-
-    component Picker: Controls.ComboBox {
-        id: control
-
-        implicitHeight: Theme.controlHeight
-        leftPadding: Theme.spaceSmall
-        rightPadding: Theme.spaceLarge + Theme.gap
-        contentItem: Text {
-            text: control.displayText
-            color: Theme.m3OnSecondaryContainer
-            font.family: Theme.font
-            font.pixelSize: Theme.bodySize
-            verticalAlignment: Text.AlignVCenter
-            elide: Text.ElideRight
-        }
-        indicator: Text {
-            anchors.right: parent.right
-            anchors.rightMargin: Theme.spaceSmall
-            anchors.verticalCenter: parent.verticalCenter
-            text: "\uf078"
-            color: Theme.m3OnSecondaryContainer
-            font.family: Theme.iconFont
-            font.pixelSize: Theme.captionSize
-        }
-        background: Rectangle {
-            radius: height / 2
-            color: Theme.m3SecondaryContainer
-            border.color: Theme.m3Primary
-            border.width: control.visualFocus ? 1 : 0
         }
     }
 

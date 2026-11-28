@@ -172,111 +172,16 @@ Item {
         height: Theme.controlHeight
         spacing: Theme.gap
 
-        Controls.ComboBox {
-            id: sourcePicker
+        Dropdown {
             visible: root.multiplePlayers
             Layout.preferredWidth: 128
             Layout.maximumWidth: 128
             model: root.players.map(player => player.identity || player.dbusName || "Media player")
             currentIndex: root.players.indexOf(root.player)
-            font.family: Theme.font
-            font.pixelSize: Theme.labelSize
-            font.weight: Theme.weightMedium
-            hoverEnabled: true
-            leftPadding: Theme.spaceSmall
-            rightPadding: Theme.controlHeight / 2 + Theme.gap
+            preferAbove: true
+            menuHeight: root.embedded ? 192 : 96
             Accessible.name: "Media player"
-            onActivated: (index) => root.playerSelected(root.players[index])
-
-            contentItem: Text {
-                text: sourcePicker.displayText
-                color: Theme.m3OnSecondaryContainer
-                font: sourcePicker.font
-                verticalAlignment: Text.AlignVCenter
-                elide: Text.ElideRight
-            }
-
-            indicator: Text {
-                anchors.right: parent.right
-                anchors.rightMargin: Theme.spaceSmall
-                anchors.verticalCenter: parent.verticalCenter
-                text: "\uf078"
-                font.family: Theme.iconFont
-                font.pixelSize: Theme.captionSize
-                color: Theme.m3OnSecondaryContainer
-                rotation: sourcePicker.popup.visible ? 180 : 0
-                Behavior on rotation { NumberAnimation { duration: Motion.fast } }
-            }
-
-            background: Rectangle {
-                radius: height / 2
-                color: sourcePicker.down || sourcePicker.hovered ? Theme.m3SecondaryContainer : Theme.m3SurfaceHigh
-                border.width: sourcePicker.visualFocus ? 1 : 0
-                border.color: Theme.m3Primary
-                Behavior on color { ColorAnimation { duration: Motion.fast } }
-            }
-
-            delegate: Controls.ItemDelegate {
-                id: option
-                required property int index
-                required property string modelData
-                readonly property bool selected: index === sourcePicker.currentIndex
-                width: ListView.view?.width ?? sourcePicker.width
-                height: Theme.controlHeight - Theme.spaceXSmall
-                highlighted: sourcePicker.highlightedIndex === index
-                hoverEnabled: true
-
-                contentItem: RowLayout {
-                    spacing: Theme.gap
-                    Text {
-                        Layout.fillWidth: true
-                        text: option.modelData
-                        color: option.selected || option.highlighted ? Theme.m3OnSecondaryContainer : Theme.m3OnSurface
-                        font: sourcePicker.font
-                        elide: Text.ElideRight
-                    }
-                    Text {
-                        visible: option.selected
-                        text: "\uf00c"
-                        color: Theme.m3OnSecondaryContainer
-                        font.family: Theme.iconFont
-                        font.pixelSize: Theme.captionSize
-                    }
-                }
-
-                background: Rectangle {
-                    radius: Theme.radiusSm
-                    color: option.selected || option.highlighted || option.hovered ? Theme.m3SecondaryContainer : "transparent"
-                }
-            }
-
-            popup: Controls.Popup {
-                y: -height - Theme.spaceXSmall
-                width: Math.max(sourcePicker.width, 176)
-                height: Math.min(contentItem.implicitHeight, root.embedded ? 192 : 92) + 2 * padding
-                padding: Theme.spaceXSmall
-                popupType: Controls.Popup.Item
-
-                enter: Transition {
-                    NumberAnimation { property: "opacity"; from: 0.65; to: 1; duration: Motion.fast }
-                }
-
-                contentItem: ListView {
-                    clip: true
-                    implicitHeight: contentHeight
-                    model: sourcePicker.delegateModel
-                    currentIndex: sourcePicker.highlightedIndex
-                    boundsBehavior: Flickable.StopAtBounds
-                    Controls.ScrollBar.vertical: EdgeScrollbar {}
-                }
-
-                background: Rectangle {
-                    radius: Theme.radiusMenu
-                    color: Theme.m3SurfaceHigh
-                    border.width: 1
-                    border.color: Theme.m3OutlineVariant
-                }
-            }
+            onActivated: index => root.playerSelected(root.players[index])
         }
 
         Text {

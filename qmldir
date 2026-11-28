@@ -4,6 +4,7 @@ singleton Config 1.0 services/Config.qml
 singleton Ui 1.0 services/Ui.qml
 singleton Wallpaper 1.0 services/Wallpaper.qml
 singleton Util 1.0 services/Util.qml
+singleton LauncherApps 1.0 services/LauncherApps.qml
 singleton Motion 1.0 services/Motion.qml
 MotionSpring 1.0 components/controls/MotionSpring.qml
 MotionStretch 1.0 components/controls/MotionStretch.qml
@@ -52,6 +53,7 @@ ValueSlider 1.0 components/controls/ValueSlider.qml
 ThemeCard 1.0 components/cards/ThemeCard.qml
 SurfaceBackdrop 1.0 components/overlays/SurfaceBackdrop.qml
 ArcSelector 1.0 components/controls/ArcSelector.qml
+Dropdown 1.0 components/controls/Dropdown.qml
 WorkspaceCarousel 1.0 components/controls/WorkspaceCarousel.qml
 EdgeScrollbar 1.0 components/controls/EdgeScrollbar.qml
 singleton CanvasLayout 1.0 services/CanvasLayout.qml

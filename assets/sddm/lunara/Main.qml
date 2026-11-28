@@ -92,11 +92,101 @@ Rectangle {
                 textRole: "name"
                 currentIndex: sessionModel.lastIndex
                 Accessible.name: "Desktop session"
-                palette.text: root.foreground
-                palette.buttonText: root.foreground
-                palette.button: "#282e39"
-                palette.base: "#272d38"
+                implicitHeight: 44
+                leftPadding: 14
+                rightPadding: 44
+                hoverEnabled: true
                 enabled: !root.submitting
+                HoverHandler { cursorShape: Qt.PointingHandCursor }
+
+                contentItem: Text {
+                    text: sessions.displayText
+                    color: root.foreground
+                    font.pixelSize: 14
+                    verticalAlignment: Text.AlignVCenter
+                    elide: Text.ElideRight
+                }
+
+                indicator: Text {
+                    anchors { right: parent.right; rightMargin: 16; verticalCenter: parent.verticalCenter }
+                    text: "▾"
+                    color: root.accent
+                    rotation: sessions.popup.visible ? 180 : 0
+                    Behavior on rotation { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+                }
+
+                background: Rectangle {
+                    radius: height / 2
+                    color: sessions.down ? "#35424a" : sessions.hovered ? "#2e3642" : "#282e39"
+                    border.color: sessions.visualFocus ? root.accent : "transparent"
+                    Behavior on color { ColorAnimation { duration: 120 } }
+                }
+
+                delegate: ItemDelegate {
+                    id: sessionOption
+                    required property int index
+                    required property string name
+                    readonly property bool selected: index === sessions.currentIndex
+                    width: ListView.view.width
+                    height: 40
+                    leftPadding: 14
+                    rightPadding: 14
+                    text: name
+                    highlighted: index === sessions.highlightedIndex
+                    hoverEnabled: true
+                    HoverHandler { cursorShape: Qt.PointingHandCursor }
+
+                    contentItem: RowLayout {
+                        Text {
+                            Layout.fillWidth: true
+                            text: sessionOption.name
+                            color: root.foreground
+                            font.pixelSize: 14
+                            elide: Text.ElideRight
+                        }
+                        Text {
+                            opacity: sessionOption.selected ? 1 : 0
+                            text: "✓"
+                            color: root.accent
+                        }
+                    }
+
+                    background: Rectangle {
+                        radius: height / 2
+                        color: sessionOption.selected || sessionOption.highlighted || sessionOption.hovered ? "#35424a" : "transparent"
+                        Behavior on color { ColorAnimation { duration: 120 } }
+                    }
+                }
+
+                popup: Popup {
+                    y: sessions.height + 6
+                    width: sessions.width
+                    height: Math.min(212, sessions.count * 40 + 12)
+                    padding: 6
+                    margins: 10
+                    transformOrigin: Item.Top
+                    enter: Transition {
+                        ParallelAnimation {
+                            NumberAnimation { property: "opacity"; from: 0.7; to: 1; duration: 120 }
+                            NumberAnimation { property: "scale"; from: 0.95; to: 1; duration: 160; easing.type: Easing.OutCubic }
+                        }
+                    }
+                    exit: Transition {
+                        NumberAnimation { property: "opacity"; to: 0; duration: 120 }
+                    }
+                    contentItem: ListView {
+                        clip: true
+                        model: sessions.delegateModel
+                        currentIndex: sessions.highlightedIndex
+                        boundsBehavior: Flickable.StopAtBounds
+                        ScrollIndicator.vertical: ScrollIndicator {}
+                    }
+                    background: Rectangle {
+                        radius: 18
+                        color: "#272d38"
+                        border.color: "#43505c"
+                    }
+                }
             }
 
             Text {
