@@ -56,6 +56,10 @@ Item {
         return Motion.carouselDistance(distance, depthFalloff, depthReduction);
     }
 
+    function scaleAt(distance) {
+        return 1 - depthReduction * Motion.reveal(Math.abs(distance), 0, depthFalloff);
+    }
+
     function carryVelocity(slotsPerSecond) {
         reel.carryVelocity(Qt.vector4d(slotsPerSecond, 0, 0, 0));
     }
@@ -83,7 +87,7 @@ Item {
             readonly property int slot: index < root.visibleEachSide ? index - root.visibleEachSide
                 : root.count + index - root.visibleEachSide
             readonly property real distance: slot - root.center
-            width: root.chipDiameter * 0.40
+            width: root.chipDiameter * 0.40 * root.scaleAt(distance)
             height: width
             radius: width / 2
             x: (root.width - width) / 2 + root.trackDistance(distance) * root.step
@@ -109,7 +113,7 @@ Item {
             readonly property real distance: modelIndex - root.center
             readonly property real angle: distance * 0.16
             readonly property bool active: modelIndex === root.highlightedIndex
-            readonly property real depthScale: 1 - root.depthReduction * Motion.reveal(Math.abs(distance), 0, root.depthFalloff)
+            readonly property real depthScale: root.scaleAt(distance)
 
             width: root.step
             height: root.markerHeight

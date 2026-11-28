@@ -24,6 +24,29 @@ Item {
     readonly property string clockFormat: Config.timeFormat(clock24Hour, showSeconds)
     property var selectedPlayer: null
     readonly property bool compact: scene !== "dashboard"
+    readonly property string compactText: {
+        switch (kind) {
+        case "panelClock": return Qt.formatTime(clock.date, clockFormat);
+        case "panelTrack": return player?.trackTitle || "Media";
+        case "panelBattery":
+            return battery?.isPresent && showBatteryPercent ? Math.round(battery.percentage * 100) + "%" : "";
+        default: return "";
+        }
+    }
+    readonly property string compactGlyph: {
+        switch (kind) {
+        case "panelVolume": return Util.volumeIcon(audio?.volume ?? 0, audio?.muted ?? true);
+        case "panelNetwork": return Util.wifiGlyph;
+        case "panelBluetooth": return "\uf294";
+        case "panelBattery":
+            return battery?.isPresent && !showBatteryPercent
+                ? Util.batteryIcon(battery.percentage, battery.state === UPowerDeviceState.Charging) : "";
+        case "panelDashboard": return "\uf009";
+        case "panelNotifications": return "\uf0f3";
+        case "panelSession": return "\uf011";
+        default: return "";
+        }
+    }
     readonly property var players: Mpris.players.values
     readonly property var player: players.includes(selectedPlayer) ? selectedPlayer
         : players.find(item => item.isPlaying) || players[0] || null
@@ -48,8 +71,8 @@ Item {
 
     Loader {
         anchors.fill: parent
-        enabled: root.interactive
-        sourceComponent: ({
+        enabled: root.scene === "island" || root.interactive
+        sourceComponent: root.scene === "island" ? compactReadout : ({
             panelCalendar: calendarPanel, panelClock: root.compact ? compactButton : clockPanel, panelControls: controlsPanel, panelMedia: mediaPanel,
             panelNotifications: root.compact ? compactButton : notificationsPanel,
             panelWorkspaces: workspacePanel, panelSession: root.compact ? compactButton : sessionPanel
@@ -77,6 +100,39 @@ Item {
     }
 
     Component {
+        id: compactReadout
+
+        Item {
+            RowLayout {
+                anchors.centerIn: parent
+                width: Math.min(implicitWidth, parent.width)
+                spacing: Theme.spaceXSmall
+
+                Text {
+                    visible: text !== ""
+                    text: root.compactGlyph
+                    color: Theme.m3OnSurfaceVariant
+                    font.family: Theme.iconFont
+                    font.pixelSize: Theme.labelSize
+                }
+
+                Text {
+                    visible: text !== ""
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                    text: root.compactText
+                    textFormat: Text.PlainText
+                    elide: Text.ElideRight
+                    color: Theme.m3OnSurface
+                    font.family: Theme.font
+                    font.pixelSize: Theme.bodySize
+                    font.weight: Theme.weightMedium
+                }
+            }
+        }
+    }
+
+    Component {
         id: compactButton
         CanvasButton {
             quiet: true
@@ -85,17 +141,8 @@ Item {
                 : root.kind === "panelBluetooth" ? root.bluetooth?.enabled ?? false : !!root.audio && !root.audio.muted)
             leftPadding: Theme.spaceXSmall
             rightPadding: Theme.spaceXSmall
-            text: ({
-                panelClock: Qt.formatTime(clock.date, root.clockFormat),
-                panelTrack: root.player?.trackTitle || "Media",
-                panelBattery: root.battery?.isPresent && root.showBatteryPercent
-                    ? Math.round(root.battery.percentage * 100) + "%" : ""
-            })[root.kind] || ""
-            glyph: ({
-                panelVolume: root.audio?.muted ? "\uf6a9" : "\uf028", panelNetwork: Util.wifiGlyph,
-                panelBluetooth: "\uf294", panelBattery: root.battery?.isPresent && !root.showBatteryPercent ? "\uf240" : "",
-                panelDashboard: "\uf009", panelNotifications: "\uf0f3", panelSession: "\uf011"
-            })[root.kind] || ""
+            text: root.compactText
+            glyph: root.compactGlyph
             visible: text !== "" || glyph !== ""
             Accessible.name: CanvasLayout.definition(root.kind, root.scene)?.label || ""
             onClicked: root.openCompact()
@@ -317,7 +364,6 @@ Item {
                     Layout.preferredHeight: implicitHeight
                     activeIndex: root.workspace > 0 ? root.workspace - root.workspaceBase : -1
                     totalSlots: 100
-                    showLimitHints: true
                     screenName: root.screenName
                     draggable: true
                     occupied: index => Hyprland.workspaces.values.some(workspace => workspace.id === root.workspaceBase + index)

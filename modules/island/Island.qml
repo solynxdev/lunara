@@ -1064,7 +1064,7 @@ PanelWindow {
                     sourceComponent: IslandStrip {
                         scene: customContent.modelData
                         screenName: root.screenName
-                        interactive: customContent.enabled
+                        interactive: !customContent.compact && customContent.enabled
                     }
                 }
             }
