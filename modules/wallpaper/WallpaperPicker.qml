@@ -16,6 +16,7 @@ OverlayWindow {
     closingCurve: shellEditor ? Motion.quickOut : Motion.quickIn
     fullBleedColor: lockEditor ? Theme.base : "transparent"
     inputSuspended: Ui.launcherOpen
+    modalKeyboard: !root.liveDesktop
     mask: Region {
         item: root.acceptsInput && !root.liveDesktop ? root.inputSurface : null
         Region { item: root.acceptsInput && root.liveDesktop ? header : null }

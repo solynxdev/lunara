@@ -1,41 +1,39 @@
 import Quickshell
 import "../.."
 import Quickshell.Wayland
-import Quickshell.Hyprland
 import QtQuick
 import QtQuick.Layouts
 
-// A small, non-modal menu attached to the desktop surface. Its input mask is
-// only the menu rectangle, so normal application interaction stays untouched.
-PanelWindow {
+PopupWindow {
     id: root
 
-    required property var modelData
-    readonly property string screenName: modelData ? String(modelData.name) : ""
-    readonly property bool onThisScreen: Ui.desktopMenuScreen === screenName
+    required property string screenName
+    readonly property bool requested: Ui.desktopMenuOpen && Ui.desktopMenuScreen === screenName
+    readonly property bool available: requested && !Lock.active && !Ui.isFullscreenOn(screenName)
     property real presence: visible ? 1 : 0
 
-    screen: modelData
     implicitWidth: 256 + 2 * Theme.gap
     implicitHeight: menu.implicitHeight + 2 * Theme.gap
-    visible: Ui.desktopMenuOpen && onThisScreen && !Ui.isFullscreenOn(screenName)
-    focusable: root.visible
-    exclusionMode: ExclusionMode.Ignore
+    grabFocus: true
     color: "transparent"
-    mask: Region {
+    mask: menuMask
+    Region {
         id: menuMask
-        item: Ui.desktopMenuOpen && root.onThisScreen ? menu : null
+        item: menu
         radius: Theme.radiusMenu
     }
     BackgroundEffect.blurRegion: Config.blurSurfaces ? menuMask : null
 
-    anchors {
-        top: true
-        left: true
-    }
-    margins {
-        left: Math.max(0, Math.min(Ui.desktopMenuX - Theme.gap, modelData.width - root.implicitWidth))
-        top: Math.max(0, Math.min(Ui.desktopMenuY - Theme.gap, modelData.height - root.implicitHeight))
+    anchor.rect.x: Math.max(0, Math.min(Ui.desktopMenuX - Theme.gap, (anchor.window?.width ?? 0) - implicitWidth))
+    anchor.rect.y: Math.max(0, Math.min(Ui.desktopMenuY - Theme.gap, (anchor.window?.height ?? 0) - implicitHeight))
+
+    onAvailableChanged: {
+        if (available)
+            visible = true;
+        else if (visible)
+            visible = false;
+        if (requested && !available)
+            Ui.closeDesktopMenu();
     }
 
     Behavior on presence {
@@ -47,22 +45,15 @@ PanelWindow {
         }
     }
 
-    WlrLayershell.layer: WlrLayer.Top
-    WlrLayershell.namespace: "lunara-desktop-menu"
-    WlrLayershell.keyboardFocus: root.visible ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
-
-    HyprlandFocusGrab {
-        active: root.visible
-        windows: [root]
-        onCleared: Ui.closeDesktopMenu()
-    }
-
     onVisibleChanged: {
-        if (visible)
+        if (visible) {
             Qt.callLater(() => {
                 if (root.visible && menuItems.itemAt(0))
                     menuItems.itemAt(0).keyboardTarget.forceActiveFocus();
             });
+        } else if (requested) {
+            Ui.closeDesktopMenu();
+        }
     }
 
     Shortcut {
@@ -79,12 +70,7 @@ PanelWindow {
         implicitHeight: column.implicitHeight + 2 * Theme.gap
         radius: Theme.radiusMenu
         opacity: root.presence
-        transform: TrackedStretch {
-            subject: menu
-            offset: Qt.point(0, -Theme.spaceXSmall * (1 - root.presence))
-            amount: Motion.cardStretch
-            fullSpeed: Motion.controlStretchSpeed / 4
-        }
+        transform: Translate { y: -Theme.spaceXSmall * (1 - root.presence) }
 
         ColumnLayout {
             id: column

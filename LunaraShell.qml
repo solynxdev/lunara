@@ -86,11 +86,6 @@ Scope {
             })
         }
     }
-    Variants {
-        model: Quickshell.screens
-        delegate: Component { DesktopContextMenu {} }
-    }
-
     // Island-hosted surfaces draw inside the notch itself, so there is no
     // per-screen Settings/NotificationCenter/dashboard window any more. Only
     // the click-away scrim is a separate layer, one per monitor.

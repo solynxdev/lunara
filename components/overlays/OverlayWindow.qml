@@ -12,6 +12,7 @@ PanelWindow {
 
     property bool open: false
     property bool inputSuspended: false
+    property bool modalKeyboard: true
     readonly property bool acceptsInput: open && !fullscreen && !inputSuspended
     property string screenHint: Ui.requestScreen
     property bool fullBleed: false
@@ -77,7 +78,7 @@ PanelWindow {
     WlrLayershell.layer: root.shellLayer
     WlrLayershell.namespace: "lunara-overlay"
     WlrLayershell.keyboardFocus: root.acceptsInput
-        ? WlrKeyboardFocus.Exclusive
+        ? (root.modalKeyboard ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.OnDemand)
         : WlrKeyboardFocus.None
 
     onOpenChanged: {

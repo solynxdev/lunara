@@ -247,7 +247,7 @@ PanelWindow {
         z: 1
         anchors.fill: parent
         acceptedButtons: Qt.RightButton
-        enabled: !root.editor && !root.spanEditor
+        enabled: !root.editorStage && !Lock.active
         onClicked: (mouse) => {
             const shared = spanWidgets.item?.widgetAt(mouse.x - spanWidgets.x, mouse.y - spanWidgets.y);
             const local = widgets.widgetAt(mouse.x, mouse.y);
@@ -256,13 +256,8 @@ PanelWindow {
         }
     }
 
-    MouseArea {
-        parent: composition.parent
-        z: 2
-        anchors.fill: parent
-        acceptedButtons: Qt.LeftButton
-        enabled: Ui.desktopMenuOpen
-        onClicked: Ui.closeDesktopMenu()
+    DesktopContextMenu {
+        screenName: root.outputName
+        anchor.window: root.detachedWidgets ? widgetWindow : root
     }
-
 }

@@ -393,8 +393,8 @@ PanelWindow {
     readonly property bool mediaHere: Config.showMedia && root.popupPlayer !== null && !Lock.active
         && (root.mediaExpanded || (IslandState.mediaActive && IslandState.mediaPlayer === root.player
             && IslandState.mediaScreen === screenName))
-    readonly property bool takesKeyboard: root.launcherHere || (!root.fullscreen
-        && ((root.surfaceHere && root.surfaceKind !== "dashboard") || (root.mediaExpanded && root.mediaHere)))
+    readonly property bool takesKeyboard: visible && !Lock.active && (root.launcherHere || (!root.fullscreen
+        && ((root.surfaceHere && root.surfaceKind !== "dashboard") || (root.mediaExpanded && root.mediaHere))))
     readonly property bool bannerHover: root.mode === "notification" && hoverHandler.hovered
     readonly property bool mediaHover: root.mode === "media" && hoverHandler.hovered
     onBannerHoverChanged: IslandState.holdNotification(bannerHover)
@@ -626,7 +626,8 @@ PanelWindow {
         ? Math.ceil(root.customIsland ? root.islandSize.height : Theme.barHeight) + (Config.barFloating ? 0 : 2 * Config.barMargin)
         : 0
     exclusionMode: Config.barReserve ? ExclusionMode.Normal : ExclusionMode.Ignore
-    focusable: root.takesKeyboard || (!root.fullscreen && root.surfaceHere && root.surfaceKind === "dashboard")
+    focusable: visible && !Lock.active && (root.takesKeyboard
+        || (!root.fullscreen && root.surfaceHere && root.surfaceKind === "dashboard"))
 
     // Above overlays so the island stays legible and clickable while a scrim
     // dims everything else.
@@ -656,7 +657,7 @@ PanelWindow {
 
     ShortcutInhibitor {
         window: root
-        enabled: root.takesKeyboard
+        enabled: root.takesKeyboard && root.surfaceKind === "settings" && Ui.capturingKeys
     }
 
     // The surface lives in this window, so Escape can be handled here even
@@ -710,7 +711,11 @@ PanelWindow {
     }
 
     // Only the island accepts input; the rest of the strip is see-through.
-    mask: Region {
+    mask: Lock.active || ((launcherClosing || surfaceClosing) && !launcherHere && !surfaceHere)
+        ? emptyInput : islandMask
+
+    Region { id: emptyInput }
+    Region {
         id: islandMask
         item: root.edgePresence > 0.12 ? card : null
         radius: 0
