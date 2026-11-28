@@ -10,36 +10,62 @@ Item {
     property real angle: 0
     property rect desktop: Wallpaper.desktopBounds
     property var snapshot: null
+    property var incomingSnapshot: null
     property var job: null
     property var previousPalette: null
     readonly property bool live: Config.liveWidgetPalette
     readonly property bool liveReveal: live && previousPalette !== null && Theme.targetPalette !== previousPalette
         && Wallpaper.spatialPalette && job === Wallpaper.revealJob && Wallpaper.revealProgress < 1
     readonly property alias maskItem: mask
+    readonly property alias outgoingImage: oldWidgets
+    readonly property alias incomingImage: newWidgets
+    readonly property bool referencesReady: liveReveal && oldWidgets.status === Image.Ready
+        && newWidgets.status === Image.Ready
     readonly property bool fading: !live && Wallpaper.spatialPalette && job === Wallpaper.revealJob
         && Wallpaper.revealProgress < 1 && snapshot !== null && oldWidgets.status === Image.Ready
     readonly property bool masking: (liveReveal || fading) && job.index > 0
 
+    function capture(jobToCapture, receive) {
+        if (subject.width < 1 || subject.height < 1)
+            return;
+        const scale = Math.min(1, 2560 / Math.max(subject.width, subject.height));
+        subject.grabToImage(result => {
+            if (root.job === jobToCapture && Wallpaper.revealProgress < 1)
+                receive(result);
+        }, Qt.size(Math.ceil(subject.width * scale), Math.ceil(subject.height * scale)));
+    }
+
     Connections {
         target: Wallpaper
+
         function onRevealJobChanged() {
             root.snapshot = null;
+            root.incomingSnapshot = null;
             const next = Wallpaper.revealJob;
             root.job = next;
             root.previousPalette = root.live && next.index >= 0 ? Theme.targetPalette : null;
-            if (root.live || Config.theme !== "matugen" || Wallpaper.revealProgress !== 0 || next.index < 0
-                    || root.subject.width < 1 || root.subject.height < 1)
+            if (Config.theme !== "matugen" || Wallpaper.revealProgress !== 0 || next.index < 0)
                 return;
-            const scale = Math.min(1, 2560 / Math.max(root.subject.width, root.subject.height));
-            root.subject.grabToImage(result => {
-                if (root.job === next && Wallpaper.revealProgress < 1)
+            root.capture(next, result => {
+                if (!root.live || !Wallpaper.spatialPalette)
                     root.snapshot = result;
-            }, Qt.size(Math.ceil(root.subject.width * scale), Math.ceil(root.subject.height * scale)));
+            });
+        }
+
+        function onRevealStarting() {
+            if (!root.live || !root.snapshot)
+                return;
+            const next = root.job;
+            Qt.callLater(() => {
+                if (next === root.job && root.liveReveal)
+                    root.capture(next, result => root.incomingSnapshot = result);
+            });
         }
 
         function onRevealProgressChanged() {
             if (Wallpaper.revealProgress >= 1) {
                 root.snapshot = null;
+                root.incomingSnapshot = null;
                 root.previousPalette = null;
             }
         }
@@ -59,6 +85,14 @@ Item {
             maskSource: mask
             autoPaddingEnabled: false
         }
+    }
+
+    Image {
+        id: newWidgets
+        anchors.fill: parent
+        source: root.incomingSnapshot ? root.incomingSnapshot.url : ""
+        visible: false
+        cache: false
     }
 
     WallpaperRevealMask {

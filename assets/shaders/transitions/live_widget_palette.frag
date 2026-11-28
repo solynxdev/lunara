@@ -7,6 +7,7 @@ layout(std140, binding = 0) uniform buf {
     mat4 qt_Matrix;
     float qt_Opacity;
     float crossfade;
+    float referencesReady;
     mat4 before0;
     mat4 before1;
     mat4 before2;
@@ -29,6 +30,8 @@ layout(std140, binding = 0) uniform buf {
 
 layout(binding = 1) uniform sampler2D source;
 layout(binding = 2) uniform sampler2D revealMask;
+layout(binding = 3) uniform sampler2D outgoingImage;
+layout(binding = 4) uniform sampler2D incomingImage;
 
 void matchGroup(vec3 color, mat4 after, mat4 before, inout float closest, inout vec3 shift)
 {
@@ -132,6 +135,18 @@ void main()
     if (reveal >= 0.999) {
         fragColor = pixel * qt_Opacity;
         return;
+    }
+
+    // Static pixels can use the exact outgoing render. Reconstruct colors
+    // from the live sample when a gauge, glyph, or other detail has moved.
+    if (referencesReady > 0.5) {
+        vec4 incoming = texture(incomingImage, qt_TexCoord0);
+        vec4 delta = abs(pixel - incoming);
+        if (max(max(delta.r, delta.g), max(delta.b, delta.a)) <= 2.0 / 255.0) {
+            vec4 previous = texture(outgoingImage, qt_TexCoord0);
+            fragColor = mix(previous, pixel, reveal) * qt_Opacity;
+            return;
+        }
     }
 
     vec3 color = pixel.rgb / pixel.a;
