@@ -27,7 +27,7 @@ Singleton {
     property string posterJob: ""
     property bool videoBackendMissing: false
     readonly property bool videoCurrent: isVideo(current)
-    readonly property string paletteSelection: previewPath || Config.wallpaper || current
+    readonly property string paletteSelection: visiblePath || configuredPath
     readonly property string palettePath: stillPath(paletteSelection)
 
     readonly property int index: files.indexOf(current)
@@ -87,13 +87,16 @@ Singleton {
     property int lastSweepDirection: -1
     readonly property bool revealRunning: desktopReveal.running
     property bool waitingForPalette: false
+    property bool imageWaitExpired: false
     property bool spatialPalette: false
     signal revealStarting(string path)
 
     function enabledTransitions(selected, legacy) {
         const ids = transitions.map(entry => entry[0]);
-        if (Array.isArray(selected))
-            return ids.filter(id => selected.includes(id));
+        if (selected && typeof selected === "object" && Number.isFinite(selected.length)) {
+            const enabled = Array.from(selected);
+            return ids.filter(id => enabled.includes(id));
+        }
         return legacy === "random" ? ids : [ids.includes(legacy) ? legacy : "fade"];
     }
 
@@ -124,6 +127,8 @@ Singleton {
 
     function prepareReveal() {
         revealDeadline.stop();
+        paletteDeadline.stop();
+        imageWaitExpired = false;
         const previousProgress = revealProgress;
         desktopReveal.stop();
         const index = Config.reduceMotion || Config.wallpaperReducedMotion ? -1 : pickTransition(transitionPool);
@@ -149,8 +154,11 @@ Singleton {
             screens: outputs.map(screen => screen.name), direction: sweep.direction,
             origin: sweep.origin
         };
-        if (animate)
+        if (animate) {
             revealDeadline.restart();
+            if (waitingForPalette)
+                paletteDeadline.restart();
+        }
     }
 
     function readyToReveal(job, screen) {
@@ -165,11 +173,12 @@ Singleton {
         if (path !== revealJob.path)
             return;
         waitingForPalette = false;
+        paletteDeadline.stop();
         tryReveal();
     }
 
     function tryReveal() {
-        if (!waitingForPalette && revealJob.screens.every(name => readyScreens.includes(name)))
+        if (!waitingForPalette && (imageWaitExpired || revealJob.screens.every(name => readyScreens.includes(name))))
             startReveal();
     }
 
@@ -191,8 +200,17 @@ Singleton {
 
     Timer {
         id: revealDeadline
-        interval: root.waitingForPalette ? 1200 : 850
-        onTriggered: root.startReveal()
+        interval: 850
+        onTriggered: {
+            root.imageWaitExpired = true;
+            root.tryReveal();
+        }
+    }
+
+    Timer {
+        id: paletteDeadline
+        interval: 6500
+        onTriggered: root.palettePrepared(root.revealJob.path)
     }
 
     NumberAnimation {
@@ -435,6 +453,10 @@ Singleton {
 
     Connections {
         target: Config
+        function onThemeChanged() {
+            if (Config.theme !== "matugen" && root.waitingForPalette)
+                root.palettePrepared(root.revealJob.path);
+        }
         function onLockWallpaperChanged() {
             root.requestPoster(Config.lockWallpaper, true);
         }

@@ -38,6 +38,7 @@ Singleton {
     property string generationMode: "dark"
     property string cachedWallpaper: ""
     property var queuedWallpaperPalette: null
+    property var lateWallpaperPalette: null
     property var targetPalette: null
     // The matugen palette as it exists on disk, independent of the active
     // theme. Theme cards read this so the Matugen preview shows generated
@@ -588,15 +589,16 @@ Singleton {
             if (!parsed || !parsed.colors)
                 return false;
             root.matugenPreview = parsed;
+            if (cachedWallpaper && cachedWallpaper !== Wallpaper.palettePath)
+                return false;
             if (cachedWallpaper && cachedWallpaper === Wallpaper.revealJob.path
                     && Wallpaper.revealProgress < 1) {
-                if (!Wallpaper.revealRunning && !Wallpaper.spatialPalette) {
-                    queuedWallpaperPalette = parsed;
+                if (Wallpaper.revealRunning || Wallpaper.spatialPalette) {
+                    lateWallpaperPalette = parsed;
                 } else {
-                    Wallpaper.spatialPalette = true;
-                    applyTheme(parsed);
+                    queuedWallpaperPalette = parsed;
+                    Wallpaper.palettePrepared(cachedWallpaper);
                 }
-                Wallpaper.palettePrepared(cachedWallpaper);
             } else {
                 applyTheme(parsed);
             }
@@ -667,6 +669,15 @@ Singleton {
         target: Wallpaper
         function onRevealJobChanged() {
             root.queuedWallpaperPalette = null;
+            root.lateWallpaperPalette = null;
+        }
+        function onRevealProgressChanged() {
+            if (Wallpaper.revealProgress >= 1 && root.lateWallpaperPalette) {
+                const palette = root.lateWallpaperPalette;
+                root.lateWallpaperPalette = null;
+                if (root.isMatugen && root.cachedWallpaper === Wallpaper.palettePath)
+                    root.applyTheme(palette);
+            }
         }
         function onRevealStarting(path) {
             if (root.queuedWallpaperPalette && root.cachedWallpaper === path && root.isMatugen) {
@@ -717,7 +728,7 @@ Singleton {
             "bash", "-lc",
             "set -o pipefail; mkdir -p -- \"$5\" || exit; "
                 + "command -v matugen >/dev/null || exit 127; "
-                + "matugen image \"$1\" --mode \"$4\" --type scheme-tonal-spot "
+                + "timeout --kill-after=1s 5s matugen image \"$1\" --mode \"$4\" --type scheme-tonal-spot "
                 + "--source-color-index 0 --fallback-color \"#808080\" --json hex --dry-run "
                 + "| python3 \"$2\" \"$4\" > \"$3.tmp\" && mv \"$3.tmp\" \"$3\"",
             "_", root.generationWallpaper, root.normalizer, root.cachePath, root.generationMode, Config.cacheDir
@@ -778,6 +789,10 @@ Singleton {
         watchChanges: true
         printErrors: false
         onFileChanged: reload()
+        onLoadFailed: {
+            if (root.cachedWallpaper)
+                Wallpaper.palettePrepared(root.cachedWallpaper);
+        }
         onLoaded: {
             // Always keep the generated palette available for previews, even
             // when matugen is not the active theme.
