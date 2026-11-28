@@ -1672,7 +1672,13 @@ PanelWindow {
 
     Component { id: dashboardComponent; IslandDashboard {} }
     Component { id: calendarComponent; CalendarPlanner {} }
-    Component { id: settingsComponent; Settings {} }
+    DevicePageCache {
+        id: cachedDevicePage
+        parking: root.contentItem
+        host: root.surfaceKind === "settings" ? surfaceLoader.item?.devicePageHost ?? null : null
+    }
+
+    Component { id: settingsComponent; Settings { deviceCache: cachedDevicePage } }
     Component { id: notificationsComponent; NotificationCenter {} }
     Component { id: clipboardComponent; Clipboard {} }
     Component { id: powerComponent; PowerMenu {} }

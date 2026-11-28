@@ -345,7 +345,7 @@ Flickable {
                     readonly property color primary: Theme.m3Primary
                     readonly property color shadow: Qt.tint(Theme.m3Primary, Qt.alpha(Theme.m3Tertiary, 0.5))
 
-                    readonly property bool moving: visible && !Config.reduceMotion && root.logo !== ""
+                    readonly property bool moving: !Config.reduceMotion && root.logo !== ""
                     property real phase: 0
                     property int projectionRevision: 0
 
@@ -375,6 +375,7 @@ Flickable {
 
                     NumberAnimation on phase {
                         running: diagram.moving
+                        paused: !diagram.visible
                         from: 0
                         to: 2 * Math.PI
                         duration: 21000
@@ -726,7 +727,8 @@ Flickable {
         }
 
         NumberAnimation on spin {
-            running: track.visible && !Config.reduceMotion
+            running: !Config.reduceMotion
+            paused: !track.visible
             from: 0
             to: track.index === 1 ? -2 * Math.PI : 2 * Math.PI
             duration: [68000, 91000, 113000][track.index]

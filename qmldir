@@ -28,6 +28,7 @@ ArtworkBloom 1.0 modules/settings/ArtworkBloom.qml
 LunaraWordmark 1.0 modules/settings/LunaraWordmark.qml
 LunaraCredit 1.0 modules/settings/LunaraCredit.qml
 DeviceSettings 1.0 modules/settings/DeviceSettings.qml
+DevicePageCache 1.0 modules/settings/DevicePageCache.qml
 KeybindEditor 1.0 modules/settings/KeybindEditor.qml
 Bar 1.0 modules/bar/Bar.qml
 WallpaperLayer 1.0 modules/wallpaper/WallpaperLayer.qml

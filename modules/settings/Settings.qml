@@ -16,6 +16,16 @@ Item {
     id: root
 
     property string screenName: ""
+    property DevicePageCache deviceCache: localDeviceCache
+    readonly property Item devicePageHost: shownTab === "device" ? pageLoader : null
+    readonly property Item currentPage: devicePageHost ? deviceCache.item : pageLoader.item
+    onCurrentPageChanged: syncPageSize()
+
+    DevicePageCache {
+        id: localDeviceCache
+        parking: root
+        host: root.deviceCache === localDeviceCache ? root.devicePageHost : null
+    }
 
     readonly property bool widePage: shownTab === "device" || shownTab === "keybinds"
     readonly property real preferredWidth: 1104
@@ -34,7 +44,7 @@ Item {
     }
 
     function syncPageSize() {
-        const item = pageLoader.item;
+        const item = currentPage;
         if (!item)
             return;
         const h = item.contentHeight !== undefined ? item.contentHeight : item.implicitHeight;
@@ -776,15 +786,11 @@ Item {
                     case "integrations": return integrationsPage;
                     case "keybinds": return keybindsPage;
                     case "about": return aboutPage;
-                    case "device": return devicePage;
+                    case "device": return null;
                     default: return appearancePage;
                     }
                 }
 
-                onItemChanged: {
-                    if (item)
-                        root.syncPageSize();
-                }
             }
         }
     }
@@ -2577,8 +2583,6 @@ Item {
             }
         }
     }
-
-    Component { id: devicePage; DeviceSettings {} }
 
     Component {
         id: aboutPage
