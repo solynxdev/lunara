@@ -7,7 +7,6 @@ import QtQuick.Layouts
 
 Flickable {
     id: root
-    readonly property real preferredContentWidth: 1030
     property var selected: null
     property bool recording: false
     property string chord: ""

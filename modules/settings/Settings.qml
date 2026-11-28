@@ -17,34 +17,13 @@ Item {
 
     property string screenName: ""
 
-    // Natural page widths, used before the page loader has reported its own.
-    readonly property var pageWidths: ({
-        appearance: 640,
-        bar: 620,
-        launcher: 560,
-        wallpaper: 600,
-        lock: 620,
-        system: 560,
-        wifi: 600,
-        bluetooth: 560,
-        integrations: 640,
-        keybinds: 1030,
-        about: 640,
-        device: 1040,
-        notifications: 660,
-        sound: 640,
-        power: 640,
-        location: 640
-    })
-
     readonly property bool widePage: shownTab === "device" || shownTab === "keybinds"
-    readonly property real preferredWidth: 208 + 48 + root.pageContentWidth
+    readonly property real preferredWidth: 1104
     readonly property real chromeHeight: pageLoader.y + Theme.spaceLarge
     readonly property real preferredHeight: Math.max(shownTab === "device" ? 650 : shownTab === "keybinds" ? 740
         : ["notifications", "notifications/popups", "sound", "power", "location", "about"].includes(shownTab) ? 535 : 420,
         Math.min(widePage ? 880 : 700, root.chromeHeight + Math.max(300, root.pageContentHeight)))
 
-    property real pageContentWidth: 640
     property real pageContentHeight: 0
     readonly property string shownTab: Ui.settingsTab
     readonly property real sidebarWidth: Math.min(208, Math.max(120, width * 0.29))
@@ -61,9 +40,6 @@ Item {
         const h = item.contentHeight !== undefined ? item.contentHeight : item.implicitHeight;
         if (h > 0)
             root.pageContentHeight = h;
-        const w = item.preferredContentWidth;
-        if (w > 0)
-            root.pageContentWidth = w;
     }
 
     readonly property var pages: [
@@ -492,8 +468,46 @@ Item {
                 }
                 clip: true
 
-                readonly property real step: Theme.controlHeight + Theme.spaceXSmall
                 readonly property var entries: root.searchPages
+                readonly property real headingHeight: Theme.spaceLarge
+                readonly property real edgePadding: Theme.spaceXSmall
+                readonly property real depthFalloff: 3.5
+                readonly property real depthReduction: 0.2
+                readonly property var headings: {
+                    let height = 0;
+                    return entries.map(page => {
+                        if (page.group)
+                            height += headingHeight;
+                        return height;
+                    });
+                }
+                readonly property int lastIndex: entries.length - 1
+                readonly property real step: {
+                    const minimum = Theme.controlHeight + Theme.spaceXSmall;
+                    if (settingsSearch.length || lastIndex < 1)
+                        return minimum;
+                    return Math.max(minimum, (height - 2 * edgePadding - headings[lastIndex] - Theme.controlHeight)
+                        / Motion.carouselDistance(lastIndex, depthFalloff, depthReduction));
+                }
+                readonly property real offset: {
+                    if (lastIndex < 0)
+                        return 0;
+                    const firstTop = reelY(0) - headings[0];
+                    const lastBottom = reelY(lastIndex) + Theme.controlHeight;
+                    const topLimit = edgePadding - firstTop;
+                    const bottomLimit = height - edgePadding - lastBottom;
+                    if (bottomLimit > topLimit)
+                        return topLimit;
+                    const index = Util.clamp(center, 0, lastIndex);
+                    const before = Math.floor(index);
+                    const after = Math.min(lastIndex, before + 1);
+                    const headingPosition = headings[before] + (headings[after] - headings[before]) * (index - before);
+                    return Util.clamp((height - Theme.controlHeight) / 2 - headingPosition, bottomLimit, topLimit);
+                }
+
+                function reelY(index) {
+                    return Motion.carouselDistance(index - center, depthFalloff, depthReduction) * step + headings[index];
+                }
                 readonly property int currentIndex: entries.findIndex(page => page.id === root.shownTab
                     || (settingsSearch.length === 0 && page.id === root.parentTab(root.shownTab)))
                 property int focusedIndex: 0
@@ -580,37 +594,57 @@ Item {
 
                 Repeater {
                     model: navReel.entries
-                    delegate: CanvasButton {
-                        id: navButton
+                    delegate: Item {
+                        id: slot
+
                         required property int index
                         required property var modelData
-                        readonly property real distance: index - navReel.center
-                        readonly property real depth: Motion.reveal(Math.abs(distance), 0, 3.5)
+                        readonly property real depth: Motion.reveal(Math.abs(index - navReel.center), 0, navReel.depthFalloff)
+                        readonly property real labelHeight: modelData.group ? navReel.headingHeight : 0
                         width: navReel.width
-                        height: Theme.controlHeight
-                        y: (navReel.height - height) / 2
-                            + Motion.carouselDistance(distance, 3.5, 0.2) * navReel.step
-                        scale: 1 - 0.2 * depth
-                        opacity: (1 - 0.35 * depth) * Util.clamp(
-                            (navReel.height / 2 - Math.abs(y + height / 2 - navReel.height / 2)) / height + 0.5, 0, 1)
-                        visible: opacity > 0
-                        z: checked ? 1 : 0
-                        checked: index === navReel.candidate
-                        quiet: !checked
-                        alignLeft: true
-                        leftPadding: Theme.spaceSmall
-                        rightPadding: Theme.spaceSmall
-                        transform: MotionStretch {
-                            origin: Qt.point(navButton.width / 2, navButton.height / 2)
-                            velocity: Qt.point(0, 1)
-                            along: Motion.stretchFactor(reel.velocity.x * navReel.step,
-                                Motion.controlStretchSpeed, Motion.controlStretch * 0.6)
+                        height: Theme.controlHeight + labelHeight
+                        y: navReel.reelY(index) + navReel.offset - labelHeight
+                        visible: y + height > 0 && y < navReel.height
+                        z: navButton.checked ? 1 : 0
+
+                        Text {
+                            x: Theme.spaceSmall
+                            width: parent.width - 2 * x
+                            height: slot.labelHeight
+                            visible: height > 0
+                            text: slot.modelData.group || ""
+                            color: Theme.m3OnSurfaceVariant
+                            font.family: Theme.font
+                            font.pixelSize: Theme.captionSize
+                            font.weight: Theme.weightSemibold
+                            verticalAlignment: Text.AlignVCenter
+                            elide: Text.ElideRight
                         }
-                        glyph: modelData.glyph
-                        text: modelData.label
-                        onClicked: navReel.choose(index)
-                        Keys.onDownPressed: navReel.moveBy(1)
-                        Keys.onUpPressed: navReel.moveBy(-1)
+
+                        CanvasButton {
+                            id: navButton
+                            width: parent.width
+                            height: Theme.controlHeight
+                            y: slot.labelHeight
+                            scale: 1 - navReel.depthReduction * slot.depth
+                            opacity: 1 - 0.35 * slot.depth
+                            checked: slot.index === navReel.candidate
+                            quiet: !checked
+                            alignLeft: true
+                            leftPadding: Theme.spaceSmall
+                            rightPadding: Theme.spaceSmall
+                            transform: MotionStretch {
+                                origin: Qt.point(navButton.width / 2, navButton.height / 2)
+                                velocity: Qt.point(0, 1)
+                                along: Motion.stretchFactor(reel.velocity.x * navReel.step,
+                                    Motion.controlStretchSpeed, Motion.controlStretch * 0.6)
+                            }
+                            glyph: slot.modelData.glyph
+                            text: slot.modelData.label
+                            onClicked: navReel.choose(slot.index)
+                            Keys.onDownPressed: navReel.moveBy(1)
+                            Keys.onUpPressed: navReel.moveBy(-1)
+                        }
                     }
                 }
             }
@@ -730,10 +764,6 @@ Item {
         }
     }
 
-    onShownTabChanged: {
-        root.pageContentWidth = root.pageWidths[root.parentTab(root.shownTab)] || 640;
-    }
-
     Component {
         id: appearancePage
 
@@ -741,7 +771,6 @@ Item {
 
             Controls.ScrollBar.vertical: EdgeScrollbar {}
             // Natural page width; the island card is sidebar + gutters + this.
-            property real preferredContentWidth: 640
             anchors.fill: parent
             contentWidth: Math.max(0, width - Theme.spaceSmall)
             contentHeight: appearanceColumn.height
@@ -1011,7 +1040,6 @@ Item {
         Flickable {
 
             Controls.ScrollBar.vertical: EdgeScrollbar {}
-            property real preferredContentWidth: 620
             anchors.fill: parent
             contentWidth: Math.max(0, width - Theme.spaceSmall)
             contentHeight: barColumn.height
@@ -1142,7 +1170,6 @@ Item {
         Flickable {
 
             Controls.ScrollBar.vertical: EdgeScrollbar {}
-            property real preferredContentWidth: 560
             anchors.fill: parent
             contentWidth: Math.max(0, width - Theme.spaceSmall)
             contentHeight: launcherColumn.height
@@ -1264,7 +1291,6 @@ Item {
         Flickable {
 
             Controls.ScrollBar.vertical: EdgeScrollbar {}
-            property real preferredContentWidth: 600
             anchors.fill: parent
             contentWidth: Math.max(0, width - Theme.spaceSmall)
             contentHeight: wallpaperColumn.height
@@ -1400,7 +1426,6 @@ Item {
         Flickable {
 
             Controls.ScrollBar.vertical: EdgeScrollbar {}
-            property real preferredContentWidth: 600
             anchors.fill: parent
             contentWidth: Math.max(0, width - Theme.spaceSmall)
             contentHeight: wifiColumn.height
@@ -1548,7 +1573,6 @@ Item {
         Flickable {
 
             Controls.ScrollBar.vertical: EdgeScrollbar {}
-            property real preferredContentWidth: 560
             anchors.fill: parent
             contentWidth: Math.max(0, width - Theme.spaceSmall)
             contentHeight: bluetoothColumn.height
@@ -1705,7 +1729,6 @@ Item {
         id: lockPage
 
         Flickable {
-            readonly property real preferredContentWidth: 620
             contentWidth: Math.max(0, width - Theme.spaceSmall)
             contentHeight: lockColumn.implicitHeight
             clip: true
@@ -1791,7 +1814,6 @@ Item {
         id: notificationSettingsPage
 
         Column {
-            property real preferredContentWidth: 660
             width: parent.width
             spacing: Theme.gap
 
@@ -1843,7 +1865,6 @@ Item {
 
             Column {
                 id: popupOptions
-                property real preferredContentWidth: 660
             width: parent.width
                 spacing: Theme.gap
 
@@ -1937,7 +1958,6 @@ Item {
         Flickable {
 
             Controls.ScrollBar.vertical: EdgeScrollbar {}
-            property real preferredContentWidth: 660
             anchors.fill: parent
             contentWidth: Math.max(0, width - Theme.spaceSmall)
             contentHeight: systemColumn.height
@@ -2009,7 +2029,6 @@ Item {
         Flickable {
 
             Controls.ScrollBar.vertical: EdgeScrollbar {}
-            property real preferredContentWidth: 640
             anchors.fill: parent
             contentWidth: Math.max(0, width - Theme.spaceSmall)
             contentHeight: systemColumn.height
@@ -2068,7 +2087,6 @@ Item {
         Flickable {
 
             Controls.ScrollBar.vertical: EdgeScrollbar {}
-            property real preferredContentWidth: 640
             anchors.fill: parent
             contentWidth: Math.max(0, width - Theme.spaceSmall)
             contentHeight: systemColumn.height
@@ -2112,7 +2130,6 @@ Item {
         id: integrationsPage
 
         Flickable {
-            readonly property real preferredContentWidth: 640
             contentWidth: Math.max(0, width - Theme.spaceSmall)
             contentHeight: integrationsColumn.implicitHeight
             clip: true
@@ -2262,7 +2279,6 @@ Item {
 
         Flickable {
             id: detail
-            readonly property real preferredContentWidth: 640
             readonly property string appId: root.shownTab.slice("integrations/".length)
 
             contentWidth: Math.max(0, width - Theme.spaceSmall)
@@ -2543,7 +2559,6 @@ Item {
         id: aboutPage
 
         ColumnLayout {
-            property real preferredContentWidth: 640
             width: parent.width
             spacing: Theme.spaceMedium
 

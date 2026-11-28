@@ -10,7 +10,6 @@ import QtQuick.Layouts
 Flickable {
     id: root
 
-    readonly property real preferredContentWidth: 1040
     property string logo: ""
     property var specs: []
     property var drives: []
@@ -36,9 +35,9 @@ Flickable {
         specs.filter(row => row.label.startsWith("Storage at ") && !mounts.some(mount => mount.label === row.label)),
         mounts)
     readonly property var sections: [
-        { title: "Compute", glyph: "\uf2db", rows: specs.filter(row => row.label === "CPU" || row.label.startsWith("GPU") || row.label === "Memory") },
-        { title: "Storage", glyph: "\uf0a0", rows: storage },
-        { title: "Displays", glyph: "\uf108", rows: displays }
+        { id: "compute", title: "Compute", glyph: "\uf2db", rows: specs.filter(row => row.label === "CPU" || row.label.startsWith("GPU") || row.label === "Memory") },
+        { id: "storage", title: "Storage", glyph: "\uf0a0", rows: storage },
+        { id: "displays", title: "Displays", glyph: "\uf108", rows: displays }
     ]
 
     function copySummary() {
@@ -177,34 +176,53 @@ Flickable {
         }
     }
 
-    ColumnLayout {
+    GridLayout {
         id: details
         width: root.contentWidth
-        spacing: Theme.gap
+        readonly property bool orbital: width >= 735
+        columns: orbital ? 3 : width >= 520 ? 2 : 1
+        columnSpacing: Theme.gap
+        rowSpacing: Theme.gap
 
         GlassCard {
             id: hero
             Layout.fillWidth: true
+            Layout.preferredWidth: 1
+            Layout.row: 0
+            Layout.column: details.orbital ? 1 : 0
+            Layout.columnSpan: details.orbital ? 1 : details.columns
+            Layout.alignment: Qt.AlignVCenter
             implicitHeight: heroContent.implicitHeight + 2 * Theme.spaceMedium
             color: Theme.m3SecondaryContainer
             radius: Theme.radiusPanel
 
-            GridLayout {
+            ColumnLayout {
                 id: heroContent
-                columns: width >= 480 ? 2 : 1
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.top: parent.top
-                anchors.margins: Theme.spaceMedium
-                columnSpacing: Theme.spaceLarge
-                rowSpacing: Theme.spaceMedium
+                anchors {
+                    left: parent.left
+                    right: parent.right
+                    top: parent.top
+                    margins: Theme.spaceMedium
+                }
+                spacing: Theme.spaceXSmall
+
+                Text {
+                    Layout.fillWidth: true
+                    text: root.os?.value || "Device"
+                    textFormat: Text.PlainText
+                    horizontalAlignment: Text.AlignHCenter
+                    color: Theme.m3OnSecondaryContainer
+                    font.family: Theme.font
+                    font.pixelSize: Theme.titleSize
+                    font.weight: Theme.weightSemibold
+                    wrapMode: Text.Wrap
+                }
 
                 Item {
                     id: artwork
                     Layout.alignment: Qt.AlignHCenter
                     Layout.fillWidth: true
-                    Layout.preferredWidth: heroContent.columns === 2 ? heroContent.width * 0.42 - heroContent.columnSpacing / 2 : heroContent.width
-                    implicitHeight: mark.implicitHeight + 12
+                    implicitHeight: mark.implicitHeight + Theme.spaceMedium
                     visible: root.logo !== ""
                     readonly property var rows: root.logo.split("\n")
                     readonly property int columns: Math.max(...rows.map(row => row.length))
@@ -227,6 +245,23 @@ Flickable {
                         to: 2 * Math.PI
                         duration: 32000
                         loops: Animation.Infinite
+                    }
+
+                    Rectangle {
+                        anchors.centerIn: parent
+                        width: Math.min(parent.width, parent.height + Theme.gap)
+                        height: width
+                        radius: width / 2
+                        color: "transparent"
+                        border.color: Qt.alpha(Theme.m3OnSecondaryContainer, 0.18)
+
+                        Rectangle {
+                            anchors.fill: parent
+                            anchors.margins: Theme.spaceXSmall
+                            radius: width / 2
+                            color: "transparent"
+                            border.color: Qt.alpha(Theme.m3OnSecondaryContainer, 0.09)
+                        }
                     }
 
                     Text {
@@ -279,97 +314,85 @@ Flickable {
                     }
                 }
 
-                ColumnLayout {
+                Text {
                     Layout.fillWidth: true
-                    Layout.preferredWidth: heroContent.columns === 2 ? heroContent.width * 0.58 - heroContent.columnSpacing / 2 : heroContent.width
-                    Layout.alignment: Qt.AlignVCenter
-                    spacing: Theme.spaceSmall
+                    visible: !!root.host
+                    text: root.host?.value || ""
+                    textFormat: Text.PlainText
+                    horizontalAlignment: Text.AlignHCenter
+                    color: Theme.m3OnSecondaryContainer
+                    font.family: Theme.font
+                    font.pixelSize: Theme.labelSize
+                    wrapMode: Text.Wrap
+                }
 
-                    Text {
-                        Layout.fillWidth: true
-                        text: root.os?.value || "Device"
-                        color: Theme.m3OnSecondaryContainer
-                        font.family: Theme.font
-                        font.pixelSize: Theme.headlineSize
-                        font.weight: Theme.weightSemibold
-                        wrapMode: Text.Wrap
-                    }
-                    Text {
-                        Layout.fillWidth: true
-                        visible: !!root.host
-                        text: root.host?.value || ""
-                        color: Theme.m3OnSecondaryContainer
-                        font.family: Theme.font
-                        font.pixelSize: Theme.bodySize
-                        wrapMode: Text.Wrap
-                    }
-                    Text {
-                        Layout.fillWidth: true
-                        visible: !!root.kernel
-                        text: root.kernel?.value || ""
-                        color: Theme.m3OnSecondaryContainer
-                        opacity: 0.78
-                        font.family: Theme.monoFont
-                        font.pixelSize: Theme.labelSize
-                        wrapMode: Text.Wrap
-                    }
-                    CanvasButton {
-                        visible: root.specs.length > 0
-                        text: "Copy device details"
-                        glyph: "\uf0c5"
-                        onClicked: root.copySummary()
-                    }
+                Text {
+                    Layout.fillWidth: true
+                    visible: !!root.kernel
+                    text: root.kernel?.value || ""
+                    textFormat: Text.PlainText
+                    horizontalAlignment: Text.AlignHCenter
+                    color: Theme.m3OnSecondaryContainer
+                    opacity: 0.78
+                    font.family: Theme.monoFont
+                    font.pixelSize: Theme.captionSize
+                    wrapMode: Text.WrapAnywhere
+                }
+
+                CanvasButton {
+                    Layout.alignment: Qt.AlignHCenter
+                    Layout.topMargin: Theme.spaceXSmall
+                    visible: root.specs.length > 0
+                    text: "Copy device details"
+                    glyph: "\uf0c5"
+                    onClicked: root.copySummary()
                 }
             }
         }
 
-        GridLayout {
-            Layout.fillWidth: true
-            columns: width >= 762 ? 3 : width >= 530 ? 2 : 1
-            columnSpacing: Theme.gap
-            rowSpacing: Theme.gap
+        Repeater {
+            model: root.sections.filter(section => section.rows.length > 0)
+            delegate: GlassCard {
+                id: sectionCard
+                required property var modelData
+                required property int index
+                Layout.fillWidth: true
+                Layout.preferredWidth: 1
+                Layout.row: details.orbital ? (modelData.id === "displays" ? 1 : 0) : 1 + Math.floor(index / details.columns)
+                Layout.column: details.orbital ? ({ compute: 0, storage: 2, displays: 1 })[modelData.id] : index % details.columns
+                Layout.alignment: details.orbital ? Qt.AlignVCenter : Qt.AlignTop
+                implicitHeight: sectionContent.implicitHeight + 2 * Theme.spaceMedium
+                borderWidth: 1
+                borderColor: Theme.m3OutlineVariant
+                color: Theme.m3SurfaceLow
+                radius: Theme.radiusLg
 
-            Repeater {
-                model: root.sections.filter(section => section.rows.length > 0)
-                delegate: GlassCard {
-                    id: sectionCard
-                    required property var modelData
-                    Layout.fillWidth: true
-                    Layout.preferredWidth: 1
-                    Layout.alignment: Qt.AlignTop
-                    implicitHeight: sectionContent.implicitHeight + 2 * Theme.spaceMedium
-                    borderWidth: 1
-                    borderColor: Theme.m3OutlineVariant
-                    color: Theme.m3SurfaceLow
-                    radius: Theme.radiusLg
+                ColumnLayout {
+                    id: sectionContent
+                    anchors.top: parent.top
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.margins: Theme.spaceMedium
+                    spacing: Theme.gap
 
-                    ColumnLayout {
-                        id: sectionContent
-                        anchors.top: parent.top
-                        anchors.left: parent.left
-                        anchors.right: parent.right
-                        anchors.margins: Theme.spaceMedium
+                    RowLayout {
+                        Layout.fillWidth: true
                         spacing: Theme.gap
-
-                        RowLayout {
-                            Layout.fillWidth: true
-                            spacing: Theme.gap
-                            Text {
-                                text: sectionCard.modelData.glyph
-                                font.family: Theme.iconFont
-                                font.pixelSize: Theme.bodySize
-                                color: Theme.m3Primary
-                            }
-                            Text {
-                                text: sectionCard.modelData.title
-                                font.family: Theme.font
-                                font.pixelSize: Theme.titleSize
-                                font.weight: Theme.weightSemibold
-                                color: Theme.m3OnSurface
-                            }
+                        Text {
+                            text: sectionCard.modelData.glyph
+                            font.family: Theme.iconFont
+                            font.pixelSize: Theme.bodySize
+                            color: Theme.m3Primary
                         }
-                        Repeater { model: sectionCard.modelData.rows; delegate: Specification {} }
+                        Text {
+                            text: sectionCard.modelData.title
+                            font.family: Theme.font
+                            font.pixelSize: Theme.titleSize
+                            font.weight: Theme.weightSemibold
+                            color: Theme.m3OnSurface
+                        }
                     }
+                    Repeater { model: sectionCard.modelData.rows; delegate: Specification {} }
                 }
             }
         }
