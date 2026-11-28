@@ -126,7 +126,7 @@ Item {
         return fallback;
     }
 
-    readonly property color dialColor: ThemeBackend.base
+    readonly property color dialColor: ThemeBackend.surface1
     readonly property color hourHandColor: resolveColor("secondary", ThemeBackend.peach)
     readonly property color minuteHandColor: resolveColor("primary", ThemeBackend.mauve)
     readonly property color secondHandColor: resolveColor("tertiary", ThemeBackend.teal)
