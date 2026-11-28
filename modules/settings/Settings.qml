@@ -78,13 +78,13 @@ Item {
         device: "computer specs hardware drives storage mount disk display gpu cpu kernel ram memory",
         about: "version credits license source github"
     })
+    readonly property var searchRoutes: pages.concat([{ id: "notifications/popups", label: "Popups", glyph: "\uf0a2" }],
+        Integrations.appList.map(app => ({ id: "integrations/" + app.id, label: app.label, glyph: "\uf0c1" })))
     readonly property var searchPages: {
         const words = settingsSearch.text.toLowerCase().trim().split(/\s+/).filter(Boolean);
         if (!words.length)
             return pages;
-        const routes = pages.concat([{ id: "notifications/popups", label: "Popups", glyph: "\uf0a2" }],
-            Integrations.appList.map(app => ({ id: "integrations/" + app.id, label: app.label, glyph: "\uf0c1" })));
-        return routes.filter(page => {
+        return searchRoutes.filter(page => {
             const haystack = [page.label, page.id, searchTerms[page.id]].join(" ").toLowerCase();
             return words.every(word => haystack.includes(word));
         });
@@ -417,7 +417,6 @@ Item {
                 font.pixelSize: Theme.labelSize
                 Accessible.name: "Search settings"
                 onAccepted: navReel.choose(navReel.focusedIndex)
-                onTextChanged: navReel.resetPosition()
                 Keys.onDownPressed: navReel.moveBy(1)
                 Keys.onUpPressed: navReel.moveBy(-1)
                 Keys.onEscapePressed: event => {
@@ -469,6 +468,7 @@ Item {
                 clip: true
 
                 readonly property var entries: root.searchPages
+                readonly property var entryIndices: new Map(entries.map((page, index) => [page.id, index]))
                 readonly property real headingHeight: Theme.spaceLarge
                 readonly property real edgePadding: Theme.spaceXSmall
                 readonly property real depthFalloff: 3.5
@@ -538,7 +538,10 @@ Item {
 
                 Component.onCompleted: resetPosition()
                 onCurrentIndexChanged: resetPosition()
-                onEntriesChanged: resetPosition()
+                onEntriesChanged: {
+                    resetPosition();
+                    Qt.callLater(() => reel.snap());
+                }
 
                 MotionSpring {
                     id: reel
@@ -583,7 +586,9 @@ Item {
                 Text {
                     anchors.centerIn: parent
                     width: parent.width
-                    visible: navReel.entries.length === 0
+                    visible: opacity > 0
+                    opacity: navReel.entries.length === 0 ? 1 : 0
+                    Behavior on opacity { NumberAnimation { duration: Config.reduceMotion ? 0 : Motion.fast } }
                     horizontalAlignment: Text.AlignHCenter
                     wrapMode: Text.WordWrap
                     text: "No settings found"
@@ -593,19 +598,39 @@ Item {
                 }
 
                 Repeater {
-                    model: navReel.entries
+                    model: root.searchRoutes
                     delegate: Item {
                         id: slot
 
-                        required property int index
                         required property var modelData
-                        readonly property real depth: Motion.reveal(Math.abs(index - navReel.center), 0, navReel.depthFalloff)
+                        readonly property int matchIndex: navReel.entryIndices.get(modelData.id) ?? -1
+                        readonly property bool matched: matchIndex >= 0
                         readonly property real labelHeight: modelData.group ? navReel.headingHeight : 0
+                        property real depth: 0
+
                         width: navReel.width
                         height: Theme.controlHeight + labelHeight
-                        y: navReel.reelY(index) + navReel.offset - labelHeight
-                        visible: y + height > 0 && y < navReel.height
-                        z: navButton.checked ? 1 : 0
+                        enabled: matched
+                        visible: opacity > 0 && y + height > 0 && y < navReel.height
+                        opacity: matched ? 1 : 0
+                        x: matched ? 0 : -Theme.spaceMedium
+                        z: navButton.checked ? 2 : matched ? 1 : 0
+                        Behavior on x {
+                            NumberAnimation { duration: Config.reduceMotion ? 0 : Motion.normal; easing.type: Motion.easeOut }
+                        }
+                        Behavior on opacity {
+                            NumberAnimation { duration: Config.reduceMotion ? 0 : (slot.matched ? Motion.normal : Motion.fast) }
+                        }
+                        Binding on y {
+                            when: slot.matched
+                            value: slot.matched ? navReel.reelY(slot.matchIndex) + navReel.offset - slot.labelHeight : 0
+                            restoreMode: Binding.RestoreNone
+                        }
+                        Binding on depth {
+                            when: slot.matched
+                            value: Motion.reveal(Math.abs(slot.matchIndex - navReel.center), 0, navReel.depthFalloff)
+                            restoreMode: Binding.RestoreNone
+                        }
 
                         Text {
                             x: Theme.spaceSmall
@@ -628,7 +653,7 @@ Item {
                             y: slot.labelHeight
                             scale: 1 - navReel.depthReduction * slot.depth
                             opacity: 1 - 0.35 * slot.depth
-                            checked: slot.index === navReel.candidate
+                            checked: slot.matchIndex === navReel.candidate
                             quiet: !checked
                             alignLeft: true
                             leftPadding: Theme.spaceSmall
@@ -641,7 +666,7 @@ Item {
                             }
                             glyph: slot.modelData.glyph
                             text: slot.modelData.label
-                            onClicked: navReel.choose(slot.index)
+                            onClicked: navReel.choose(slot.matchIndex)
                             Keys.onDownPressed: navReel.moveBy(1)
                             Keys.onUpPressed: navReel.moveBy(-1)
                         }
