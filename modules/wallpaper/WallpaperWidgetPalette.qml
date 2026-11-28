@@ -11,10 +11,14 @@ Item {
     property rect desktop: Wallpaper.desktopBounds
     property var snapshot: null
     property var job: null
+    property var previousPalette: null
+    readonly property bool live: Config.liveWidgetPalette
+    readonly property bool liveReveal: live && previousPalette !== null && Theme.targetPalette !== previousPalette
+        && Wallpaper.spatialPalette && job === Wallpaper.revealJob && Wallpaper.revealProgress < 1
     readonly property alias maskItem: mask
-    readonly property bool fading: Wallpaper.spatialPalette && job === Wallpaper.revealJob
+    readonly property bool fading: !live && Wallpaper.spatialPalette && job === Wallpaper.revealJob
         && Wallpaper.revealProgress < 1 && snapshot !== null && oldWidgets.status === Image.Ready
-    readonly property bool masking: fading && job.index > 0 && Wallpaper.revealProgress > 0
+    readonly property bool masking: (liveReveal || fading) && job.index > 0
 
     Connections {
         target: Wallpaper
@@ -22,7 +26,8 @@ Item {
             root.snapshot = null;
             const next = Wallpaper.revealJob;
             root.job = next;
-            if (Config.liveWidgetPalette || Config.theme !== "matugen" || Wallpaper.revealProgress !== 0 || next.index < 0
+            root.previousPalette = root.live && next.index >= 0 ? Theme.targetPalette : null;
+            if (root.live || Config.theme !== "matugen" || Wallpaper.revealProgress !== 0 || next.index < 0
                     || root.subject.width < 1 || root.subject.height < 1)
                 return;
             const scale = Math.min(1, 2560 / Math.max(root.subject.width, root.subject.height));
@@ -33,8 +38,10 @@ Item {
         }
 
         function onRevealProgressChanged() {
-            if (Wallpaper.revealProgress >= 1 && root.snapshot)
+            if (Wallpaper.revealProgress >= 1) {
                 root.snapshot = null;
+                root.previousPalette = null;
+            }
         }
     }
 

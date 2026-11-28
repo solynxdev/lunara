@@ -961,7 +961,7 @@ Item {
                 SettingRow {
                     width: parent.width
                     title: "Live widget palette"
-                    description: "Blend widget colors while clocks and meters keep updating."
+                    description: "Keep clocks and meters running through the directional color transition."
                     ToggleSwitch {
                         anchors.right: parent.right
                         anchors.verticalCenter: parent.verticalCenter

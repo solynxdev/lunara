@@ -593,7 +593,7 @@ Singleton {
                 if (!Wallpaper.revealRunning && !Wallpaper.spatialPalette) {
                     queuedWallpaperPalette = parsed;
                 } else {
-                    Wallpaper.spatialPalette = !Config.liveWidgetPalette;
+                    Wallpaper.spatialPalette = true;
                     applyTheme(parsed);
                 }
                 Wallpaper.palettePrepared(cachedWallpaper);
@@ -672,7 +672,7 @@ Singleton {
             if (root.queuedWallpaperPalette && root.cachedWallpaper === path && root.isMatugen) {
                 const palette = root.queuedWallpaperPalette;
                 root.queuedWallpaperPalette = null;
-                Wallpaper.spatialPalette = !Config.liveWidgetPalette;
+                Wallpaper.spatialPalette = true;
                 root.applyTheme(palette);
             }
         }

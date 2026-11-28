@@ -337,6 +337,7 @@ Item {
                             kind: object.definition.kind
                             style: object.layout.style
                             options: object.layout.options
+                            desktopPalette: root.scene === "desktop"
                             dayText: kind === "dateWidget" ? Qt.formatDate(clock.date, "d") : ""
                             dateText: kind === "dateWidget" ? Qt.formatDate(clock.date, "ddd, MMMM") : ""
                             player: kind === "mediaWidget" ? root.player : null

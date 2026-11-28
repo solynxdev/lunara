@@ -10,6 +10,7 @@ Item {
     property string style: "original"
     property var options: ({})
     property bool catalogPreview: false
+    property bool desktopPalette: false
     property string dateText: ""
     property string dayText: ""
     property var player: null
@@ -24,6 +25,10 @@ Item {
 
     readonly property bool needsGpu: kind === "gpu" && visible && !catalogPreview
     property bool gpuSubscribed: false
+
+    function widgetColor(role) {
+        return desktopPalette && Wallpaper.spatialPalette ? Theme.targetPalette?.[role] ?? Theme[role] : Theme[role];
+    }
 
     function syncGpuDemand() {
         if (gpuSubscribed !== needsGpu) {
@@ -45,13 +50,13 @@ Item {
     readonly property bool wantsKeyboardFocus: !!upstreamLoader.item?.wantsKeyboardFocus
     readonly property bool primary: kind === "clockWidget" || kind === "notifications"
     readonly property bool secondary: kind === "dateWidget" || kind === "mediaWidget"
-    readonly property color foreground: style === "alternate" ? Theme.m3OnSurface : primary ? Theme.m3OnPrimaryContainer
-        : secondary ? Theme.m3OnSecondaryContainer
-        : kind === "calendar" ? Theme.m3OnSurface : Theme.m3OnTertiaryContainer
+    readonly property color foreground: style === "alternate" ? widgetColor("m3OnSurface") : primary ? widgetColor("m3OnPrimaryContainer")
+        : secondary ? widgetColor("m3OnSecondaryContainer")
+        : kind === "calendar" ? widgetColor("m3OnSurface") : widgetColor("m3OnTertiaryContainer")
     readonly property color subdued: Qt.tint(foreground, Qt.alpha(tone, 0.16))
-    readonly property color tone: style === "alternate" ? Theme.m3SurfaceHighest : primary ? Theme.m3PrimaryContainer
-        : secondary ? Theme.m3SecondaryContainer
-        : kind === "calendar" ? Theme.m3SurfaceHigh : Theme.m3TertiaryContainer
+    readonly property color tone: style === "alternate" ? widgetColor("m3SurfaceHighest") : primary ? widgetColor("m3PrimaryContainer")
+        : secondary ? widgetColor("m3SecondaryContainer")
+        : kind === "calendar" ? widgetColor("m3SurfaceHigh") : widgetColor("m3TertiaryContainer")
     readonly property color chipTone: Qt.alpha(foreground, 0.14)
     readonly property var faceLimits: upstreamLoader.item || faceLoader.item
     readonly property var blurBackdrop: faceLimits?.blurBackdrop ?? null
@@ -253,8 +258,8 @@ Item {
 
                 Badge {
                     glyph: !playback.enabled ? "\uf001" : root.player.isPlaying ? "\uf04c" : "\uf04b"
-                    fill: playback.enabled ? Theme.m3Secondary : root.chipTone
-                    ink: playback.enabled ? Theme.m3OnSecondary : root.foreground
+                    fill: playback.enabled ? root.widgetColor("m3Secondary") : root.chipTone
+                    ink: playback.enabled ? root.widgetColor("m3OnSecondary") : root.foreground
 
                     TouchArea {
                         id: playback

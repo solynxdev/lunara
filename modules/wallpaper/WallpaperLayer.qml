@@ -171,11 +171,21 @@ PanelWindow {
         parent: root.detachedWidgets ? widgetWindow.contentItem : root.contentItem
         anchors.fill: parent
         opacity: widgetPalette.item?.fading && Wallpaper.revealProgress === 0 ? 0 : 1
-        layer.enabled: widgetPalette.item?.masking ?? false
-        layer.effect: MultiEffect {
-            maskEnabled: true
-            maskSource: widgetPalette.item?.maskItem ?? null
-            autoPaddingEnabled: false
+        layer.enabled: !!widgetPalette.item && (widgetPalette.item.liveReveal || widgetPalette.item.masking)
+        layer.effect: widgetPalette.item?.live ? livePaletteEffect : staticPaletteEffect
+
+        Component {
+            id: livePaletteEffect
+            LiveWallpaperPalette { controller: widgetPalette.item }
+        }
+
+        Component {
+            id: staticPaletteEffect
+            MultiEffect {
+                maskEnabled: true
+                maskSource: widgetPalette.item?.maskItem ?? null
+                autoPaddingEnabled: false
+            }
         }
 
         WidgetCanvas {
@@ -224,7 +234,7 @@ PanelWindow {
         id: widgetPalette
         parent: composition.parent
         anchors.fill: parent
-        active: !Config.liveWidgetPalette && !root.editor && !root.spanEditor && !Lock.active && Config.theme === "matugen"
+        active: !root.editor && !root.spanEditor && !Lock.active && Config.theme === "matugen"
             && GraphicsInfo.api !== GraphicsInfo.Software && (widgets.hasVisibleWidgets || (spanWidgets.item?.hasVisibleWidgets ?? false))
         sourceComponent: WallpaperWidgetPalette {
             subject: composition
