@@ -605,6 +605,8 @@ Flickable {
                             Layout.fillWidth: true
                             Layout.preferredWidth: 1
                             text: modelData.title
+                            accentColor: root.ringColor(index)
+                            onAccentColor: [Theme.m3OnPrimary, Theme.m3OnTertiary, Theme.m3OnSecondary][index]
                             leftPadding: Theme.spaceXSmall
                             rightPadding: Theme.spaceXSmall
                             checked: root.activeRing === index
@@ -718,14 +720,13 @@ Flickable {
         readonly property bool selected: root.activeRing === index
         readonly property color accent: root.ringColor(index)
         readonly property real lean: Math.PI / 6
-        readonly property real tilt: (index === 0 ? lean : -lean) * (1 - 0.22 * activation) + 0.34 * Math.sin(spin)
+        readonly property real tilt: (index === 0 ? lean : -lean) + 0.34 * Math.sin(spin)
         readonly property real turning: spin + (index === 1 ? lean : -lean)
-        readonly property real roll: (index === 1 ? -lean : lean) * (1 - 0.30 * activation) + 0.26 * Math.sin(2 * spin)
+        readonly property real roll: (index === 1 ? -lean : lean) + 0.26 * Math.sin(2 * spin)
         readonly property var plane: Relief.orbitPlane(tilt, turning, roll)
-        readonly property real position: spring.position.x
-        readonly property int selectedIndex: wrapped(restingIndex)
+        readonly property real planetOffset: index === 0 ? 0 : index === 1 ? -0.30 : 0.30
+        property int selectedIndex: 0
         readonly property var selectedOption: entries[selectedIndex]
-        property int restingIndex: 0
         property real activation: selected ? 1 : 0
         readonly property color orbitInk: Qt.tint(Theme.m3OnSurfaceVariant, Qt.alpha(accent, activation))
         readonly property color frontColor: Qt.alpha(orbitInk, 0.36 + 0.30 * activation)
@@ -756,26 +757,13 @@ Flickable {
             Relief.paintOrbit(context, camera, radius, plane, frontColor, rearColor, activation, foreground);
         }
 
-        function wrapped(value) {
-            return (value % count + count) % count;
-        }
-
         function select(index) {
-            const nearest = Math.round(spring.position.x);
-            restingIndex = nearest + wrapped(index - nearest + Math.floor(count / 2)) - Math.floor(count / 2);
+            selectedIndex = (index % count + count) % count;
             root.activeTrack = track;
         }
 
         function step(amount) {
             select(selectedIndex + amount);
-        }
-
-        MotionSpring {
-            id: spring
-
-            target: Qt.vector4d(track.restingIndex + (track.selected ? 0 : track.index % 2 ? -0.30 : 0.30), 0, 0, 0)
-            response: 0.52
-            tolerance: 0.008
         }
     }
 
@@ -786,7 +774,7 @@ Flickable {
         required property var modelData
         readonly property int index: modelData.index
         readonly property bool current: track.selectedIndex === index
-        readonly property real angle: (index - track.position) * track.increment + Math.PI / 2
+        readonly property real angle: (index - track.planetOffset) * track.increment + Math.PI / 2
         readonly property var projected: Relief.orbit(diagram.camera, track.radius, track.plane, angle)
         readonly property real depth: Util.clamp(0.5 + projected.depth / (2 * diagram.outerRadius), 0, 1)
         property real hoverAmount: (hovered || visualFocus) && !orbitDrag.active ? 1 : 0

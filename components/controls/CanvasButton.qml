@@ -6,6 +6,13 @@ import QtQuick.Layouts
 
 Controls.Button {
     id: button
+    property color accentColor: "transparent"
+    property color onAccentColor: Theme.m3Surface
+    readonly property bool accented: accentColor.a > 0
+    property real accentAmount: accented ? (checked ? 1 : hovered ? 0.16 : 0.09) : 0
+    Behavior on accentAmount {
+        NumberAnimation { duration: Config.reduceMotion ? 0 : Motion.fast; easing.type: Motion.easeOut }
+    }
     property bool primary: false
     property bool alignLeft: false
     property bool quiet: false
@@ -17,7 +24,7 @@ Controls.Button {
     property string glyph: ""
     readonly property bool filled: primary || destructive || checked
     readonly property color foreground: destructive ? Theme.m3OnErrorContainer
-        : primary ? Theme.m3OnPrimary : checked ? Theme.m3OnSecondaryContainer : Theme.m3OnSurface
+        : accented ? (accentAmount >= 0.65 ? onAccentColor : accentColor) : primary ? Theme.m3OnPrimary : checked ? Theme.m3OnSecondaryContainer : Theme.m3OnSurface
     property real pressDepth: holdConfirm.running ? -0.7 : down ? 1 : 0
     readonly property real pressScale: 1 + (Motion.pressedScale - 1) * pressDepth
     readonly property real spread: Motion.stretchFactor(pressDepth, 1, Motion.pressStretch)
@@ -105,19 +112,23 @@ Controls.Button {
         id: plate
         radius: button.tonal && button.down ? Math.min(Theme.radiusSm, height / 2) : height / 2
         color: button.destructive ? Theme.m3ErrorContainer
+            : button.accented ? Qt.tint(Theme.m3SurfaceLow, Qt.alpha(button.accentColor, button.accentAmount))
             : button.primary ? Theme.m3Primary : button.checked ? Theme.m3SecondaryContainer
             : button.tonal ? Qt.alpha(Theme.m3SurfaceHigh, 0.68)
             : button.hovered ? Theme.glassPanelHover : button.quiet ? "transparent" : Theme.glassShell
         Behavior on radius { NumberAnimation { duration: Motion.normal; easing.type: Motion.easeOut } }
         border.width: button.visualFocus ? 2 : 0
-        border.color: button.filled ? button.foreground : Theme.m3Primary
+        border.color: button.filled || button.accented ? button.foreground : Theme.m3Primary
         transform: Scale {
             origin.x: plate.width / 2
             origin.y: plate.height / 2
             xScale: button.pressScale * button.spread
             yScale: button.pressScale / button.spread
         }
-        Behavior on color { ColorAnimation { duration: Motion.fast } }
+        Behavior on color {
+            enabled: !button.accented
+            ColorAnimation { duration: Motion.fast }
+        }
 
         Rectangle {
             anchors.fill: parent
