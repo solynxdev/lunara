@@ -90,10 +90,10 @@ Singleton {
     // "24-hour" and "show seconds" independently, as requested in bug 8b.
     property bool clock24Hour: adapter.clock24Hour !== false
     property bool clockShowSeconds: adapter.clockShowSeconds === true
-    readonly property string clockFormat: {
-        const hours = root.clock24Hour ? "HH" : "hh";
-        const suffix = root.clock24Hour ? "" : " AP";
-        return hours + ":mm" + (root.clockShowSeconds ? ":ss" : "") + suffix;
+    readonly property string clockFormat: timeFormat(clock24Hour, clockShowSeconds)
+
+    function timeFormat(use24Hour, showSeconds) {
+        return (use24Hour ? "HH" : "hh") + ":mm" + (showSeconds ? ":ss" : "") + (use24Hour ? "" : " AP");
     }
 
     property int launcherWidth: Number(adapter.launcherWidth) || 760

@@ -17,6 +17,11 @@ Item {
     required property string scene
     property string screenName: ""
     property bool interactive: true
+    property var options: ({})
+    readonly property bool showSeconds: options.clockShowSeconds ?? Config.clockShowSeconds
+    readonly property bool showBatteryPercent: options.showBatteryPercent ?? Config.showBatteryPercent
+    readonly property bool clock24Hour: options.clock24Hour ?? Config.clock24Hour
+    readonly property string clockFormat: Config.timeFormat(clock24Hour, showSeconds)
     property var selectedPlayer: null
     readonly property bool compact: scene !== "dashboard"
     readonly property var players: Mpris.players.values
@@ -54,7 +59,7 @@ Item {
     SystemClock {
         id: clock
         enabled: root.visible && ["panelClock", "panelCalendar"].includes(root.kind)
-        precision: Config.clockShowSeconds ? SystemClock.Seconds : SystemClock.Minutes
+        precision: root.showSeconds ? SystemClock.Seconds : SystemClock.Minutes
     }
 
 
@@ -81,14 +86,14 @@ Item {
             leftPadding: Theme.spaceXSmall
             rightPadding: Theme.spaceXSmall
             text: ({
-                panelClock: Qt.formatTime(clock.date, Config.clockFormat),
+                panelClock: Qt.formatTime(clock.date, root.clockFormat),
                 panelTrack: root.player?.trackTitle || "Media",
-                panelBattery: root.battery?.isPresent && Config.showBatteryPercent
+                panelBattery: root.battery?.isPresent && root.showBatteryPercent
                     ? Math.round(root.battery.percentage * 100) + "%" : ""
             })[root.kind] || ""
             glyph: ({
                 panelVolume: root.audio?.muted ? "\uf6a9" : "\uf028", panelNetwork: Util.wifiGlyph,
-                panelBluetooth: "\uf294", panelBattery: root.battery?.isPresent && !Config.showBatteryPercent ? "\uf240" : "",
+                panelBluetooth: "\uf294", panelBattery: root.battery?.isPresent && !root.showBatteryPercent ? "\uf240" : "",
                 panelDashboard: "\uf009", panelNotifications: "\uf0f3", panelSession: "\uf011"
             })[root.kind] || ""
             visible: text !== "" || glyph !== ""
@@ -103,7 +108,7 @@ Item {
             rowSpacing: Theme.spaceXSmall
             Text {
                 Layout.fillWidth: true
-                text: Qt.formatTime(clock.date, Config.clockFormat)
+                text: Qt.formatTime(clock.date, root.clockFormat)
                 color: Theme.m3OnSurface
                 font.family: Theme.font
                 font.pixelSize: Theme.headlineSize + Theme.gap

@@ -149,6 +149,13 @@ Singleton {
     readonly property var graphRates: [6, 10, 12, 15, 20, 30, 60]
 
     function widgetSettings(kind, style) {
+        if (kind === "panelClock")
+            return [
+                { key: "clock24Hour", label: "24-hour clock", toggle: true, fallback: Config.clock24Hour },
+                { key: "clockShowSeconds", label: "Show seconds", toggle: true, fallback: Config.clockShowSeconds }
+            ];
+        if (kind === "panelBattery")
+            return [{ key: "showBatteryPercent", label: "Battery percentage", toggle: true, fallback: Config.showBatteryPercent }];
         if (kind === "mediaWidget" && (style === "lyrics" || style === "simpleLyrics")) {
             const controls = [{ key: "lyricsAlignment", label: "Lyric alignment", choices: lyricAlignments, fallback: "left" }];
             if (style === "simpleLyrics") {

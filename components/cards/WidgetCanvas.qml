@@ -312,6 +312,7 @@ Item {
                             scale: root.fit
                             kind: object.definition.kind
                             scene: root.scene
+                            options: object.layout.options
                             screenName: root.screenName
                             interactive: root.interactive
                         }

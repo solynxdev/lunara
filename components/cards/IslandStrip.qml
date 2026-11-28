@@ -78,6 +78,7 @@ Item {
                 sourceComponent: SurfaceWidgetFace {
                     kind: CanvasLayout.definition(chip.modelData, root.scene).kind
                     scene: root.scene
+                    options: CanvasLayout.state(root.scene, chip.modelData, root.draft, root.screenName).options
                     screenName: root.screenName
                     interactive: root.interactive && !root.editor
                 }
