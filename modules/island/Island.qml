@@ -153,7 +153,7 @@ PanelWindow {
     property real launcherHoldHeight: 0
 
     onRequestedSurfaceChanged: {
-        if (root.surfaceHere) {
+        if (root.requestedSurface !== "") {
             if (root.mediaExpanded)
                 root.closeMedia();
             surfaceCloseTimer.stop();
@@ -194,6 +194,10 @@ PanelWindow {
                 return;
             root.surfaceClosing = false;
             root.lastSurface = "";
+            Qt.callLater(() => {
+                if (!root.surfaceMounted && !hoverHandler.hovered)
+                    root.hoverSuppressed = false;
+            });
         }
     }
 
@@ -426,7 +430,7 @@ PanelWindow {
             return "notification";
         if (mediaHere)
             return "media";
-        if (hoverIntent && !hoverSuppressed)
+        if (hoverIntent && !hoverSuppressed && !surfaceClosing)
             return "peek";
         return "dormant";
     }
@@ -701,7 +705,10 @@ PanelWindow {
     Timer {
         id: intentTimer
         interval: Motion.hoverIntent
-        onTriggered: root.hoverIntent = true
+        onTriggered: {
+            if (!root.surfaceMounted && !root.launcherHere && !root.hoverSuppressed && hoverHandler.hovered)
+                root.hoverIntent = true;
+        }
     }
 
     Timer {
@@ -932,9 +939,11 @@ PanelWindow {
             id: hoverHandler
             cursorShape: root.surfaceHere || root.mediaExpanded ? Qt.ArrowCursor : Qt.PointingHandCursor
             onHoveredChanged: {
+                if (root.surfaceMounted || root.launcherHere)
+                    return;
                 if (!hovered)
                     root.hoverSuppressed = false;
-                if (root.surfaceHere || root.launcherHere || root.hoverSuppressed)
+                if (root.hoverSuppressed)
                     return;
                 if (hovered) {
                     graceTimer.stop();
