@@ -309,10 +309,9 @@ Flickable {
                     Layout.preferredHeight: Util.clamp(width * 0.88, 220, 390)
                     readonly property real outerRadius: Math.max(1, width / 2 - Theme.spaceLarge)
                     readonly property real outerDepth: outerRadius * 0.18
-                    readonly property real centerY: height - outerDepth - nodeSize / 2 - Theme.gap
+                    readonly property real centerY: (height - labelSpace) / 2
                     readonly property real nodeSize: Util.clamp(width * 0.066, 18, 29)
-                    readonly property real labelSpace: systemTitle.implicitHeight + Theme.spaceXSmall
-                    readonly property real artworkBottom: centerY - outerDepth - labelSpace - Theme.gap
+                    readonly property real labelSpace: systemTitle.implicitHeight + Theme.gap
 
                     function ringAt(point) {
                         if (root.activeTrack?.nodeAt(point))
@@ -333,13 +332,14 @@ Flickable {
                     Item {
                         id: artwork
                         anchors.horizontalCenter: parent.horizontalCenter
-                        y: Math.max(0, diagram.artworkBottom - height)
+                        y: diagram.centerY - height / 2
                         width: Math.min(292, diagram.width * 0.78)
                         height: mark.implicitHeight
+                        z: 1
                         visible: root.logo !== ""
                         readonly property var rows: root.logo.split("\n")
                         readonly property int columns: Math.max(...rows.map(row => row.length))
-                        readonly property real lineHeight: mark.implicitHeight / Math.max(1, rows.length)
+                        readonly property real lineHeight: logoMetrics.lineSpacing
                         readonly property bool moving: visible && !Config.reduceMotion
                         property real phase: 0
                         readonly property var glyphs: {
@@ -367,22 +367,54 @@ Flickable {
                             text: root.logo
                             textFormat: Text.PlainText
                             font.family: Theme.monoFont
-                            lineHeightMode: Text.FixedHeight
-                            lineHeight: font.pixelSize + 0.25
                             font.pixelSize: {
                                 const widthLimit = artwork.width / (Math.max(1, artwork.columns) * 0.62);
-                                const heightLimit = diagram.artworkBottom / artwork.rows.length - 0.25;
+                                const heightLimit = (diagram.height - diagram.labelSpace - 2 * Theme.gap)
+                                    / (artwork.rows.length * fontReference.lineSpacing / fontReference.font.pixelSize);
                                 return Math.max(3, Math.min(15, Math.floor(Math.min(widthLimit, heightLimit))));
                             }
                             color: Theme.m3Primary
                         }
 
+                        FontMetrics {
+                            id: fontReference
+                            font.family: Theme.monoFont
+                            font.pixelSize: 100
+                        }
+                        FontMetrics { id: logoMetrics; font: mark.font }
                         TextMetrics { id: cell; font: mark.font; text: "M" }
 
                         Item {
                             anchors.centerIn: parent
                             width: artwork.columns * cell.advanceWidth
                             height: mark.implicitHeight
+
+                            Shape {
+                                anchors.fill: parent
+                                preferredRendererType: Shape.CurveRenderer
+
+                                ShapePath {
+                                    fillColor: ringCard.color
+                                    strokeWidth: -1
+                                    PathPolyline {
+                                        path: {
+                                            const left = [];
+                                            const right = [];
+                                            for (let index = 0; index < artwork.rows.length; index++) {
+                                                const row = artwork.rows[index];
+                                                const start = row.search(/\S/);
+                                                if (start < 0)
+                                                    continue;
+                                                const end = row.replace(/\s+$/, "").length;
+                                                const y = (index + 0.5) * artwork.lineHeight;
+                                                left.push(Qt.point(start * cell.advanceWidth - 3, y));
+                                                right.push(Qt.point(end * cell.advanceWidth + 3, y));
+                                            }
+                                            return left.length ? left.concat(right.reverse(), left[0]) : [];
+                                        }
+                                    }
+                                }
+                            }
 
                             Repeater {
                                 model: artwork.moving ? artwork.glyphs : []
@@ -417,7 +449,7 @@ Flickable {
                     Text {
                         id: systemTitle
                         anchors.horizontalCenter: parent.horizontalCenter
-                        y: artwork.y + artwork.height + Theme.spaceXSmall
+                        y: artwork.y + artwork.height + Theme.gap
                         width: artwork.width
                         text: root.systemName
                         textFormat: Text.PlainText
@@ -442,7 +474,7 @@ Flickable {
                             verticalRadius: diagram.outerDepth * (1 - 0.29 * index)
                             centerY: diagram.centerY
                             nodeSize: diagram.nodeSize
-                            z: selected ? 1 : 0
+                            z: selected ? 3 : 2
                         }
                     }
                 }
@@ -646,13 +678,14 @@ Flickable {
         }
 
         Shape {
+            parent: diagram
             anchors.fill: parent
             preferredRendererType: Shape.CurveRenderer
 
             ShapePath {
                 fillColor: "transparent"
-                strokeWidth: track.selected ? 2 : 1
-                strokeColor: Qt.alpha(track.accent, track.selected ? 0.6 : 0.33)
+                strokeWidth: 1
+                strokeColor: Qt.alpha(track.accent, track.selected ? 0.42 : 0.23)
                 Behavior on strokeColor { ColorAnimation { duration: Motion.fast } }
 
                 PathAngleArc {
@@ -661,7 +694,30 @@ Flickable {
                     radiusX: track.radius
                     radiusY: track.verticalRadius
                     startAngle: 0
-                    sweepAngle: 360
+                    sweepAngle: -180
+                }
+            }
+        }
+
+        Shape {
+            parent: diagram
+            anchors.fill: parent
+            z: 1.5
+            preferredRendererType: Shape.CurveRenderer
+
+            ShapePath {
+                fillColor: "transparent"
+                strokeWidth: track.selected ? 2 : 1
+                strokeColor: Qt.alpha(track.accent, track.selected ? 0.66 : 0.38)
+                Behavior on strokeColor { ColorAnimation { duration: Motion.fast } }
+
+                PathAngleArc {
+                    centerX: track.width / 2
+                    centerY: track.centerY
+                    radiusX: track.radius
+                    radiusY: track.verticalRadius
+                    startAngle: 0
+                    sweepAngle: 180
                 }
             }
         }
@@ -733,13 +789,24 @@ Flickable {
                 Keys.onLeftPressed: track.select(track.selectedIndex - 1)
                 Keys.onRightPressed: track.select(track.selectedIndex + 1)
 
-                contentItem: Text {
-                    text: node.modelData.glyph
-                    color: node.current && track.selected ? Theme.m3OnSurface : track.accent
-                    font.family: Theme.iconFont
-                    font.pixelSize: Math.max(8, node.width * 0.42)
-                    horizontalAlignment: Text.AlignHCenter
-                    verticalAlignment: Text.AlignVCenter
+                padding: 0
+                contentItem: Item {
+                    TextMetrics {
+                        id: glyphMetrics
+                        font: glyph.font
+                        text: glyph.text
+                    }
+
+                    Text {
+                        id: glyph
+                        readonly property rect ink: glyphMetrics.tightBoundingRect
+                        text: node.modelData.glyph
+                        color: node.current && track.selected ? Theme.m3OnSurface : track.accent
+                        font.family: Theme.iconFont
+                        font.pixelSize: Math.max(8, node.width * 0.42)
+                        x: (parent.width - ink.width) / 2 - ink.x
+                        y: (parent.height - ink.height) / 2 - ink.y - baselineOffset
+                    }
                 }
 
                 background: Rectangle {
