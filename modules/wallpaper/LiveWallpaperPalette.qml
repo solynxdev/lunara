@@ -18,7 +18,8 @@ ShaderEffect {
         ["m3SurfaceLowest", "m3Background", "m3OnSurface", "m3OnSurfaceVariant"],
         ["m3InverseSurface", "m3Outline", "m3OutlineVariant", "m3Error"],
         ["m3SurfaceBright", "m3ErrorContainer", "m3OnErrorContainer", "m3OnError"],
-        ["lighter135", "lighter115", "darker115", "lighter159"]
+        ["lighter135", "lighter115", "darker115", "lighter159"],
+        ["tintedText", "lighterSurface104", "lighterSurface110", "lighterSurface112"]
     ]
 
     function roleColor(values, role) {
@@ -29,6 +30,10 @@ ShaderEffect {
         case "lighter115": return Qt.lighter(values.m3Primary, 1.15);
         case "darker115": return Qt.darker(values.m3Primary, 1.15);
         case "lighter159": return Qt.lighter(Qt.lighter(values.m3Primary, 1.35), 1.18);
+        case "tintedText": return Qt.tint(values.m3OnSurface, Qt.alpha(values.m3Primary, 0.14));
+        case "lighterSurface104": return Qt.lighter(values.m3SurfaceHigh, 1.04);
+        case "lighterSurface110": return Qt.lighter(values.m3SurfaceHigh, 1.10);
+        case "lighterSurface112": return Qt.lighter(values.m3SurfaceHigh, 1.12);
         default: return Qt.color(values[role]);
         }
     }
@@ -46,6 +51,7 @@ ShaderEffect {
     readonly property matrix4x4 before5: pack(previous, 5)
     readonly property matrix4x4 before6: pack(previous, 6)
     readonly property matrix4x4 before7: pack(previous, 7)
+    readonly property matrix4x4 before8: pack(previous, 8)
     readonly property matrix4x4 after0: pack(incoming, 0)
     readonly property matrix4x4 after1: pack(incoming, 1)
     readonly property matrix4x4 after2: pack(incoming, 2)
@@ -54,6 +60,7 @@ ShaderEffect {
     readonly property matrix4x4 after5: pack(incoming, 5)
     readonly property matrix4x4 after6: pack(incoming, 6)
     readonly property matrix4x4 after7: pack(incoming, 7)
+    readonly property matrix4x4 after8: pack(incoming, 8)
 
     fragmentShader: Qt.resolvedUrl("../../assets/shaders/transitions/live_widget_palette.frag.qsb")
 }
