@@ -11,6 +11,9 @@ Item {
     Accessible.role: Accessible.Graphic
     Accessible.name: "lunara"
 
+    layer.enabled: GraphicsInfo.api !== GraphicsInfo.Software
+    layer.effect: ArtworkBloom { strength: 0.68 }
+
     readonly property var columns: [0, 4, 14, 24, 34, 43, 53]
     readonly property var waves: [
         { lane: -1.5, cycles: 7, phase: 0.11, lift: 1.12 },

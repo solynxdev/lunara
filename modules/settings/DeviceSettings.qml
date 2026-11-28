@@ -421,6 +421,8 @@ Flickable {
                         id: glyphs
                         anchors.fill: parent
                         z: 1
+                        layer.enabled: root.logo !== "" && GraphicsInfo.api !== GraphicsInfo.Software
+                        layer.effect: ArtworkBloom {}
 
                         onAvailableChanged: if (available) requestPaint()
                         onPaint: {

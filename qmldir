@@ -24,6 +24,7 @@ MediaPopup 1.0 modules/island/MediaPopup.qml
 NotificationCenter 1.0 modules/notifications/NotificationCenter.qml
 NotificationBanner 1.0 modules/notifications/NotificationBanner.qml
 Settings 1.0 modules/settings/Settings.qml
+ArtworkBloom 1.0 modules/settings/ArtworkBloom.qml
 LunaraWordmark 1.0 modules/settings/LunaraWordmark.qml
 LunaraCredit 1.0 modules/settings/LunaraCredit.qml
 DeviceSettings 1.0 modules/settings/DeviceSettings.qml
