@@ -111,10 +111,9 @@ function relief(rows, columns, advance, lineHeight) {
     return { points: new Float32Array(points), outline: outline }
 }
 
-function camera(yaw, pitch, x, y, radius, orbitRoom, logoRoom, outline) {
+function camera(yaw, pitch, x, y, radius, logoRoom, outline) {
     const sinPitch = Math.sin(pitch)
     const distance = radius * 8
-    const verticalExtent = radius * Math.abs(sinPitch) * distance / (distance - radius)
     const view = {
         cosYaw: Math.cos(yaw), sinYaw: Math.sin(yaw),
         cosPitch: Math.cos(pitch), sinPitch: sinPitch,
@@ -123,7 +122,7 @@ function camera(yaw, pitch, x, y, radius, orbitRoom, logoRoom, outline) {
     let logoExtent = 1
     for (const point of outline)
         logoExtent = Math.max(logoExtent, Math.abs(project(view, point[0], point[1], point[2]).y - y))
-    view.zoom = Math.min(1, orbitRoom / Math.max(1, verticalExtent), logoRoom / logoExtent)
+    view.zoom = Math.min(1, logoRoom / logoExtent)
     return view
 }
 
@@ -139,8 +138,21 @@ function project(camera, x, y, z) {
     }
 }
 
-function orbit(camera, radius, angle) {
-    return project(camera, radius * Math.cos(angle), 0, -radius * Math.sin(angle))
+function orbitPlane(tilt, spin, roll) {
+    const tx = Math.sin(tilt), cx = Math.cos(tilt)
+    const sy = Math.sin(spin), cy = Math.cos(spin)
+    const sz = Math.sin(roll), cz = Math.cos(roll)
+    return {
+        xx: cz * cy, xy: sz, xz: cz * sy,
+        zx: tx * sz * cy - cx * sy, zy: -tx * cz, zz: tx * sz * sy + cx * cy
+    }
+}
+
+function orbit(camera, radius, plane, angle) {
+    const x = radius * Math.cos(angle)
+    const z = -radius * Math.sin(angle)
+    return project(camera, x * plane.xx + z * plane.zx,
+        x * plane.xy + z * plane.zy, x * plane.xz + z * plane.zz)
 }
 
 function buffer(width, height, advance, lineHeight, originX, originY, logoColumns, logoRows) {
@@ -223,17 +235,21 @@ function paintLogo(context, buffer, pixelSize, family, primary, shadow, phase, m
     context.globalAlpha = 1
 }
 
-function paintOrbit(context, buffer, camera, radius, frontColor, rearColor, emphasis, foreground) {
+function paintOrbit(context, buffer, camera, radius, plane, frontColor, rearColor, emphasis, foreground) {
     const segments = 128
     const step = 2 * Math.PI / segments
     context.strokeStyle = foreground ? frontColor : rearColor
-    context.lineWidth = foreground ? 1 + emphasis : 1
+    context.lineWidth = 1 + emphasis
     context.beginPath()
-    let previous = orbit(camera, radius, 0)
+    let previous = orbit(camera, radius, plane, 0)
     let connected = false
     for (let i = 1; i <= segments; i++) {
-        const point = orbit(camera, radius, step * i)
-        const midpoint = orbit(camera, radius, step * (i - 0.5))
+        const point = orbit(camera, radius, plane, step * i)
+        const midpoint = {
+            x: (previous.x + point.x) / 2,
+            y: (previous.y + point.y) / 2,
+            depth: (previous.depth + point.depth) / 2
+        }
         const visible = (midpoint.depth <= 0) === foreground && !hidden(buffer, midpoint, 1)
         if (visible) {
             if (!connected)

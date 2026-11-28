@@ -331,9 +331,9 @@ Flickable {
                     }
                     readonly property var logoRelief: Relief.relief(rows, columns, cell.advanceWidth, logoMetrics.lineSpacing)
                     readonly property real room: Math.min(centerY, systemTitle.y - centerY)
+                    readonly property real ringRadius: Math.max(1, Math.min(outerRadius, (room - nodeSize * 0.55) * 0.90))
                     readonly property var camera: Relief.camera(yaw, pitch, width / 2, centerY, outerRadius,
-                        Math.max(1, room - nodeSize / 2), Math.max(1, room - logoMetrics.lineSpacing / 2),
-                        logoRelief.outline)
+                        Math.max(1, room - logoMetrics.lineSpacing / 2), logoRelief.outline)
                     readonly property var buffer: Relief.buffer(viewport.width, viewport.height,
                         Math.max(1, cell.advanceWidth), Math.max(1, logoMetrics.lineSpacing),
                         width / 2, centerY, columns, rows.length)
@@ -342,6 +342,7 @@ Flickable {
 
                     readonly property bool moving: visible && !Config.reduceMotion && root.logo !== ""
                     property real phase: 0
+                    property real orbitPhase: 0
                     property int projectionRevision: 0
 
                     onCameraChanged: scheduleProjection()
@@ -351,6 +352,7 @@ Flickable {
                     onShadowChanged: glyphs.requestPaint()
                     onMovingChanged: glyphs.requestPaint()
                     onPhaseChanged: glyphs.requestPaint()
+                    onOrbitPhaseChanged: paintRings()
                     Component.onCompleted: scheduleProjection()
 
                     function scheduleProjection() {
@@ -374,6 +376,14 @@ Flickable {
                         from: 0
                         to: 2 * Math.PI
                         duration: 21000
+                        loops: Animation.Infinite
+                    }
+
+                    NumberAnimation on orbitPhase {
+                        running: diagram.visible && !Config.reduceMotion
+                        from: 0
+                        to: 2 * Math.PI
+                        duration: 84000
                         loops: Animation.Infinite
                     }
 
@@ -492,8 +502,11 @@ Flickable {
                                         context.clearRect(0, 0, width, height);
                                         if (diagram.projectionRevision === 0)
                                             return;
-                                        for (let i = 0; i < ringItems.count; i++)
-                                            ringItems.itemAt(i)?.paintOrbit(context, diagram.camera, diagram.buffer, modelData);
+                                        for (let i = 0; i < ringItems.count; i++) {
+                                            if (i !== root.activeRing)
+                                                ringItems.itemAt(i)?.paintOrbit(context, diagram.camera, diagram.buffer, modelData);
+                                        }
+                                        root.activeTrack?.paintOrbit(context, diagram.camera, diagram.buffer, modelData);
                                     }
                                 }
                             }
@@ -526,7 +539,7 @@ Flickable {
                                 }
                                 delegate: DeviceRing {
                                     anchors.fill: parent
-                                    radius: diagram.outerRadius * (1 - 0.175 * index)
+                                    radius: diagram.ringRadius
                                     nodeSize: diagram.nodeSize
                                     z: selected ? 3 : 2
                                 }
@@ -691,13 +704,16 @@ Flickable {
         readonly property real increment: 2 * Math.PI / count
         readonly property bool selected: root.activeRing === index
         readonly property color accent: root.ringColor(index)
+        readonly property real lean: Math.PI / 6
+        readonly property var plane: Relief.orbitPlane(index === 0 ? lean : -lean,
+            diagram.orbitPhase + (index === 1 ? lean : -lean), index === 1 ? -lean : lean)
         readonly property int selectedIndex: wrapped(restingIndex)
         readonly property var selectedOption: entries[selectedIndex]
         property int restingIndex: 0
         property real activation: selected ? 1 : 0
         readonly property color orbitInk: Qt.tint(Theme.m3OnSurfaceVariant, Qt.alpha(accent, activation))
         readonly property color frontColor: Qt.alpha(orbitInk, 0.36 + 0.30 * activation)
-        readonly property color rearColor: Qt.alpha(orbitInk, 0.24 + 0.18 * activation)
+        readonly property color rearColor: Qt.alpha(orbitInk, 0.15 + 0.51 * activation)
 
         onFrontColorChanged: diagram.paintRings()
         onRearColorChanged: diagram.paintRings()
@@ -709,7 +725,7 @@ Flickable {
         }
 
         function paintOrbit(context, camera, buffer, foreground) {
-            Relief.paintOrbit(context, buffer, camera, radius, frontColor, rearColor, activation, foreground);
+            Relief.paintOrbit(context, buffer, camera, radius, plane, frontColor, rearColor, activation, foreground);
         }
 
         function wrapped(value) {
@@ -744,7 +760,7 @@ Flickable {
                 required property var modelData
                 readonly property bool current: track.selectedIndex === index
                 readonly property real angle: (index - spring.position.x) * track.increment + Math.PI / 2
-                readonly property var projected: Relief.orbit(diagram.camera, track.radius, angle)
+                readonly property var projected: Relief.orbit(diagram.camera, track.radius, track.plane, angle)
                 readonly property real depth: Util.clamp(0.5 + projected.depth / (2 * diagram.outerRadius), 0, 1)
                 readonly property bool behindLogo: diagram.projectionRevision > 0 && Relief.hidden(diagram.buffer, projected, track.nodeSize / 2)
                 property real hoverAmount: (hovered || visualFocus) && !orbitDrag.active ? 1 : 0
