@@ -454,7 +454,7 @@ Flickable {
                         onActiveTranslationChanged: {
                             if (!active)
                                 return;
-                            const angle = startYaw - activeTranslation.x * 0.009;
+                            const angle = startYaw + activeTranslation.x * 0.009;
                             diagram.yaw = Math.atan2(Math.sin(angle), Math.cos(angle));
                             diagram.pitch = Util.clamp(startPitch + activeTranslation.y * 0.009, -1.40, 1.40);
                         }
