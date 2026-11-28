@@ -3,21 +3,23 @@ import "../.."
 import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Io
+import Quickshell.Services.UPower
 import QtQuick
 import QtQuick.Controls as Controls
 import QtQuick.Layouts
-import QtQuick.Shapes
 
 Flickable {
     id: root
 
     property string logo: ""
-    property var specs: []
+    property var facts: ({})
     property var drives: []
     property var mounts: []
     property var detectedDisplays: []
-    property int selectedSection: 0
+    property Item activeTrack: null
+    readonly property int activeRing: activeTrack?.index ?? 0
     readonly property var monitors: Hyprland.monitors.values
+    readonly property var battery: UPower.displayDevice
     readonly property var displays: {
         if (monitors.length === 0)
             return detectedDisplays;
@@ -30,47 +32,67 @@ Flickable {
             };
         });
     }
-    readonly property var host: specs.find(row => row.label === "PC")
-    readonly property var os: specs.find(row => row.label === "Operating system")
-    readonly property var kernel: specs.find(row => row.label === "Kernel")
-    readonly property var storage: drives.concat(
-        specs.filter(row => row.label.startsWith("Storage at ") && !mounts.some(mount => mount.label === row.label)),
-        mounts)
-    readonly property var sections: [
-        { title: "Compute", glyph: "\uf2db", rows: specs.filter(row => row.label === "CPU" || row.label.startsWith("GPU") || row.label === "Memory") },
-        { title: "Storage", glyph: "\uf0a0", rows: storage },
-        { title: "Displays", glyph: "\uf108", rows: displays }
+    readonly property string systemName: facts.OS?.[0]?.value || "Device"
+    readonly property var rings: [
+        { title: "Hardware", entries: [
+            { id: "CPU", label: "CPUs", glyph: "\uf2db" },
+            { id: "GPU", label: "GPUs", glyph: "\uf26c" },
+            { id: "Memory", label: "Memory", glyph: String.fromCodePoint(0xF035C) },
+            { id: "Disks", label: "Disks", glyph: "\uf0a0" },
+            { id: "Host", label: "Computer", glyph: "\uf109" }
+        ] },
+        { title: "Software", entries: [
+            { id: "OS", label: "Operating system", glyph: "\uf17c" },
+            { id: "Kernel", label: "Kernel", glyph: "\uf085" },
+            { id: "Desktop", label: "Desktop session", glyph: "\uf2d0" },
+            { id: "Shell", label: "Shell", glyph: "\uf120" },
+            { id: "Packages", label: "Packages", glyph: "\uf1b3" }
+        ] },
+        { title: "System", entries: [
+            { id: "Displays", label: "Displays", glyph: "\uf108" },
+            { id: "Mounts", label: "Mounted volumes", glyph: "\uf07c" },
+            { id: "Uptime", label: "Uptime", glyph: "\uf017" },
+            { id: "Battery", label: "Battery", glyph: "\uf240" }
+        ] }
     ]
+    readonly property var selectedOption: activeTrack?.selectedOption ?? rings[activeRing].entries[0]
+    readonly property var currentRows: rowsFor(selectedOption.id)
 
-    function copySummary() {
-        const rows = specs.filter(row => !row.label.startsWith("Storage at ")).concat(storage, displays);
-        Quickshell.execDetached(["wl-copy", rows.map(row => row.label + ": " + row.value).join("\n")]);
-        Ui.showToast("Device details copied");
+    function ringColor(index) {
+        return index === 0 ? Theme.m3Primary : index === 1 ? Theme.m3Tertiary : Theme.m3Secondary;
     }
 
-    function selectSection(index) {
-        selectedSection = index;
-        const card = sectionCards.itemAt(index);
-        if (!interactive || !card)
-            return;
-        const bottom = sectionsGrid.y + card.y + card.height;
-        const destination = Util.clamp(bottom - height, 0, contentHeight - height);
-        if (destination > contentY) {
-            revealSection.from = contentY;
-            revealSection.to = destination;
-            revealSection.restart();
+    function rowsFor(id) {
+        switch (id) {
+        case "Disks":
+            return drives;
+        case "Displays":
+            return displays;
+        case "Mounts":
+            return (facts.Mounts || []).filter(row => !mounts.some(mount => mount.label === row.label)).concat(mounts);
+        case "Battery":
+            return battery?.isPresent ? [{
+                label: "Charge", value: Math.round(battery.percentage * 100) + "%"
+                    + (battery.state === UPowerDeviceState.Charging ? " · Charging" : "")
+            }] : [];
+        default:
+            return facts[id] || [];
         }
     }
 
-    NumberAnimation {
-        id: revealSection
-        target: root
-        property: "contentY"
-        duration: Motion.normal
-        easing.type: Motion.easeOut
+    function copySummary() {
+        const lines = [];
+        for (const ring of rings) {
+            for (const entry of ring.entries) {
+                const rows = rowsFor(entry.id);
+                if (rows.length)
+                    lines.push(entry.label + "\n" + rows.map(row => row.label + ": " + row.value).join("\n"));
+            }
+        }
+        Quickshell.execDetached(["wl-copy", lines.join("\n\n")]);
+        Ui.showToast("Device details copied");
     }
 
-    onMovementStarted: revealSection.stop()
     clip: true
     contentWidth: Math.max(0, width - Theme.spaceSmall)
     contentHeight: details.implicitHeight
@@ -91,35 +113,53 @@ Flickable {
 
     function readSpecs(text) {
         try {
-            const rows = [];
+            const result = {};
+            const add = (group, label, value) => {
+                if (value === undefined || value === null || value === "")
+                    return;
+                if (!result[group])
+                    result[group] = [];
+                result[group].push({ label, value: String(value) });
+            };
             for (const entry of JSON.parse(text)) {
                 const data = entry.result;
                 if (!data)
                     continue;
                 switch (entry.type) {
                 case "OS":
-                    rows.push({ label: "Operating system", value: data.prettyName || data.name });
+                    add("OS", "Distribution", data.prettyName || data.name);
+                    add("OS", "Version", data.version || data.versionID);
                     break;
                 case "Host":
-                    rows.push({ label: "PC", value: data.name || data.family || data.vendor });
+                    add("Host", "Model", data.name || data.family);
+                    add("Host", "Manufacturer", data.vendor);
                     break;
                 case "Kernel":
-                    rows.push({ label: "Kernel", value: [data.release, data.architecture].filter(Boolean).join(" · ") });
+                    add("Kernel", "Release", [data.name, data.release].filter(Boolean).join(" "));
+                    add("Kernel", "Architecture", data.architecture);
                     break;
                 case "CPU":
-                    rows.push({ label: "CPU", value: [data.cpu,
-                        data.cores?.physical > 0 ? data.cores.physical + " cores" : "",
-                        data.cores?.logical > 0 ? data.cores.logical + " threads" : ""].filter(Boolean).join(" · ") });
+                    add("CPU", "Processor", data.cpu);
+                    add("CPU", "Cores and threads", [data.cores?.physical > 0 ? data.cores.physical + " cores" : "",
+                        data.cores?.logical > 0 ? data.cores.logical + " threads" : ""].filter(Boolean).join(" · "));
+                    if (data.frequency?.max > 0)
+                        add("CPU", "Maximum frequency", (data.frequency.max / 1000).toFixed(2) + " GHz");
+                    if (data.packages > 1)
+                        add("CPU", "Packages", data.packages);
                     break;
                 case "GPU":
-                    data.forEach((gpu, index) => rows.push({
-                        label: data.length > 1 ? "GPU " + (index + 1) : "GPU",
-                        value: [gpu.name, gpu.memory?.dedicated?.total > 0 ? gib(gpu.memory.dedicated.total) : "", gpu.driver]
-                            .filter(Boolean).join(" · ")
-                    }));
+                    data.forEach((gpu, index) => {
+                        add("GPU", data.length > 1 ? "GPU " + (index + 1) : "GPU",
+                            [gpu.name, gpu.memory?.dedicated?.total > 0 ? gib(gpu.memory.dedicated.total) : "", gpu.driver]
+                                .filter(Boolean).join(" · "));
+                    });
                     break;
                 case "Memory":
-                    rows.push({ label: "Memory", value: gib(data.used) + " used · " + gib(data.total) + " total" });
+                    if (data.total > 0) {
+                        add("Memory", "Installed", gib(data.total));
+                        add("Memory", "Used", gib(data.used));
+                        add("Memory", "Available", gib(Math.max(0, data.total - data.used)));
+                    }
                     break;
                 case "Disk": {
                     const regularSources = new Set(data.filter(disk => !disk.volumeType?.includes("Subvolume"))
@@ -128,20 +168,49 @@ Flickable {
                         if (disk.volumeType?.includes("Subvolume") && regularSources.has(disk.mountFrom)
                                 && !disk.mountpoint.startsWith("/mnt/"))
                             continue;
-                        if (disk.bytes?.total > 0)
-                            rows.push({ label: "Storage at " + disk.mountpoint,
-                                value: [disk.filesystem, gib(disk.bytes.free) + " free", gib(disk.bytes.total) + " total"].join(" · ") });
+                        if (disk.bytes?.total > 0) {
+                            add("Mounts", disk.mountpoint,
+                                [disk.filesystem, gib(disk.bytes.free) + " free", gib(disk.bytes.total) + " total"].join(" · "));
+                        }
                     }
                     break;
                 }
                 case "Display":
                     root.detectedDisplays = data.map(display => ({ label: display.name || "Display", value: displayMode(display.output) }));
                     break;
+                case "WM":
+                    add("Desktop", "Compositor", [data.prettyName, data.version].filter(Boolean).join(" "));
+                    add("Desktop", "Window system", data.protocolName);
+                    break;
+                case "DE":
+                    add("Desktop", "Desktop environment", [data.prettyName, data.version].filter(Boolean).join(" "));
+                    break;
+                case "Shell": {
+                    const shell = Quickshell.env("SHELL").split("/").pop();
+                    const detected = data.prettyName || data.exeName;
+                    add("Shell", "Login shell", [shell || detected, !shell || shell === data.exeName ? data.version : ""]
+                        .filter(Boolean).join(" "));
+                    break;
+                }
+                case "Packages":
+                    for (const [key, label] of Object.entries({ all: "Total", pacman: "Pacman", flatpakSystem: "Flatpak (system)",
+                            flatpakUser: "Flatpak (user)", dpkg: "dpkg", rpm: "RPM", nixDefault: "Nix", apk: "APK" })) {
+                        if (data[key] > 0)
+                            add("Packages", label, data[key]);
+                    }
+                    break;
+                case "Uptime": {
+                    const minutes = Math.max(0, Math.floor(data.uptime / 60000));
+                    const parts = [Math.floor(minutes / 1440), Math.floor(minutes / 60) % 24, minutes % 60];
+                    add("Uptime", "Up since boot", parts.map((number, index) => number ? number + ["d", "h", "m"][index] : "")
+                        .filter(Boolean).join(" ") || "Less than a minute");
+                    break;
+                }
                 }
             }
-            root.specs = rows.filter(row => row.value);
+            root.facts = result;
         } catch (error) {
-            root.specs = [];
+            root.facts = {};
         }
     }
 
@@ -152,12 +221,15 @@ Flickable {
     }
 
     Process {
+        id: deviceScan
         running: true
-        command: ["fastfetch", "--config", "none", "--structure", "OS:Host:Kernel:CPU:GPU:Memory:Disk:Display", "--format", "json"]
+        command: ["fastfetch", "--config", "none", "--structure",
+            "OS:Host:Kernel:CPU:GPU:Memory:Disk:Display:WM:DE:Shell:Packages:Uptime", "--format", "json"]
         stdout: StdioCollector { onStreamFinished: if (text.trim()) root.readSpecs(text) }
     }
 
     Process {
+        id: diskScan
         running: true
         command: ["lsblk", "--nodeps", "--bytes", "--json", "--output", "NAME,MODEL,SIZE,TYPE,TRAN"]
         stdout: StdioCollector {
@@ -176,6 +248,7 @@ Flickable {
     }
 
     Process {
+        id: mountScan
         running: true
         command: ["timeout", "4", "findmnt", "--list", "--json", "--bytes", "--output", "TARGET,SOURCE,FSTYPE,SIZE,AVAIL"]
         stdout: StdioCollector {
@@ -189,7 +262,7 @@ Flickable {
                     }
                     root.mounts = Array.from(targets.values()).sort((left, right) => left.target.localeCompare(right.target))
                         .map(mount => ({
-                            label: "Storage at " + mount.target,
+                            label: mount.target,
                             value: [mount.source.includes("dislocker") ? "BitLocker" : mount.fstype,
                                 mount.avail !== null && mount.size > 0 ? root.gib(mount.avail) + " free" : "",
                                 mount.size > 0 ? root.gib(mount.size) + " total" : ""].filter(Boolean).join(" · ")
@@ -201,118 +274,49 @@ Flickable {
         }
     }
 
-    ColumnLayout {
+    GridLayout {
         id: details
+
         width: root.contentWidth
-        spacing: Theme.gap
+        readonly property bool sideBySide: width >= 650
+        columns: sideBySide ? 2 : 1
+        columnSpacing: Theme.gap
+        rowSpacing: Theme.gap
 
         GlassCard {
-            id: hero
+            id: ringCard
+
             Layout.fillWidth: true
-            implicitHeight: orbit.height + 2 * Theme.spaceSmall
-            color: Qt.tint(Theme.m3SurfaceLow, Qt.alpha(Theme.m3SecondaryContainer, 0.44))
+            Layout.preferredWidth: details.sideBySide ? 448 : details.width
+            Layout.alignment: Qt.AlignTop
+            implicitHeight: ringLayout.implicitHeight + 2 * Theme.spaceSmall
+            color: Theme.m3SurfaceLow
             borderWidth: 1
             borderColor: Theme.m3OutlineVariant
             radius: Theme.radiusPanel
 
-            Item {
-                id: orbit
-                anchors {
-                    top: parent.top
-                    left: parent.left
-                    right: parent.right
-                    margins: Theme.spaceSmall
-                }
-                height: Math.max(axisY + 30, identity.y + identity.implicitHeight + Theme.gap)
-                readonly property real axisY: 166
-                readonly property real radiusX: Math.max(1, Math.min(300, width / 2 - (width < 510 ? 30 : 68)))
-                readonly property real radiusY: 122
-                property real selectedPosition: sectionPosition(root.selectedSection)
+            ColumnLayout {
+                id: ringLayout
 
-                function sectionPosition(index) {
-                    return 0.10 + 0.80 * index / Math.max(1, root.sections.length - 1);
-                }
+                anchors { top: parent.top; left: parent.left; right: parent.right; margins: Theme.spaceSmall }
+                spacing: Theme.spaceSmall
 
-                function pointAt(position) {
-                    const angle = Math.PI * position;
-                    return Qt.point(width / 2 - radiusX * Math.cos(angle), axisY - radiusY * Math.sin(angle));
-                }
+                Item {
+                    id: diagram
 
-                function moveSelection(from, step) {
-                    for (let index = from + step; index >= 0 && index < orbitButtons.count; index += step) {
-                        const button = orbitButtons.itemAt(index);
-                        if (button?.enabled) {
-                            root.selectSection(index);
-                            button.forceActiveFocus();
-                            return;
-                        }
-                    }
-                }
-
-                Behavior on selectedPosition {
-                    enabled: !Config.reduceMotion
-                    NumberAnimation { duration: Motion.slower; easing.type: Easing.OutCubic }
-                }
-
-                Shape {
-                    anchors.fill: parent
-                    preferredRendererType: Shape.CurveRenderer
-
-                    ShapePath {
-                        fillColor: "transparent"
-                        strokeColor: Qt.alpha(Theme.m3Primary, 0.22)
-                        strokeWidth: 4
-                        capStyle: ShapePath.RoundCap
-                        PathAngleArc {
-                            centerX: orbit.width / 2
-                            centerY: orbit.axisY
-                            radiusX: orbit.radiusX
-                            radiusY: orbit.radiusY
-                            startAngle: 180
-                            sweepAngle: 180
-                        }
-                    }
-
-                    ShapePath {
-                        fillColor: "transparent"
-                        strokeColor: Theme.m3Primary
-                        strokeWidth: 4
-                        capStyle: ShapePath.RoundCap
-                        PathAngleArc {
-                            centerX: orbit.width / 2
-                            centerY: orbit.axisY
-                            radiusX: orbit.radiusX
-                            radiusY: orbit.radiusY
-                            startAngle: 180
-                            sweepAngle: 180 * orbit.selectedPosition
-                        }
-                    }
-                }
-
-                Rectangle {
-                    readonly property point point: orbit.pointAt(orbit.selectedPosition)
-                    x: point.x - width / 2
-                    y: point.y - height / 2
-                    width: 13
-                    height: width
-                    radius: width / 2
-                    color: Theme.m3Primary
-                    border.width: 2
-                    border.color: hero.color
-                }
-
-                ColumnLayout {
-                    id: identity
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    y: 2 * Theme.spaceLarge + Theme.gap
-                    width: Math.max(1, Math.min(parent.width - 2 * Theme.spaceSmall, 450))
-                    spacing: Theme.spaceXSmall
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: Math.max(185, Math.min(384, width))
+                    readonly property real size: Math.min(width, height)
+                    readonly property real outerRadius: Math.max(1, size / 2 - 22)
+                    readonly property real ringGap: outerRadius * 0.245
+                    readonly property real nodeSize: Util.clamp(ringGap - 8, 16, 32)
 
                     Item {
                         id: artwork
-                        Layout.alignment: Qt.AlignHCenter
-                        Layout.preferredWidth: Math.min(196, orbit.width * 0.5)
-                        Layout.preferredHeight: mark.implicitHeight + Theme.spaceSmall
+                        anchors.centerIn: parent
+                        width: diagram.outerRadius * 0.78
+                        height: mark.implicitHeight
+                        anchors.verticalCenterOffset: -9
                         visible: root.logo !== ""
                         readonly property var rows: root.logo.split("\n")
                         readonly property int columns: Math.max(...rows.map(row => row.length))
@@ -346,7 +350,7 @@ Flickable {
                             font.family: Theme.monoFont
                             lineHeightMode: Text.FixedHeight
                             lineHeight: font.pixelSize + 1
-                            font.pixelSize: Math.min(10, Math.max(5, Math.floor((artwork.width - 10) / (artwork.columns * 0.62))))
+                            font.pixelSize: Math.min(9, Math.max(3, Math.floor(artwork.width / (artwork.columns * 0.62))))
                             color: Theme.m3Primary
                         }
 
@@ -388,127 +392,289 @@ Flickable {
                     }
 
                     Text {
-                        Layout.fillWidth: true
-                        text: root.os?.value || "Device"
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        y: artwork.y + artwork.height + Theme.spaceXSmall
+                        width: Math.min(parent.width, diagram.outerRadius * 0.87)
+                        text: root.systemName
                         textFormat: Text.PlainText
                         horizontalAlignment: Text.AlignHCenter
+                        elide: Text.ElideRight
                         color: Theme.m3OnSurface
                         font.family: Theme.font
-                        font.pixelSize: Theme.headlineSize
-                        font.weight: Theme.weightSemibold
-                        wrapMode: Text.Wrap
+                        font.weight: Theme.weightMedium
+                        font.pixelSize: diagram.size >= 290 ? Theme.labelSize : Theme.captionSize
                     }
 
-                    Text {
-                        Layout.fillWidth: true
-                        text: [root.host?.value, root.kernel?.value].filter(Boolean).join("  ·  ")
-                        visible: text !== ""
-                        textFormat: Text.PlainText
-                        horizontalAlignment: Text.AlignHCenter
-                        wrapMode: Text.Wrap
-                        color: Theme.m3OnSurfaceVariant
-                        font.family: Theme.font
-                        font.pixelSize: Theme.labelSize
-                    }
-                }
-
-                Repeater {
-                    id: orbitButtons
-                    model: root.sections
-                    delegate: CanvasButton {
-                        id: sectionButton
-                        required property var modelData
-                        required property int index
-                        readonly property point point: orbit.pointAt(orbit.sectionPosition(index))
-                        x: Math.max(0, Math.min(orbit.width - width, point.x - width / 2))
-                        y: point.y - height - Theme.gap
-                        height: Theme.controlHeight - Theme.spaceXSmall
-                        glyph: modelData.glyph
-                        text: orbit.width >= 510 ? modelData.title : ""
-                        tonal: true
-                        checked: root.selectedSection === index
-                        enabled: modelData.rows.length > 0
-                        Accessible.name: modelData.title
-                        Accessible.selected: checked
-                        Controls.ToolTip.visible: hovered && text === ""
-                        Controls.ToolTip.text: modelData.title
-                        onClicked: root.selectSection(index)
-                        Keys.onLeftPressed: orbit.moveSelection(index, -1)
-                        Keys.onRightPressed: orbit.moveSelection(index, 1)
+                    Repeater {
+                        id: ringItems
+                        model: root.rings
+                        onItemAdded: (index, item) => {
+                            if (index === 0 && !root.activeTrack)
+                                root.activeTrack = item;
+                        }
+                        delegate: DeviceRing {
+                            anchors.fill: parent
+                            radius: diagram.outerRadius - index * diagram.ringGap
+                            spacing: diagram.ringGap
+                            nodeSize: diagram.nodeSize
+                        }
                     }
                 }
 
-                CanvasButton {
-                    anchors.top: parent.top
-                    anchors.right: parent.right
-                    anchors.topMargin: Theme.spaceXSmall
-                    anchors.rightMargin: Theme.spaceXSmall
-                    visible: root.specs.length > 0
-                    glyph: "\uf0c5"
-                    tonal: true
-                    Accessible.name: "Copy device details"
-                    Controls.ToolTip.visible: hovered
-                    Controls.ToolTip.text: Accessible.name
-                    onClicked: root.copySummary()
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: Theme.spaceXSmall
+
+                    Repeater {
+                        model: root.rings
+                        delegate: CanvasButton {
+                            required property int index
+                            required property var modelData
+                            Layout.fillWidth: true
+                            Layout.preferredWidth: 1
+                            text: modelData.title
+                            leftPadding: Theme.spaceXSmall
+                            rightPadding: Theme.spaceXSmall
+                            checked: root.activeRing === index
+                            onClicked: root.activeTrack = ringItems.itemAt(index)
+                        }
+                    }
                 }
             }
         }
 
-        GridLayout {
-            id: sectionsGrid
+        GlassCard {
+            id: factCard
+
             Layout.fillWidth: true
-            columns: width >= 695 ? 3 : width >= 490 ? 2 : 1
-            columnSpacing: Theme.gap
-            rowSpacing: Theme.gap
+            Layout.preferredWidth: details.sideBySide ? 370 : details.width
+            Layout.alignment: Qt.AlignTop
+            implicitHeight: Math.max(details.sideBySide ? ringCard.implicitHeight : 0,
+                factLayout.implicitHeight + 2 * Theme.spaceMedium)
+            color: Theme.m3SurfaceLow
+            borderWidth: 1
+            borderColor: Theme.m3OutlineVariant
+            radius: Theme.radiusPanel
 
-            Repeater {
-                id: sectionCards
-                model: root.sections
-                delegate: GlassCard {
-                    id: sectionCard
-                    required property var modelData
-                    required property int index
-                    readonly property bool selected: root.selectedSection === index
-                    visible: modelData.rows.length > 0
+            ColumnLayout {
+                id: factLayout
+                anchors { top: parent.top; left: parent.left; right: parent.right; margins: Theme.spaceMedium }
+                spacing: Theme.spaceSmall
+
+                RowLayout {
                     Layout.fillWidth: true
-                    Layout.preferredWidth: 1
-                    Layout.alignment: Qt.AlignTop
-                    implicitHeight: sectionContent.implicitHeight + 2 * Theme.spaceMedium
-                    borderWidth: 1
-                    borderColor: selected ? Qt.alpha(Theme.m3Primary, 0.7) : Theme.m3OutlineVariant
-                    color: selected ? Theme.m3SurfaceHigh : Theme.m3SurfaceLow
-                    radius: Theme.radiusLg
 
-                    Behavior on color { ColorAnimation { duration: Motion.normal } }
-                    Behavior on borderColor { ColorAnimation { duration: Motion.normal } }
-
-                    ColumnLayout {
-                        id: sectionContent
-                        anchors.top: parent.top
-                        anchors.left: parent.left
-                        anchors.right: parent.right
-                        anchors.margins: Theme.spaceMedium
-                        spacing: Theme.gap
-
-                        RowLayout {
-                            Layout.fillWidth: true
-                            spacing: Theme.gap
-                            Text {
-                                text: sectionCard.modelData.glyph
-                                font.family: Theme.iconFont
-                                font.pixelSize: Theme.bodySize
-                                color: Theme.m3Primary
-                            }
-                            Text {
-                                text: sectionCard.modelData.title
-                                font.family: Theme.font
-                                font.pixelSize: Theme.titleSize
-                                font.weight: Theme.weightSemibold
-                                color: Theme.m3OnSurface
-                            }
-                        }
-                        Repeater { model: sectionCard.modelData.rows; delegate: Specification {} }
+                    Text {
+                        text: root.rings[root.activeRing].title
+                        color: root.ringColor(root.activeRing)
+                        font.family: Theme.font
+                        font.pixelSize: Theme.labelSize
+                        font.weight: Theme.weightSemibold
                     }
+
+                    Item { Layout.fillWidth: true }
+
+                    CanvasButton {
+                        glyph: "\uf0c5"
+                        tonal: true
+                        Accessible.name: "Copy device details"
+                        Controls.ToolTip.visible: hovered
+                        Controls.ToolTip.text: "Copy device details"
+                        onClicked: root.copySummary()
+                    }
+                }
+
+                ColumnLayout {
+                    id: selectedFacts
+
+                    Layout.fillWidth: true
+                    spacing: Theme.gap
+                    readonly property string shownId: root.selectedOption.id
+                    onShownIdChanged: if (!Config.reduceMotion) reveal.restart()
+                    transform: Translate { id: factOffset }
+
+                    NumberAnimation {
+                        id: reveal
+                        target: factOffset
+                        property: "y"
+                        from: 5
+                        to: 0
+                        duration: Motion.fast
+                        easing.type: Motion.easeOut
+                    }
+
+                    Text {
+                        Layout.fillWidth: true
+                        text: root.selectedOption.label
+                        textFormat: Text.PlainText
+                        wrapMode: Text.Wrap
+                        color: Theme.m3OnSurface
+                        font.family: Theme.font
+                        font.pixelSize: Theme.headlineSize
+                        font.weight: Theme.weightSemibold
+                    }
+
+                    Repeater { model: root.currentRows; delegate: Specification {} }
+
+                    Text {
+                        Layout.fillWidth: true
+                        visible: root.currentRows.length === 0
+                        text: deviceScan.running || diskScan.running || mountScan.running ? "Reading device details…"
+                            : root.selectedOption.id === "Battery" ? "No battery detected" : "No details available"
+                        color: Theme.m3OnSurfaceVariant
+                        font.family: Theme.font
+                        font.pixelSize: Theme.bodySize
+                        wrapMode: Text.Wrap
+                    }
+                }
+            }
+        }
+    }
+
+    component DeviceRing: Item {
+        id: track
+
+        required property int index
+        required property var modelData
+        required property real radius
+        required property real spacing
+        required property real nodeSize
+        readonly property var entries: modelData.entries
+        readonly property int count: entries.length
+        readonly property real increment: 2 * Math.PI / count
+        readonly property bool selected: root.activeRing === index
+        readonly property color accent: root.ringColor(index)
+        readonly property int selectedIndex: wrapped(Math.round(drag.active ? dragIndex : restingIndex))
+        readonly property var selectedOption: entries[selectedIndex]
+        property real restingIndex: 0
+        property real dragIndex: 0
+        property real lastAngle: 0
+        property bool hasAngle: false
+        property bool dragCanceled: false
+        containmentMask: QtObject {
+            function contains(point: point): bool {
+                const r = Math.hypot(point.x - track.width / 2, point.y - track.height / 2);
+                return Math.abs(r - track.radius) <= Math.min(track.spacing / 2, Math.max(track.nodeSize / 2, 9));
+            }
+        }
+
+        function wrapped(value) {
+            return (value % count + count) % count;
+        }
+
+        function select(index) {
+            const nearest = Math.round(spring.position.x);
+            restingIndex = nearest + wrapped(index - nearest + Math.floor(count / 2)) - Math.floor(count / 2);
+            root.activeTrack = track;
+        }
+
+        function angleAt(point) {
+            return Math.atan2(point.y - height / 2, point.x - width / 2);
+        }
+
+        function updateDrag(point) {
+            const angle = angleAt(point);
+            if (Math.hypot(point.x - width / 2, point.y - height / 2) < radius / 3) {
+                hasAngle = false;
+                return;
+            }
+            if (hasAngle) {
+                const delta = angle - lastAngle;
+                dragIndex -= Math.atan2(Math.sin(delta), Math.cos(delta)) / increment;
+            }
+            lastAngle = angle;
+            hasAngle = true;
+        }
+
+        MotionSpring {
+            id: spring
+
+            target: Qt.vector4d(drag.active ? track.dragIndex : track.restingIndex, 0, 0, 0)
+            tracking: drag.active
+            response: Motion.gestureResponse
+            tolerance: 0.008
+        }
+
+        Rectangle {
+            anchors.centerIn: parent
+            width: 2 * track.radius
+            height: width
+            radius: width / 2
+            color: "transparent"
+            border.width: track.selected ? 2 : 1
+            border.color: Qt.alpha(track.accent, track.selected ? 0.6 : 0.33)
+            antialiasing: true
+            Behavior on border.color { ColorAnimation { duration: Motion.fast } }
+        }
+
+        DragHandler {
+            id: drag
+
+            target: null
+            acceptedButtons: Qt.LeftButton
+            cursorShape: Qt.ClosedHandCursor
+            onActiveChanged: {
+                if (active) {
+                    track.dragCanceled = false;
+                    track.dragIndex = spring.position.x;
+                    track.lastAngle = track.angleAt(centroid.pressPosition);
+                    track.hasAngle = true;
+                    root.activeTrack = track;
+                    track.updateDrag(centroid.position);
+                } else {
+                    if (!track.dragCanceled)
+                        track.restingIndex = Math.round(track.dragIndex);
+                    track.hasAngle = false;
+                }
+            }
+            onActiveTranslationChanged: if (active) track.updateDrag(centroid.position)
+            onCanceled: track.dragCanceled = true
+        }
+
+        HoverHandler { cursorShape: drag.active ? Qt.ClosedHandCursor : Qt.OpenHandCursor }
+
+        Repeater {
+            model: track.entries
+            delegate: Controls.AbstractButton {
+                id: node
+
+                required property int index
+                required property var modelData
+                readonly property bool current: track.selectedIndex === index
+                readonly property real angle: (index - spring.position.x) * track.increment - Math.PI / 2
+                width: track.nodeSize
+                height: width
+                x: track.width / 2 + track.radius * Math.cos(angle) - width / 2
+                y: track.height / 2 + track.radius * Math.sin(angle) - height / 2
+                hoverEnabled: true
+                text: modelData.label
+                Accessible.name: track.modelData.title + ", " + text
+                Accessible.selected: current
+                Controls.ToolTip.visible: hovered && !drag.active
+                Controls.ToolTip.text: text
+
+                onClicked: track.select(index)
+                Keys.onLeftPressed: track.select(track.selectedIndex - 1)
+                Keys.onRightPressed: track.select(track.selectedIndex + 1)
+
+                contentItem: Text {
+                    text: node.modelData.glyph
+                    color: node.current && track.selected ? Theme.m3OnSurface : track.accent
+                    font.family: Theme.iconFont
+                    font.pixelSize: Math.max(8, node.width * 0.42)
+                    horizontalAlignment: Text.AlignHCenter
+                    verticalAlignment: Text.AlignVCenter
+                }
+
+                background: Rectangle {
+                    radius: width / 2
+                    color: node.current && track.selected
+                        ? Qt.tint(Theme.m3SurfaceHigh, Qt.alpha(track.accent, 0.34))
+                        : node.hovered ? Theme.m3SurfaceHighest : Theme.m3SurfaceHigh
+                    border.width: node.current || node.visualFocus ? 1 : 0
+                    border.color: track.accent
+                    antialiasing: true
+                    Behavior on color { ColorAnimation { duration: Motion.fast } }
                 }
             }
         }
@@ -522,7 +688,7 @@ Flickable {
 
         Text {
             Layout.fillWidth: true
-            text: fact.modelData.label.replace(/^Storage at /, "")
+            text: fact.modelData.label
             textFormat: Text.PlainText
             color: Theme.m3OnSurface
             font.family: Theme.font
