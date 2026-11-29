@@ -252,6 +252,7 @@ Item {
                                     id: appIcon
                                     anchors.fill: parent
                                     anchors.margins: Theme.spaceXSmall
+                                    sourceSize: Qt.size(Theme.spaceXLarge, Theme.spaceXLarge)
                                     source: entryCard.icon
                                     visible: source.toString() !== "" && status === Image.Ready
                                     fillMode: Image.PreserveAspectFit

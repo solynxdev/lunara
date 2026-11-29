@@ -340,15 +340,15 @@ Flickable {
                     readonly property real room: Math.max(1, Math.min(centerY, viewport.height - centerY, width / 2))
                     readonly property real ringRadius: Math.max(outerRadius, logoRelief.radius + nodeSize * 0.55)
                     readonly property real cameraDistance: (ringRadius + nodeSize) * 8
-                    readonly property real frameScale: {
+                    readonly property real projectedExtent: {
                         const extent = ringRadius + nodeSize * 0.65;
-                        const projectedExtent = extent * cameraDistance / Math.sqrt(cameraDistance ** 2 - extent ** 2);
-                        return Math.min(1, room / projectedExtent);
+                        return extent * cameraDistance / Math.sqrt(cameraDistance ** 2 - extent ** 2);
                     }
-                    readonly property var camera: Relief.camera(yaw, pitch, scene.width / 2, centerY / frameScale, cameraDistance)
+                    readonly property real frameScale: Math.min(1, room / projectedExtent)
+                    readonly property var camera: Relief.camera(yaw, pitch, scene.width / 2, scene.height / 2, cameraDistance)
                     readonly property var buffer: Relief.buffer(scene.width, scene.height,
                         Math.max(1, cell.advanceWidth), Math.max(1, logoMetrics.lineSpacing),
-                        scene.width / 2, centerY / frameScale, columns, rows.length)
+                        scene.width / 2, scene.height / 2, columns, rows.length)
                     readonly property color primary: Theme.m3Primary
                     readonly property color shadow: Qt.tint(Theme.m3Primary, Qt.alpha(Theme.m3Tertiary, 0.5))
 
@@ -483,8 +483,9 @@ Flickable {
                         Item {
                             id: scene
 
-                            width: viewport.width / diagram.frameScale
-                            height: viewport.height / diagram.frameScale
+                            // Keep the backing canvases bounded while the opening panel is only a few pixels tall.
+                            width: Math.ceil(diagram.projectedExtent + Theme.spaceSmall) * 2
+                            height: width
                             x: viewport.width / 2 - diagram.camera.x
                             y: diagram.centerY - diagram.camera.y
 

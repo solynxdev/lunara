@@ -249,7 +249,10 @@ Singleton {
     // Micro-label tracking only; sans body text stays at 0.
     readonly property real labelTracking: 0.4
 
-    readonly property var ids: themes.map((theme) => theme.id)
+    readonly property var dynamicThemes: themes.filter(theme => theme.matugen === true)
+    readonly property var presetThemes: themes.filter(theme => !theme.matugen && theme.seasonal !== true)
+    readonly property var seasonalThemes: themes.filter(theme => !theme.matugen && theme.seasonal === true)
+    readonly property var selectableThemes: themes.filter(theme => Config.seasonalThemes || theme.seasonal !== true)
 
     function fallbackTheme() {
         return {
@@ -562,10 +565,10 @@ Singleton {
     }
 
     function nextTheme() {
-        if (themes.length === 0)
+        const choices = selectableThemes;
+        if (choices.length === 0)
             return;
-        const at = ids.indexOf(activeId);
-        const next = themes[(at + 1 + themes.length) % themes.length];
+        const next = choices[(choices.findIndex(theme => theme.id === activeId) + 1) % choices.length];
         Config.setTheme(next.id);
         selectTheme(next.id);
     }

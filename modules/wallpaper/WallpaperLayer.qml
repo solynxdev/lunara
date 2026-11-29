@@ -59,6 +59,33 @@ PanelWindow {
         && monitor.lastIpcObject.disabled !== true
     readonly property bool outputFullscreen: outputAwake && (Hyprland.toplevels.values || []).some(window =>
         window.workspace === monitor.activeWorkspace && (Number(window.lastIpcObject.fullscreen) & 2) !== 0)
+    readonly property var windowSnowLedges: {
+        const ledges = [];
+        if (!snow.interactions || editorStage)
+            return ledges;
+
+        const workspaces = new Set();
+        for (const output of Hyprland.monitors.values) {
+            workspaces.add(output.activeWorkspace?.id);
+            const special = output.lastIpcObject.specialWorkspace?.id;
+            if (special)
+                workspaces.add(special);
+        }
+
+        for (const window of Hyprland.toplevels.values) {
+            const data = window.lastIpcObject;
+            if (data.mapped !== true || data.hidden || (!data.pinned && !workspaces.has(data.workspace?.id))
+                    || !data.at || !data.size)
+                continue;
+
+            const x = data.at[0] - desktopOrigin.x;
+            const y = data.at[1] - desktopOrigin.y;
+            const right = x + data.size[0];
+            if (right > 0 && x < width && y > 0 && y < height)
+                ledges.push({ id: "window/" + window.address, x1: x, x2: right, y1: y, y2: y });
+        }
+        return ledges;
+    }
 
     WallpaperStill {
         id: still
@@ -192,6 +219,7 @@ PanelWindow {
             id: widgets
             anchors.fill: parent
             stackParent: composition
+            trackSnowLedges: snow.interactions
             z: -100
             scene: "desktop"
             interactive: !root.editor && !root.spanEditor
@@ -216,6 +244,7 @@ PanelWindow {
             sourceComponent: WidgetCanvas {
                 stackParent: composition
                 stackOffset: Qt.point(spanWidgets.x, spanWidgets.y)
+                trackSnowLedges: snow.interactions
                 scene: "desktop"
                 layoutOutput: CanvasLayout.spanningOutput
                 screenName: root.outputName
@@ -227,6 +256,34 @@ PanelWindow {
                 selection: editing ? Ui.desktopSelection : ""
                 onChosen: (id) => Ui.desktopWidgetChosen(id)
             }
+        }
+    }
+
+    Loader {
+        id: snow
+
+        readonly property bool allowed: root.outputAwake && !Config.reduceMotion && !Lock.active
+            && !root.outputFullscreen && (!root.editorStage || !!root.editor || !!root.spanEditor)
+        readonly property bool showSnow: allowed && Config.snowParticles
+        readonly property bool interactions: showSnow && Config.snowInteractions
+
+        parent: composition.parent
+        anchors.fill: parent
+        z: 0.5
+        active: allowed && (showSnow || opacity > 0)
+        visible: active
+        opacity: showSnow ? 1 : 0
+
+        Behavior on opacity {
+            enabled: snow.allowed
+            NumberAnimation { duration: Motion.slow; easing.type: Motion.easeOut }
+        }
+
+        sourceComponent: DesktopSnow {
+            ledges: snow.interactions
+                ? root.windowSnowLedges.concat(widgets.snowLedges, spanWidgets.item?.snowLedges || [])
+                : []
+            visualizers: snow.interactions ? widgets.snowVisualizers.concat(spanWidgets.item?.snowVisualizers || []) : []
         }
     }
 

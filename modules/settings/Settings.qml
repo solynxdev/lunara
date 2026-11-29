@@ -56,6 +56,7 @@ Item {
         { id: "appearance", label: "Appearance", glyph: "\uf1fc", group: "Personalization" },
         { id: "wallpaper", label: "Wallpaper", glyph: "\uf03e" },
         { id: "lock", label: "Lock Screen", glyph: "\uf023" },
+        { id: "extras", label: "Extras", glyph: "\uf0d0" },
         { id: "bar", label: "Island", glyph: "\uf0c9", group: "Shell" },
         { id: "launcher", label: "Launcher", glyph: "\uf002" },
         { id: "keybinds", label: "Shortcuts", glyph: "\uf11c" },
@@ -74,6 +75,7 @@ Item {
         appearance: "theme light dark matugen font colors smoked glass blur border shape radius corners",
         wallpaper: "background transition slideshow live video shuffle wallpaper library animation widgets",
         lock: "lockscreen password preview lock layout widgets",
+        extras: "seasonal christmas holiday theme particle effects falling snow accumulation spawn rate flakes density",
         bar: "island notch dashboard layout widgets clock battery position monitor",
         launcher: "apps search grid list preview terminal",
         keybinds: "keyboard keybind binding shortcuts app command hotkey hyprland",
@@ -776,6 +778,7 @@ Item {
                     case "launcher": return launcherPage;
                     case "wallpaper": return wallpaperPage;
                     case "lock": return lockPage;
+                    case "extras": return extrasPage;
                     case "sound": return soundPage;
                     case "power": return powerPage;
                     case "location": return locationPage;
@@ -791,6 +794,37 @@ Item {
                     }
                 }
 
+            }
+        }
+    }
+
+    component ThemeGrid: Grid {
+        required property var themes
+        id: themeGrid
+        width: parent.width
+        columns: width >= 440 ? 3 : width >= 280 ? 2 : 1
+        spacing: Theme.spaceXSmall
+        property int hoveredIndex: -1
+
+        Repeater {
+            model: themeGrid.themes
+
+            delegate: ThemeCard {
+                required property var modelData
+                required property int index
+                width: (themeGrid.width - (themeGrid.columns - 1) * themeGrid.spacing) / themeGrid.columns
+                themeData: modelData
+                selected: Theme.activeId === modelData.id
+                neighborDirection: themeGrid.hoveredIndex < 0 || themeGrid.hoveredIndex === index ? 0
+                    : Math.sign(index % themeGrid.columns - themeGrid.hoveredIndex % themeGrid.columns)
+                deEmphasized: themeGrid.hoveredIndex >= 0 && themeGrid.hoveredIndex !== index
+                onHoveredChanged: {
+                    if (hovered)
+                        themeGrid.hoveredIndex = index;
+                    else if (themeGrid.hoveredIndex === index)
+                        themeGrid.hoveredIndex = -1;
+                }
+                onPicked: (id) => Config.setTheme(id)
             }
         }
     }
@@ -813,40 +847,25 @@ Item {
                 width: parent.width
                 spacing: Theme.spaceMedium
 
-                SectionLabel { label: "Theme" }
+                SectionLabel { label: "Wallpaper palette" }
+                ThemeGrid { themes: Theme.dynamicThemes }
 
-                Grid {
-                    id: themeGrid
+                Column {
                     width: parent.width
-                    columns: width >= 440 ? 3 : width >= 280 ? 2 : 1
-                    spacing: Theme.spaceXSmall
-                    property int hoveredIndex: -1
-
-                    Repeater {
-                        model: Theme.themes
-
-                        delegate: ThemeCard {
-                            required property var modelData
-                            required property int index
-                            width: (themeGrid.width - (themeGrid.columns - 1) * themeGrid.spacing) / themeGrid.columns
-                            themeData: modelData
-                            selected: Theme.activeId === modelData.id
-                            neighborDirection: themeGrid.hoveredIndex < 0 || themeGrid.hoveredIndex === index ? 0
-                                : Math.sign(index % themeGrid.columns - themeGrid.hoveredIndex % themeGrid.columns)
-                            deEmphasized: themeGrid.hoveredIndex >= 0 && themeGrid.hoveredIndex !== index
-                            onHoveredChanged: {
-                                if (hovered)
-                                    themeGrid.hoveredIndex = index;
-                                else if (themeGrid.hoveredIndex === index)
-                                    themeGrid.hoveredIndex = -1;
-                            }
-                            onPicked: (id) => {
-                                Config.setTheme(id);
-                                Theme.selectTheme(id);
-                            }
-                        }
+                    spacing: Theme.spaceMedium
+                    visible: opacity > 0
+                    enabled: Config.seasonalThemes
+                    opacity: enabled ? 1 : 0
+                    Behavior on opacity {
+                        NumberAnimation { duration: Motion.fast; easing.type: Motion.easeOut }
                     }
+
+                    SectionLabel { label: "Seasonal" }
+                    ThemeGrid { themes: Config.seasonalThemes || parent.visible ? Theme.seasonalThemes : [] }
                 }
+
+                SectionLabel { label: "Presets" }
+                ThemeGrid { themes: Theme.presetThemes }
 
                 SectionLabel { label: "Details"; topPadding: 4 }
 
@@ -1059,6 +1078,158 @@ Item {
                             Theme.regenerate();
                             Ui.showToast("Matugen · generating");
                         }
+                    }
+                }
+            }
+        }
+    }
+
+    Component {
+        id: extrasPage
+
+        Flickable {
+            anchors.fill: parent
+            contentWidth: width
+            contentHeight: extrasColumn.height
+            interactive: !snowRange.dragging
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
+            Controls.ScrollBar.vertical: EdgeScrollbar {}
+
+            Column {
+                id: extrasColumn
+                width: parent.width
+                spacing: Theme.spaceMedium
+
+                SectionLabel { label: "Themes" }
+
+                SettingRow {
+                    width: parent.width
+                    title: "Seasonal themes"
+                    description: "Show holiday and seasonal palettes in Appearance."
+                    ToggleSwitch {
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+                        checked: Config.seasonalThemes
+                        onToggled: Config.toggleValue("seasonalThemes")
+                    }
+                }
+
+                Column {
+                    width: parent.width
+                    spacing: Theme.spaceXSmall
+
+                    SectionLabel { label: "Particle effects" }
+
+                    Rectangle {
+                        width: parent.width
+                        implicitHeight: warningRow.implicitHeight + 2 * Theme.spaceSmall
+                        radius: Theme.radiusSm
+                        color: Theme.m3ErrorContainer
+                        border.color: Theme.m3Error
+
+                        RowLayout {
+                            id: warningRow
+                            anchors.fill: parent
+                            anchors.leftMargin: Theme.spaceMedium
+                            anchors.rightMargin: Theme.spaceMedium
+                            spacing: Theme.spaceSmall
+
+                            Text {
+                                text: "\uf071"
+                                font.family: Theme.iconFont
+                                font.pixelSize: Theme.bodySize
+                                color: Theme.m3Error
+                                Accessible.ignored: true
+                            }
+                            Text {
+                                Layout.fillWidth: true
+                                text: "High resource use. Enable particle effects only occasionally."
+                                color: Theme.m3OnErrorContainer
+                                font.family: Theme.font
+                                font.pixelSize: Theme.bodySize
+                                font.weight: Theme.weightSemibold
+                                wrapMode: Text.WordWrap
+                            }
+                        }
+                    }
+                }
+
+                SettingRow {
+                    width: parent.width
+                    title: "Falling snow"
+                    description: Config.reduceMotion ? "Paused while Reduce Motion is on." : "Snow drifts over the desktop behind windows."
+                    ToggleSwitch {
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+                        checked: Config.snowParticles
+                        onToggled: Config.toggleValue("snowParticles")
+                    }
+                }
+
+                SettingRow {
+                    width: parent.width
+                    title: "Snow spawn rate"
+                    description: "1.0× is 1,100 flakes per minute per display."
+                    contentWidth: Math.min(252, Math.round(width * 0.45))
+
+                    ValueSlider {
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: parent.width
+                        enabled: Config.snowParticles && !Config.reduceMotion
+                        from: Config.snowRateMin
+                        to: Config.snowRateMax
+                        step: Config.snowRateMin / 10
+                        keyboardStep: Config.snowRateMin / 2
+                        value: Config.snowSpawnRate
+                        formatValue: amount => (amount / Config.snowRateMin).toFixed(1) + "×"
+                        onMoved: (amount) => {
+                            if (amount !== Config.snowSpawnRate)
+                                Config.setValue("snowSpawnRate", amount);
+                        }
+                    }
+                }
+
+                SettingRow {
+                    width: parent.width
+                    title: "Snowflake size"
+                    description: "Minimum and maximum flake diameter."
+                    contentWidth: Math.min(252, Math.round(width * 0.45))
+                    implicitHeight: Theme.controlHeight + Theme.spaceMedium
+
+                    ValueRangeSlider {
+                        id: snowRange
+
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: parent.width
+                        enabled: Config.snowParticles && !Config.reduceMotion
+                        from: Config.snowSizeMin
+                        to: Config.snowSizeMax
+                        stepSize: 0.1
+                        selection: Config.snowSizeRange
+                        accessibleLabel: qsTr("Snowflake size")
+                        formatValue: amount => amount.toFixed(1) + " px"
+                        onRangeMoved: (minimum, maximum) => {
+                            const lower = Math.round(minimum * 10) / 10;
+                            const upper = Math.round(maximum * 10) / 10;
+                            if (lower !== selection.x || upper !== selection.y)
+                                Config.setValue("snowSizeRange", [lower, upper]);
+                        }
+                    }
+                }
+
+                SettingRow {
+                    width: parent.width
+                    title: "Particle interactions"
+                    description: "Let snow collect on windows and widgets."
+                    ToggleSwitch {
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+                        enabled: Config.snowParticles && !Config.reduceMotion
+                        checked: Config.snowInteractions
+                        onToggled: Config.toggleValue("snowInteractions")
                     }
                 }
             }

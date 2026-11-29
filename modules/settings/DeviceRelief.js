@@ -43,12 +43,19 @@ function relief(rows, columns, advance, lineHeight) {
     const heights = rows.map(row => row.map(weight))
     const heightAt = (row, col) => heights[row]?.[col] ?? 0
     let count = 0
+    let pointCount = 0
     let sum = 0
     let squares = 0
-    for (const row of heights) {
-        for (const h of row) {
+    function layerCount(left, right, up, down) {
+        return left && right && up && down ? 6 : 2
+    }
+    for (let row = 0; row < heights.length; row++) {
+        for (let col = 0; col < heights[row].length; col++) {
+            const h = heights[row][col]
             if (h > 0) {
                 count++
+                pointCount += 9 * layerCount(heightAt(row, col - 1), heightAt(row, col + 1),
+                    heightAt(row - 1, col), heightAt(row + 1, col))
                 sum += h
                 squares += h * h
             }
@@ -59,7 +66,8 @@ function relief(rows, columns, advance, lineHeight) {
 
     const deviation = Math.sqrt(Math.max(0, squares / count - (sum / count) ** 2))
     const maxDepth = advance * 2.57 * (1 + 2 * Math.max(0, 1 - deviation / 0.25))
-    const points = []
+    const points = new Float32Array(pointCount * 7)
+    let offset = 0
     let radius = 0
     const offsets = [-1 / 3, 0, 1 / 3]
     for (let row = 0; row < heights.length; row++) {
@@ -80,7 +88,7 @@ function relief(rows, columns, advance, lineHeight) {
             const nx = (right - left) * maxDepth / (2 * advance)
             const ny = (up - down) * maxDepth / (2 * lineHeight)
             const normal = 1 / Math.hypot(nx, ny, 1)
-            const layers = left && right && up && down ? 6 : 2
+            const layers = layerCount(left, right, up, down)
             const glyph = rows[row][col].codePointAt(0)
             for (const v of offsets) {
                 for (const u of offsets) {
@@ -94,7 +102,13 @@ function relief(rows, columns, advance, lineHeight) {
                     for (let layer = 0; layer < layers; layer++) {
                         const facing = 2 * layer / (layers - 1) - 1
                         const length = Math.max(0.4, Math.abs(facing))
-                        points.push(x, y, facing * depth, nx * normal, ny * normal, length * Math.sign(facing) * normal, glyph)
+                        points[offset++] = x
+                        points[offset++] = y
+                        points[offset++] = facing * depth
+                        points[offset++] = nx * normal
+                        points[offset++] = ny * normal
+                        points[offset++] = length * Math.sign(facing) * normal
+                        points[offset++] = glyph
                     }
                 }
             }
@@ -107,7 +121,7 @@ function relief(rows, columns, advance, lineHeight) {
             }
         }
     }
-    return { points: new Float32Array(points), radius: radius }
+    return { points: points, radius: radius }
 }
 
 function camera(yaw, pitch, x, y, distance) {

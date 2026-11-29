@@ -10,6 +10,7 @@ Item {
     anchors.fill: parent
 
     property bool previewMode: false
+    readonly property alias snowBars: visualizer
 
     property real minWidth: 50
     property real minHeight: 50
@@ -33,6 +34,7 @@ Item {
     property int activeBars: Math.max(4, Math.min(128, Math.floor((width + barSpacing) / (minBarWidth + barSpacing))))
 
     Visualizer {
+        id: visualizer
         anchors.fill: parent
         active: spectrumGate.active
         count: root.activeBars

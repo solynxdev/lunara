@@ -151,6 +151,39 @@ Item {
     onTargetsChanged: settling = targets.length !== currentLevels.length
         || targets.some((value, index) => Math.abs(value - currentLevels[index]) > 0.001)
 
+    function snowBarOutlines(levels, minimumX, maximumX, includeBase) {
+        // Match the horizontal, bottom-aligned bars in visualizer_bars.frag.
+        const count = levelCount;
+        const thickness = (width - (count - 1) * spacing) / count;
+        const outlines = [];
+        if (thickness <= 0 || height <= 0)
+            return outlines;
+
+        const slot = thickness + spacing;
+        const first = Math.max(0, Math.floor(minimumX / slot));
+        const last = Math.min(count - 1, Math.floor(maximumX / slot));
+        for (let i = first; i <= last; i++) {
+            const edge = edgeFade ? Math.min(1, Math.sin(i / (count - 1) * Math.PI) * 2) : 1;
+            if (edge < 0.01)
+                continue;
+            const level = (levels[i] || 0) * edge * edge * (3 - 2 * edge);
+            const length = Math.min(height, Math.max(minLength, level * maxLength));
+            const left = i * slot;
+            const right = left + thickness;
+            const top = height - length;
+            const radius = Math.min(thickness * radiusRatio, length / 2);
+            const bevel = radius * (1 - Math.SQRT1_2);
+            const points = [
+                [left, top + radius], [left + bevel, top + bevel], [left + radius, top],
+                [right - radius, top], [right - bevel, top + bevel], [right, top + radius]
+            ];
+            if (includeBase)
+                points.push([right, height], [left, height]);
+            outlines.push({ id: i, points });
+        }
+        return outlines;
+    }
+
     function packLevels(v, o) {
         let m = [];
         for (let k = 0; k < 16; k++) m.push(v[o + k] || 0.0);

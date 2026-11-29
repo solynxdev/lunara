@@ -32,6 +32,7 @@ DevicePageCache 1.0 modules/settings/DevicePageCache.qml
 KeybindEditor 1.0 modules/settings/KeybindEditor.qml
 Bar 1.0 modules/bar/Bar.qml
 WallpaperLayer 1.0 modules/wallpaper/WallpaperLayer.qml
+DesktopSnow 1.0 modules/wallpaper/DesktopSnow.qml
 WallpaperStill 1.0 modules/wallpaper/WallpaperStill.qml
 WallpaperMotion 1.0 modules/wallpaper/WallpaperMotion.qml
 DesktopContextMenu 1.0 modules/wallpaper/DesktopContextMenu.qml
@@ -52,6 +53,7 @@ ToggleSwitch 1.0 components/controls/ToggleSwitch.qml
 Segmented 1.0 components/controls/Segmented.qml
 SettingRow 1.0 components/controls/SettingRow.qml
 ValueSlider 1.0 components/controls/ValueSlider.qml
+ValueRangeSlider 1.0 components/controls/ValueRangeSlider.qml
 ThemeCard 1.0 components/cards/ThemeCard.qml
 SurfaceBackdrop 1.0 components/overlays/SurfaceBackdrop.qml
 ArcSelector 1.0 components/controls/ArcSelector.qml

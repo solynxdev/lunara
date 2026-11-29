@@ -36,6 +36,24 @@ Singleton {
 
     property string theme: adapter.theme || "catppuccin-mocha-mint"
     property string accentOverride: adapter.accentOverride || ""
+    readonly property bool seasonalThemes: adapter.seasonalThemes
+    readonly property bool snowParticles: adapter.snowParticles
+    readonly property bool snowInteractions: adapter.snowInteractions
+    readonly property int snowRateMin: 1100
+    readonly property int snowRateMax: snowRateMin * 5
+    readonly property int snowSpawnRate: root.number(adapter.snowSpawnRate, snowRateMin, snowRateMin, snowRateMax)
+    readonly property real snowSizeMin: 1
+    readonly property real snowSizeMax: 8
+    readonly property point defaultSnowSizeRange: Qt.point(1.1, 4.2)
+    readonly property point snowSizeRange: {
+        const saved = adapter.snowSizeRange;
+        if (saved?.length !== 2 || !Number.isFinite(saved[0]) || !Number.isFinite(saved[1]))
+            return defaultSnowSizeRange;
+
+        const first = Math.max(snowSizeMin, Math.min(snowSizeMax, saved[0]));
+        const second = Math.max(snowSizeMin, Math.min(snowSizeMax, saved[1]));
+        return Qt.point(Math.min(first, second), Math.max(first, second));
+    }
     readonly property string lastSettingsTab: adapter.lastSettingsTab || "appearance"
     property string fontFamily: adapter.fontFamily || ""
     property int radius: Number(adapter.radius) || 0
@@ -313,6 +331,12 @@ Singleton {
             property var appTheme: ({ enabled: false })
             property string theme: "catppuccin-mocha-mint"
             property string accentOverride: ""
+            property bool seasonalThemes: false
+            property bool snowParticles: false
+            property bool snowInteractions: false
+            property int snowSpawnRate: root.snowRateMin
+            property var snowSpawnRange: null
+            property var snowSizeRange: null
             property string lastSettingsTab: "appearance"
             property string fontFamily: ""
             property int radius: 0
@@ -439,6 +463,15 @@ Singleton {
         if (!adapter.launcherTerminal) {
             adapter.launcherTerminal = "kitty";
             changed = true;
+        }
+        const rateRange = adapter.snowSpawnRange;
+        if (rateRange?.length === 2 && Number.isFinite(rateRange[0]) && Number.isFinite(rateRange[1])) {
+            const low = root.number(rateRange[0], snowSpawnRate, snowRateMin, snowRateMax);
+            const high = root.number(rateRange[1], snowSpawnRate, snowRateMin, snowRateMax);
+            adapter.snowSpawnRate = Math.round((low + high) / 2);
+            adapter.snowSpawnRange = null;
+            if (!changed)
+                root.save(null, ["snowSpawnRate", "snowSpawnRange"]);
         }
         if (changed)
             root.save();

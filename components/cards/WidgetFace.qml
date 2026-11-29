@@ -65,7 +65,73 @@ Item {
         notifications: notificationFace, resources: resourceFallback
     })
 
+    property bool trackSnowOutline: false
+
+    Loader {
+        id: snowPath
+        active: root.trackSnowOutline && !root.nativeGeometry
+        sourceComponent: Path {
+            PathSvg { path: silhouette.pathData }
+        }
+    }
+
+    function snowOutline() {
+        if (!nativeGeometry) {
+            const path = snowPath.item;
+            if (!path)
+                return null;
+            return { surface: null, points: Array.from({ length: 48 }, (_, index) => path.pointAtPercent(index / 48)) };
+        }
+
+        const backdrop = blurBackdrop;
+        const backed = !!backdrop?.visible && backdrop.width > 0 && backdrop.height > 0;
+        if (!backed && (kind === "text" || kind === "visualizer" || (kind === "mediaWidget" && style === "simpleLyrics")
+                || (kind === "clockWidget" && ["digital", "minimal", "material", "lockscreen", "stretched"].includes(style))))
+            return null;
+
+        const surface = backed ? backdrop : faceLimits;
+        if (!surface)
+            return null;
+        const bounds = surface.snowBounds ?? Qt.rect(0, 0, surface.width, surface.height);
+        const { x: left, y: top, width, height } = bounds;
+        const right = left + width;
+        const bottom = top + height;
+        if (width <= 0 || height <= 0)
+            return null;
+
+        if (!backed && (surface.isRound || style === "circle" || style === "smooth")) {
+            const clockDial = kind === "clockWidget";
+            const factor = clockDial && style === "lumen" ? 0.435 : clockDial && style === "materialAnalog" ? 0.46 : 0.5;
+            const ripple = clockDial && style === "materialAnalog" ? 0.012 : 0;
+            const size = Math.min(width, height);
+            const points = Array.from({ length: 48 }, (_, index) => {
+                const angle = index * Math.PI / 24;
+                const radius = size * (factor + ripple * Math.cos(angle * 12));
+                return Qt.point(left + width / 2 + radius * Math.sin(angle), top + height / 2 - radius * Math.cos(angle));
+            });
+            return { surface, points };
+        }
+
+        const radius = Math.min(width / 2, height / 2,
+            backed ? (backdrop.radius ?? 0) : kind === "image" && style === "rounded" ? Theme.radiusCard : 0);
+        if (radius === 0)
+            return { surface, points: [Qt.point(left, top), Qt.point(right, top), Qt.point(right, bottom), Qt.point(left, bottom)] };
+
+        const corners = [[right - radius, top + radius], [right - radius, bottom - radius],
+            [left + radius, bottom - radius], [left + radius, top + radius]];
+        const points = [];
+        for (let corner = 0; corner < corners.length; corner++) {
+            const [x, y] = corners[corner];
+            for (let step = 0; step <= 6; step++) {
+                const angle = (corner - 1 + step / 6) * Math.PI / 2;
+                points.push(Qt.point(x + radius * Math.cos(angle), y + radius * Math.sin(angle)));
+            }
+        }
+        return { surface, points };
+    }
+
     WidgetSilhouette {
+        id: silhouette
         anchors.fill: parent
         visible: !root.nativeGeometry
         kind: root.style === "alternate" ? "calendar" : root.kind

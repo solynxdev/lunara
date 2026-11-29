@@ -40,6 +40,7 @@ Item {
                     id: appIcon
                     anchors.fill: parent
                     anchors.margins: Theme.spaceXSmall
+                    sourceSize: Qt.size(Theme.spaceXLarge, Theme.spaceXLarge)
                     source: root.entry ? (root.entry.image || (root.entry.appIcon
                         ? Quickshell.iconPath(root.entry.appIcon, true) : "")) : ""
                     visible: status === Image.Ready

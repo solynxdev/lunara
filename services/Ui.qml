@@ -136,7 +136,7 @@ Singleton {
     readonly property string settingsTab: validSettingsTab(Config.lastSettingsTab)
     readonly property var settingsPages: [
         "appearance", "bar", "launcher", "wallpaper", "wifi", "bluetooth", "lock", "notifications",
-        "notifications/popups", "sound", "power", "location", "keybinds", "integrations", "device", "about"
+        "notifications/popups", "sound", "power", "location", "keybinds", "integrations", "device", "extras", "about"
     ]
 
     function validSettingsTab(tab) {

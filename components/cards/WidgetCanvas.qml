@@ -18,6 +18,33 @@ Item {
     property string selection: ""
     property Item stackParent: null
     property point stackOffset: Qt.point(0, 0)
+    property bool trackSnowLedges: false
+    readonly property var snowLedges: {
+        const ledges = [];
+        if (!trackSnowLedges)
+            return ledges;
+
+        for (let index = 0; index < items.count; index++) {
+            const widget = items.itemAt(index);
+            if (widget?.item && widget.layout.visible && widget.layout.opacity > 0)
+                ledges.push(...widget.snowTopEdges());
+        }
+        return ledges;
+    }
+    readonly property var snowVisualizers: {
+        const visualizers = [];
+        if (!trackSnowLedges || GraphicsInfo.api === GraphicsInfo.Software)
+            return visualizers;
+        for (let index = 0; index < items.count; index++) {
+            const widget = items.itemAt(index);
+            if (widget?.item && widget.definition?.kind === "visualizer" && widget.layout.visible && widget.layout.opacity > 0) {
+                const visualizer = widget.snowVisualizer();
+                if (visualizer)
+                    visualizers.push(visualizer);
+            }
+        }
+        return visualizers;
+    }
     readonly property var blurTiles: {
         const tiles = [];
         for (let index = 0; index < items.count; index++) {
@@ -186,6 +213,54 @@ Item {
             x: Util.clamp(origin.x + dx, 0, Math.max(0, root.width - width))
             y: Util.clamp(origin.y + dy, 0, Math.max(0, root.height - height))
             rotation: layout.angle + (preview?.angle ?? item?.dragAngle ?? 0)
+            // mapToItem reads transforms without subscribing to their changes.
+            readonly property var snowPose: root.trackSnowLedges
+                ? { x, y, width, height, rotation, translation: root.stackOffset, wobble: item?.snowWobble }
+                : null
+
+            function snowVisualizer() {
+                const pose = snowPose;
+                const source = item?.snowFace?.faceLimits?.snowBars;
+                if (!source?.visible || !pose || pose.width <= 0 || pose.height <= 0)
+                    return null;
+
+                const target = root.stackParent ?? root;
+                const origin = source.mapToItem(target, 0, 0);
+                const right = source.mapToItem(target, source.width, 0);
+                const bottom = source.mapToItem(target, 0, source.height);
+                const corner = source.mapToItem(target, source.width, source.height);
+                const affine = Math.abs(corner.x - right.x - bottom.x + origin.x) < 0.01
+                    && Math.abs(corner.y - right.y - bottom.y + origin.y) < 0.01;
+                const xx = (right.x - origin.x) / source.width;
+                const xy = (bottom.x - origin.x) / source.height;
+                const yx = (right.y - origin.y) / source.width;
+                const yy = (bottom.y - origin.y) / source.height;
+                return { id: root.layoutOutput + "/" + modelData, source, target, origin,
+                    xx, xy, yx, yy, affine,
+                    axisAligned: affine && xx > 0 && yy > 0 && Math.abs(xy) < 0.00001 && Math.abs(yx) < 0.00001 };
+            }
+
+            function snowTopEdges() {
+                const pose = snowPose;
+                const outline = item?.snowFace?.snowOutline();
+                if (!outline || !pose || pose.width <= 0 || pose.height <= 0)
+                    return [];
+                const target = root.stackParent ?? root;
+                const points = outline.surface
+                    ? outline.points.map(point => outline.surface.mapToItem(target, point.x, point.y))
+                    : outline.points.map(point => item.snowFrame.mapToItem(target, point.x * width / 100, point.y * height / 100));
+
+                const ledges = [];
+                for (let index = 0; index < points.length; index++) {
+                    const first = points[index];
+                    const second = points[(index + 1) % points.length];
+                    if (second.x - first.x > 0.01)
+                        ledges.push({ id: root.layoutOutput + "/" + modelData + "/" + index,
+                            x1: first.x, x2: second.x, y1: first.y, y2: second.y });
+                }
+                return ledges;
+            }
+
             readonly property var backdrop: item?.blurBackdrop ?? null
             readonly property bool hasBlurBackdrop: layout.visible && layout.opacity > 0 && !!backdrop
                 && backdrop.visible && backdrop.color.a > 0 && backdrop.color.a < 1
@@ -232,6 +307,9 @@ Item {
                 readonly property real dragWidth: handle.widthOffset
                 readonly property real dragHeight: handle.heightOffset
                 readonly property var blurBackdrop: face.item?.blurBackdrop ?? null
+                readonly property var snowFace: face.item?.widgetFace ?? null
+                readonly property alias snowWobble: faceWobble.matrix
+                readonly property alias snowFrame: face
                 readonly property real faceScale: face.item?.faceScale ?? 1
                 readonly property bool wantsKeyboardFocus: !!face.item?.wantsKeyboardFocus
                 property real arrival: 0
@@ -293,6 +371,7 @@ Item {
                     opacity: object.layout.opacity
                     Behavior on opacity { NumberAnimation { duration: Motion.fast } }
                     transform: DragWobble {
+                        id: faceWobble
                         subject: face
                         sample: Qt.point(object.x, object.y)
                         angle: object.rotation
@@ -323,6 +402,7 @@ Item {
                     id: ordinaryFace
 
                     Item {
+                        readonly property alias widgetFace: loadedFace
                         readonly property alias blurBackdrop: loadedFace.blurBackdrop
                         readonly property alias faceScale: loadedFace.scale
                         readonly property alias faceLimits: loadedFace.faceLimits
@@ -338,6 +418,7 @@ Item {
                             style: object.layout.style
                             options: object.layout.options
                             desktopPalette: root.scene === "desktop"
+                            trackSnowOutline: root.trackSnowLedges
                             dayText: kind === "dateWidget" ? Qt.formatDate(clock.date, "d") : ""
                             dateText: kind === "dateWidget" ? Qt.formatDate(clock.date, "ddd, MMMM") : ""
                             player: kind === "mediaWidget" ? root.player : null

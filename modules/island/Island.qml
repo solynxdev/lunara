@@ -820,44 +820,6 @@ PanelWindow {
 
     }
 
-    // MultiEffect always paints its source, which would turn the glass back
-    // into an opaque slab. Capture the same silhouette as a mask and invert it
-    // so only the halo outside the card survives; the card interior stays
-    // transparent for the compositor blur.
-    Item {
-        id: islandShadowMask
-        x: islandShadowSource.x
-        y: islandShadowSource.y
-        width: islandShadowSource.width
-        height: islandShadowSource.height
-
-        Squircle {
-            x: 16
-            y: 16
-            width: card.width
-            height: card.height
-            radius: card.radius
-            topLeftRadius: card.topLeftRadius
-            topRightRadius: card.topRightRadius
-            bottomLeftRadius: card.bottomLeftRadius
-            bottomRightRadius: card.bottomRightRadius
-            roundingPower: card.roundingPower
-            wingExtent: card.wingExtent
-            attachedEdge: card.attachedEdge
-            color: "white"
-            clipContent: false
-        }
-
-    }
-
-    ShaderEffectSource {
-        id: islandShadowMaskSource
-        sourceItem: islandShadowMask
-        hideSource: true
-        live: true
-        recursive: false
-    }
-
     MultiEffect {
         x: islandShadowSource.x
         y: islandShadowSource.y
@@ -874,7 +836,7 @@ PanelWindow {
         shadowVerticalOffset: 0
         shadowScale: 1
         maskEnabled: true
-        maskSource: islandShadowMaskSource
+        maskSource: islandShadowSource
         maskInverted: true
     }
 

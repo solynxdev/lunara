@@ -78,7 +78,7 @@ Item {
                 model: [
                     root.palette.m3OnSurface,
                     root.palette.m3OnSurfaceVariant,
-                    root.palette.m3SecondaryContainer,
+                    root.palette.m3Secondary,
                     root.palette.m3Primary
                 ]
                 delegate: Squircle {

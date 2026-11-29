@@ -50,7 +50,7 @@ FocusScope {
 
     readonly property var themeResults: {
         const query = modeQuery("t");
-        return Theme.themes
+        return Theme.selectableThemes
             .filter((theme) => !query || (theme.name + " " + theme.id).toLowerCase().indexOf(query) >= 0)
             .map((theme) => ({
                 kind: "theme",
@@ -93,6 +93,7 @@ FocusScope {
             { tab: "location", name: "Location & Units", desc: "Weather location, Celsius and Fahrenheit" },
             { tab: "keybinds", name: "Keybinds", desc: "Keyboard reference" },
             { tab: "device", name: "Device", desc: "System and hardware overview" },
+            { tab: "extras", name: "Extras", desc: "Seasonal themes and desktop snow" },
             { tab: "about", name: "About", desc: "Version, source, and credits" }
         ];
         return pages.filter((page) => !query || (page.name + " " + page.desc).toLowerCase().indexOf(query) >= 0)

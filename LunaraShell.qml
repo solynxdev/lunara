@@ -1,5 +1,6 @@
 import Quickshell
 import Quickshell.Io
+import Quickshell.Hyprland
 import Quickshell.Services.Pipewire
 import Quickshell.Wayland
 import QtQuick
@@ -57,6 +58,16 @@ Scope {
                     || Math.abs(existing.value - value) > 0.001)
                 IslandState.showOsd(icon, audio.muted ? "Muted" : "Volume", value, screen);
         }
+    }
+
+    Timer {
+        interval: 180
+        repeat: true
+        triggeredOnStart: true
+        running: Config.snowParticles && Config.snowInteractions && !Config.reduceMotion && !Lock.active
+            && Hyprland.monitors.values.some(monitor => monitor.lastIpcObject.dpmsStatus !== false
+                && monitor.lastIpcObject.disabled !== true && !monitor.activeWorkspace?.hasFullscreen)
+        onTriggered: Hyprland.refreshToplevels()
     }
 
     Variants {

@@ -18,6 +18,11 @@ Item {
     property real maxAspect: 50.0
     property bool isRound: false
 
+    readonly property rect snowBounds: srcImage.status === Image.Ready && srcImage.paintedWidth > 0 && srcImage.paintedHeight > 0
+        ? Qt.rect((width - srcImage.paintedWidth) / 2, (height - srcImage.paintedHeight) / 2,
+            srcImage.paintedWidth, srcImage.paintedHeight)
+        : Qt.rect(0, 0, width, height)
+
     property string imagePath: (typeof model !== "undefined" && model && model.wImagePath) ? model.wImagePath : (parent && parent.wImagePath ? parent.wImagePath : "")
 
     Rectangle {

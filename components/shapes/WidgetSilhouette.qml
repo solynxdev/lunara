@@ -7,6 +7,7 @@ Shape {
     required property string kind
     required property color fill
     property color outline: "transparent"
+    readonly property string pathData: contours[kind] || contours.calendar
 
     readonly property var contours: ({
         dateWidget: "M 0 51 C 0 21 10 3 24 3 L 77 3 C 94 3 100 20 100 42 C 100 77 90 97 73 97 L 21 97 C 7 97 0 80 0 51 Z",
@@ -31,6 +32,6 @@ Shape {
         strokeWidth: 1.15
         joinStyle: ShapePath.RoundJoin
 
-        PathSvg { path: root.contours[root.kind] || root.contours.calendar }
+        PathSvg { path: root.pathData }
     }
 }
