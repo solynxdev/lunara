@@ -1,6 +1,6 @@
 [SddmGreeterTheme]
 Name=Lunara
-Description=Smoked-glass sign-in theme
+Description=Lunara lock screen at sign-in
 Type=sddm-theme
 MainScript=Main.qml
 ConfigFile=theme.conf

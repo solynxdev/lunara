@@ -5,6 +5,8 @@ import QtQuick
 import QtQuick.Effects
 import QtQuick.Controls as Controls
 import QtQuick.Layouts
+import "../../assets/sddm/lunara" as LockArt
+import "../../assets/sddm/lunara/LockLayout.js" as LockLayout
 
 // The lock screen: wallpaper, a scrim, and individually positioned objects. It is
 // instantiated once per monitor by LockSurface, and once at preview size by
@@ -87,21 +89,18 @@ Item {
     }
     readonly property bool showMedia: !minimal && root.option("lockShowMedia") && (root.player !== null || root.editing)
 
-    readonly property int avatarSize: Math.round(Math.max(52, Math.min(76, root.height * 0.074)))
-    readonly property int clockSize: Math.round(Math.max(52, Math.min(124, root.height * 0.125)))
+    readonly property int avatarSize: LockLayout.avatarSize(root.height)
+    readonly property int clockSize: LockLayout.clockSize(root.height)
     readonly property int contentWidth: Math.round(Math.min(430, Math.max(260, root.width * 0.42)))
     readonly property int controlWidth: Math.min(root.contentWidth, 380)
-    readonly property int fieldHeight: Math.round(Math.max(42, Math.min(50, root.height * 0.046)))
+    readonly property int fieldHeight: LockLayout.fieldHeight(root.height)
     property real alignment: root.option("lockAlign") === "left" ? 0 : root.option("lockAlign") === "right" ? 1 : 0.5
     Behavior on alignment {
         NumberAnimation { duration: Motion.slower; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.quickOut }
     }
 
     function naturalX(object) {
-        const bandWidth = Math.min(root.width, root.contentWidth);
-        const inset = Math.min(root.width * 0.08, (root.width - bandWidth) / 2);
-        const origin = inset + (root.width - bandWidth - 2 * inset) * root.alignment;
-        return origin + (bandWidth - object.width) * root.alignment;
+        return LockLayout.naturalX(root.width, object.width, root.alignment);
     }
 
     function positionX(object, handle) {
@@ -119,15 +118,7 @@ Item {
     readonly property real powerTop: mediaTop + (root.showMedia ? mediaEl.height + Theme.spaceMedium : 0)
     readonly property real objectsTop: Math.max(Theme.spaceMedium,
         (height - (minimal ? clockEl.height + dateEl.height : powerTop + (showPower ? powerEl.height : 0))) / 2)
-    readonly property string initials: {
-        const name = String(Lock.userName || "").trim();
-        if (name.length === 0)
-            return "?";
-        const parts = name.split(/[\s._-]+/).filter((part) => part.length > 0);
-        if (parts.length >= 2)
-            return (parts[0].charAt(0) + parts[1].charAt(0)).toUpperCase();
-        return String(name.slice(0, 2)).toUpperCase();
-    }
+    readonly property string initials: LockLayout.initials(String(Lock.userName || ""))
 
     readonly property bool leaving: root.interactive && Lock.unlocking
     readonly property bool actionable: root.interactive && !Lock.unlocking
@@ -193,67 +184,17 @@ Item {
     // A revealed element: opacity and a small vertical offset that never
     // touches the Column's layout. The intro timeline below flips `shown`.
 
-    Rectangle {
+    LockArt.LockBackdrop {
         anchors.fill: parent
-        color: Theme.base
-    }
-
-    Image {
-        id: backdrop
-        anchors.fill: parent
-        source: root.themeBackdrop ? "" : root.wallpaperSource
-        fillMode: Image.PreserveAspectCrop
-        asynchronous: true
-        cache: true
-        visible: !root.themeBackdrop
-        opacity: root.entry
-        scale: 1 + (1 - root.entry) * 0.025
-    }
-
-    MultiEffect {
-        anchors.fill: parent
-        source: backdrop
-        visible: backdrop.visible && root.option("lockBlur") > 0
-        opacity: root.entry
-        blurEnabled: true
-        blur: Math.max(0.02, root.option("lockBlur") / 100)
-        blurMax: 64
-        autoPaddingEnabled: false
-    }
-
-    // The theme backdrop gets a soft vertical shift instead of a flat plate so
-    // the surface still reads as depth rather than a missing image.
-    Rectangle {
-        anchors.fill: parent
-        visible: root.themeBackdrop
-        opacity: root.entry
-        gradient: Gradient {
-            GradientStop { position: 0.0; color: Qt.rgba(Theme.mantle.r, Theme.mantle.g, Theme.mantle.b, 0.55) }
-            GradientStop { position: 0.55; color: "transparent" }
-            GradientStop { position: 1.0; color: Qt.rgba(Theme.base.r, Theme.base.g, Theme.base.b, 0.65) }
-        }
-    }
-
-    // The smoke lifts a little on the way out, so the compositor's reveal is
-    // the last step of one continuous brightening rather than a hard cut.
-    Rectangle {
-        anchors.fill: parent
-        color: Theme.base
-        opacity: root.leaving ? (root.option("lockDim") / 100) * 0.5 : root.option("lockDim") / 100
-
-        Behavior on opacity {
-            NumberAnimation { duration: Motion.lockExit; easing.type: Motion.easeInOut }
-        }
-    }
-
-    Rectangle {
-        anchors.fill: parent
-        gradient: Gradient {
-            GradientStop { position: 0.0; color: Qt.rgba(0, 0, 0, 0.22) }
-            GradientStop { position: 0.34; color: "transparent" }
-            GradientStop { position: 0.72; color: "transparent" }
-            GradientStop { position: 1.0; color: Qt.rgba(0, 0, 0, 0.3) }
-        }
+        baseColor: Theme.base
+        mantleColor: Theme.mantle
+        wallpaper: root.wallpaperSource
+        themeBackdrop: root.themeBackdrop
+        blur: root.option("lockBlur")
+        dim: root.option("lockDim")
+        entry: root.entry
+        leaving: root.leaving
+        exitDuration: Motion.lockExit
     }
 
     Loader {
@@ -415,9 +356,7 @@ Item {
             rotation: clockHandle.model.angle + clockHandle.angleOffset
             z: root.editing && clockHandle.selected ? 90 : clockHandle.model.layer
 
-            text: Qt.formatTime(root.now, Config.clock24Hour
-                ? (root.option("lockShowSeconds") ? "HH:mm:ss" : "HH:mm")
-                : (root.option("lockShowSeconds") ? "h:mm:ss AP" : "h:mm AP"))
+            text: Qt.formatTime(root.now, LockLayout.clockFormat(Config.clock24Hour, root.option("lockShowSeconds")))
             color: Theme.m3OnSurface
             font.family: Theme.displayFont
             font.pixelSize: root.clockSize
@@ -886,7 +825,7 @@ Item {
     Item {
         id: fieldEl
 
-        width: Math.min(root.width - 2 * Theme.spaceLarge, 320)
+        width: LockLayout.fieldWidth(root.width)
         height: root.fieldHeight
         x: (root.width - width) / 2
         y: root.bottomEdge ? root.height - height - root.lockIslandInset : root.lockIslandInset

@@ -49,8 +49,9 @@ launcher. It uses Fastfetch for the distribution logo and system details.
 ### SDDM theme
 
 Preview Lunara's greeter with `sddm-greeter-qt6 --test-mode --theme assets/sddm/lunara`.
-Run `bash scripts/install-sddm-theme.sh` to install it and select it for SDDM's next start.
-Set `background` in the theme's `theme.conf.user` to a readable image path to use your own backdrop.
+Run `bash scripts/install-sddm-theme.sh --preview` to preview the current Lunara lock appearance.
+Run `bash scripts/install-sddm-theme.sh` to install that appearance for SDDM's next start. Run it again to sync later changes to wallpaper, palette, or lock settings. The greeter uses a still frame for a video wallpaper.
+Press F2 or hover the bottom-right corner to open session and user options.
 
 ### Compositor glass
 
