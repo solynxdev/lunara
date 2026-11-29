@@ -1,0 +1,31 @@
+{
+  "name": "Iris",
+  "dark": true,
+  "accent": "#DEB7FF",
+  "accentText": "#401962",
+  "colors": {
+    "base": "#19151E", "mantle": "#151119", "crust": "#110E14",
+    "text": "#F1E6F6", "subtext0": "#B5ABBA", "subtext1": "#CEC5D3",
+    "surface0": "#2B2730", "surface1": "#36313B", "surface2": "#423D47",
+    "overlay0": "#857E8A", "overlay1": "#9F97A4", "overlay2": "#B0A7B5",
+    "green": "#A5D6A5", "red": "#FFB4AB", "yellow": "#F1CA83",
+    "blue": "#A6CBFF", "mauve": "#DEB7FF", "teal": "#8DD5C8",
+    "peach": "#FFBD99", "pink": "#F6B8D2"
+  },
+  "roles": {
+    "primary": "#DEB7FF", "on_primary": "#401962",
+    "primary_container": "#562F76", "on_primary_container": "#EAD6F9",
+    "secondary": "#F1AEC6", "on_secondary": "#562237",
+    "secondary_container": "#71384E", "on_secondary_container": "#F1D2E5",
+    "tertiary": "#AFC8FF", "on_tertiary": "#15305E",
+    "tertiary_container": "#294676", "on_tertiary_container": "#DADCF9",
+    "error": "#FFB4AB", "on_error": "#690005",
+    "error_container": "#93000A", "on_error_container": "#FFDAD6",
+    "surface": "#19151E", "on_surface": "#F1E6F6",
+    "on_surface_variant": "#B5ABBA", "outline": "#9F97A4",
+    "outline_variant": "#36313B", "inverse_surface": "#F1E6F6",
+    "surface_bright": "#3E3943", "surface_container_lowest": "#110E14",
+    "surface_container_low": "#151119", "surface_container": "#19151E",
+    "surface_container_high": "#2B2730", "surface_container_highest": "#36313B"
+  }
+}

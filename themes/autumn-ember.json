@@ -1,0 +1,32 @@
+{
+  "name": "Autumn Ember",
+  "dark": true,
+  "seasonal": true,
+  "accent": "#FFB688",
+  "accentText": "#4C250A",
+  "colors": {
+    "base": "#221810", "mantle": "#1C140D", "crust": "#17100B",
+    "text": "#FAE9DB", "subtext0": "#BEAEA2", "subtext1": "#D7C8BB",
+    "surface0": "#342A21", "surface1": "#3F342B", "surface2": "#4B4037",
+    "overlay0": "#8E8076", "overlay1": "#A89A8E", "overlay2": "#B9AA9E",
+    "green": "#A5D6A5", "red": "#FFB4AB", "yellow": "#F1CA83",
+    "blue": "#A6CBFF", "mauve": "#D1BBFF", "teal": "#8DD5C8",
+    "peach": "#FFB688", "pink": "#F6B8D2"
+  },
+  "roles": {
+    "primary": "#FFB688", "on_primary": "#4C250A",
+    "primary_container": "#693A1D", "on_primary_container": "#FCD7BE",
+    "secondary": "#D7CE86", "on_secondary": "#39330A",
+    "secondary_container": "#514A1E", "on_secondary_container": "#EEE0BD",
+    "tertiary": "#EDAEC2", "on_tertiary": "#512436",
+    "tertiary_container": "#6A394C", "on_tertiary_container": "#F5D4D2",
+    "error": "#FFB4AB", "on_error": "#690005",
+    "error_container": "#93000A", "on_error_container": "#FFDAD6",
+    "surface": "#221810", "on_surface": "#FAE9DB",
+    "on_surface_variant": "#BEAEA2", "outline": "#A89A8E",
+    "outline_variant": "#3F342B", "inverse_surface": "#FAE9DB",
+    "surface_bright": "#473C33", "surface_container_lowest": "#17100B",
+    "surface_container_low": "#1C140D", "surface_container": "#221810",
+    "surface_container_high": "#342A21", "surface_container_highest": "#3F342B"
+  }
+}

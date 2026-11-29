@@ -1,0 +1,31 @@
+{
+  "name": "Glacier",
+  "dark": true,
+  "accent": "#A2CBFF",
+  "accentText": "#073154",
+  "colors": {
+    "base": "#111921", "mantle": "#0E151B", "crust": "#0C1116",
+    "text": "#E1EBF4", "subtext0": "#A7B0B9", "subtext1": "#C0C9D2",
+    "surface0": "#232B33", "surface1": "#2D353D", "surface2": "#394149",
+    "overlay0": "#79828A", "overlay1": "#929BA4", "overlay2": "#A3ACB5",
+    "green": "#A5D6A5", "red": "#FFB4AB", "yellow": "#F1CA83",
+    "blue": "#A2CBFF", "mauve": "#D1BBFF", "teal": "#8DD5C8",
+    "peach": "#FFBD99", "pink": "#F6B8D2"
+  },
+  "roles": {
+    "primary": "#A2CBFF", "on_primary": "#073154",
+    "primary_container": "#173F64", "on_primary_container": "#CBE0F8",
+    "secondary": "#80D5D9", "on_secondary": "#00373B",
+    "secondary_container": "#16474B", "on_secondary_container": "#BFE3EB",
+    "tertiary": "#BCC4FF", "on_tertiary": "#232E63",
+    "tertiary_container": "#37447A", "on_tertiary_container": "#D4DDF8",
+    "error": "#FFB4AB", "on_error": "#690005",
+    "error_container": "#93000A", "on_error_container": "#FFDAD6",
+    "surface": "#111921", "on_surface": "#E1EBF4",
+    "on_surface_variant": "#A7B0B9", "outline": "#929BA4",
+    "outline_variant": "#2D353D", "inverse_surface": "#E1EBF4",
+    "surface_bright": "#343D45", "surface_container_lowest": "#0C1116",
+    "surface_container_low": "#0E151B", "surface_container": "#111921",
+    "surface_container_high": "#232B33", "surface_container_highest": "#2D353D"
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "name": "Amber",
+  "dark": true,
+  "accent": "#F9C477",
+  "accentText": "#452B00",
+  "colors": {
+    "base": "#1E180F", "mantle": "#19140C", "crust": "#14100A",
+    "text": "#F7EBDA", "subtext0": "#BAB0A1", "subtext1": "#D4C9BA",
+    "surface0": "#302A20", "surface1": "#3B342A", "surface2": "#474036",
+    "overlay0": "#8A8274", "overlay1": "#A59B8D", "overlay2": "#B6AC9D",
+    "green": "#BCDA9A", "red": "#FFB4AB", "yellow": "#F1CA83",
+    "blue": "#A6CBFF", "mauve": "#D1BBFF", "teal": "#8DD5C8",
+    "peach": "#FFBD99", "pink": "#F6B8D2"
+  },
+  "roles": {
+    "primary": "#F9C477", "on_primary": "#452B00",
+    "primary_container": "#5C410F", "on_primary_container": "#F8DDB7",
+    "secondary": "#BCDA9A", "on_secondary": "#263610",
+    "secondary_container": "#3C4C23", "on_secondary_container": "#E2E5C4",
+    "tertiary": "#F5B39E", "on_tertiary": "#512517",
+    "tertiary_container": "#6B392B", "on_tertiary_container": "#F6D7C5",
+    "error": "#FFB4AB", "on_error": "#690005",
+    "error_container": "#93000A", "on_error_container": "#FFDAD6",
+    "surface": "#1E180F", "on_surface": "#F7EBDA",
+    "on_surface_variant": "#BAB0A1", "outline": "#A59B8D",
+    "outline_variant": "#3B342A", "inverse_surface": "#F7EBDA",
+    "surface_bright": "#433C32", "surface_container_lowest": "#14100A",
+    "surface_container_low": "#19140C", "surface_container": "#1E180F",
+    "surface_container_high": "#302A20", "surface_container_highest": "#3B342A"
+  }
+}
